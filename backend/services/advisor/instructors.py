@@ -213,7 +213,7 @@ def summarize(reviews: list[InstructorReview], today: dt.date | None = None) -> 
         message = f"الأدلة المتاحة تميل إلى {recommendation['instructor']} في الوضوح والتنظيم وعدالة التقييم."
     elif not summaries:
         verdict = "no_data"
-        message = "لا توجد تقييمات موثقة لمحاضري هذا المقرر بعد؛ لا نرشّح أحداً."
+        message = "لا توجد بعدُ تقييمات كافية لمحاضري هذا المقرر؛ لا نرشّح أحداً."
     elif len(comparable) < 2:
         verdict = "insufficient"
         message = "التقييمات قليلة أو متباينة؛ لا تكفي للمفاضلة بين المحاضرين، فلا نرشّح أحداً."

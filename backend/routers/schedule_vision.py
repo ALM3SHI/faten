@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse
 from auth.dependencies import get_current_user
 from services.quota import COST_SCHEDULE_VISION, require_ai_credits
 from services.schedule_vision import (
+    MAX_PDF_BYTES,
     ScheduleVisionAIError,
     ScheduleVisionReadError,
     analyze_schedule_vision,
@@ -66,9 +67,10 @@ async def analyze_schedule_vision_endpoint(
         raise HTTPException(status_code=400, detail="يجب رفع ملف بصيغة PDF.")
 
     try:
-        # Schedules are tiny (< 500 KB in practice); reading the entire
-        # upload into memory is fine and what Gemini needs anyway.
-        pdf_bytes = await file.read()
+        # Schedules are tiny (< 500 KB in practice). Read at most one byte
+        # past the limit so an oversized upload is rejected (by the size
+        # check in the service) without ever holding all of it in memory.
+        pdf_bytes = await file.read(MAX_PDF_BYTES + 1)
     except Exception as exc:
         logger.error("Failed to read schedule upload: %s", exc, exc_info=True)
         raise HTTPException(status_code=400, detail="تعذّر قراءة محتوى الملف.")

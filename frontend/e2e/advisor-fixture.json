@@ -3800,7 +3800,7 @@
  },
  "instructors": {
   "verdict": "no_data",
-  "message": "لا توجد تقييمات موثقة لمحاضري هذا المقرر بعد؛ لا نرشّح أحداً.",
+  "message": "لا توجد بعدُ تقييمات كافية لمحاضري هذا المقرر؛ لا نرشّح أحداً.",
   "recommendation": null,
   "instructors": [],
   "course_mean": null,
