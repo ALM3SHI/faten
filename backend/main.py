@@ -150,7 +150,10 @@ app = FastAPI(
 #
 # IMPORTANT: The Fetch spec explicitly excludes "Authorization" from the "*" wildcard in
 # Access-Control-Allow-Headers — it must be listed explicitly regardless of credentials mode.
-_origins = [o.strip() for o in get_settings().ALLOWED_ORIGINS.split(",") if o.strip()] or ["*"]
+_origins = [o.strip() for o in get_settings().ALLOWED_ORIGINS.split(",") if o.strip()] \
+    or ["http://localhost:3000", "http://127.0.0.1:3000"]
+if "*" in _origins:
+    logger.warning("⚠️  ALLOWED_ORIGINS='*' — any website may call this API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins,

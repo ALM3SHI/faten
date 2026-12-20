@@ -109,8 +109,12 @@ class Settings(BaseSettings):
     # ── CORS ──
     # Comma-separated list of allowed frontend origins, e.g.
     #   ALLOWED_ORIGINS=http://localhost:3000,https://your-app.web.app
-    # "*" allows any origin (fine for local development).
-    ALLOWED_ORIGINS: str = "*"
+    # "*" allows any origin. Left unset, only local development and Faten's
+    # own sites may call the API — never every website by accident.
+    ALLOWED_ORIGINS: str = (
+        "http://localhost:3000,http://127.0.0.1:3000,"
+        "https://fatenai.web.app,https://fatenai.firebaseapp.com,https://fatan-2648a.web.app"
+    )
 
     # ── Server ──
     HOST: str = "0.0.0.0"

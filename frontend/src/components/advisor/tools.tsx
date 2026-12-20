@@ -211,7 +211,7 @@ export function InstructorsPanel({ suggested, programId }: { suggested: string[]
   return (
     <div className="space-y-4">
       <p className="text-small text-ink-muted leading-7">
-        نعرض أدلة تقييم المحاضرين فقط حين تكفي: تقييمات موثقة من طلاب درسوا المقرر، مع مراعاة قلة العدد وقِدَم التقييم وتباين الآراء. لا نرشّح أحداً بلا أدلة كافية.
+        نعرض أدلة تقييم المحاضرين فقط حين تكفي: تقييمات من طلاب المقرر كما في سجلّاتهم الأكاديمية، مع مراعاة قلة العدد وقِدَم التقييم وتباين الآراء. لا نرشّح أحداً بلا أدلة كافية.
       </p>
       {map && (
         <ProgramInstructorMap

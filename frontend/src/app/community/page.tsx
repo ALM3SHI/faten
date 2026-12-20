@@ -223,7 +223,7 @@ function Shell({ children, onBack }: { children: React.ReactNode; onBack: () => 
               مجتمع فطن
             </h1>
             <p className="text-ink-muted text-small">
-              تقييمات ونصائح من طلاب درسوا المادة فعلًا — قبل ما تسجّل، اعرف وش ينتظرك.
+              تقييمات ونصائح من طلاب المادة كما في سجلّاتهم الأكاديمية — قبل ما تسجّل، اعرف وش ينتظرك.
             </p>
           </div>
         </div>

@@ -48,8 +48,9 @@ async def transcribe(
             detail="ميزة التحويل الصوتي غير مفعّلة على السيرفر (GROQ_API_KEY غير مُعرَّف).",
         )
 
-    require_ai_credits(user_id, COST_STT)
-    raw = await audio.read()
+    # Read at most one byte past the limit: an oversized upload is rejected
+    # without being held in memory, and before any credit is spent on it.
+    raw = await audio.read(MAX_AUDIO_BYTES + 1)
     if not raw:
         raise HTTPException(status_code=400, detail="ملف الصوت فارغ.")
     if len(raw) > MAX_AUDIO_BYTES:
@@ -57,6 +58,8 @@ async def transcribe(
             status_code=413,
             detail=f"الملف أكبر من الحد المسموح ({MAX_AUDIO_BYTES // (1024 * 1024)} ميجابايت).",
         )
+
+    require_ai_credits(user_id, COST_STT)
 
     filename = audio.filename or "speech.webm"
     content_type = audio.content_type or "application/octet-stream"
