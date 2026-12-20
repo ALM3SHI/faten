@@ -1,16 +1,16 @@
 # Pinned for reproducible deploys (Render) and CI. Upgrade deliberately:
 #   pip install -U <pkg> && pytest && update the pin here.
-fastapi==0.143.0
-uvicorn[standard]==0.54.0
-firebase-admin==7.7.0
-google-cloud-firestore==2.34.1
-openai==3.29.0
-pydantic==2.14.1
-pydantic-settings==2.15.0
+fastapi==0.168.1
+uvicorn[standard]==0.58.0
+firebase-admin==7.8.0
+google-cloud-firestore==2.34.3
+openai==3.72.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
 python-dotenv==1.2.4
-python-multipart==0.0.32
+python-multipart==0.0.34
 apscheduler==3.11.3
-httpx==0.28.1
+httpx==0.29.0
 # Error reports — active only when SENTRY_DSN is set on the server.
 sentry-sdk==2.71.0
-pdfplumber==0.11.10
+pdfplumber==0.11.11
