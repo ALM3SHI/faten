@@ -44,7 +44,7 @@ def install_observability(app: FastAPI) -> None:
         finally:
             ms = (time.perf_counter() - start) * 1000
             # Path only — never log query strings, bodies or tokens.
-            if request.url.path != "/health":
+            if not request.url.path.startswith("/health"):  # uptime checks would flood the log
                 logger.info("%s %s %s %.0fms rid=%s", request.method, request.url.path, status, ms, rid)
 
     @app.exception_handler(Exception)

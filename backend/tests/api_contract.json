@@ -405,6 +405,16 @@
       "weeklyChart"
     ]
   },
+  "POST /api/reports/client-error": {
+    "params": [],
+    "body": [],
+    "response": []
+  },
+  "POST /api/reports/csp": {
+    "params": [],
+    "body": [],
+    "response": []
+  },
   "POST /api/schedule/analyze-vision": {
     "params": [
       "header:authorization"
@@ -678,6 +688,11 @@
     ]
   },
   "GET /health": {
+    "params": [],
+    "body": [],
+    "response": []
+  },
+  "GET /health/ready": {
     "params": [],
     "body": [],
     "response": []

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BarChart3, Bell, Cpu, EyeOff, Flag, Loader2, MessageSquare, RefreshCw, ShieldAlert, ThumbsDown, ThumbsUp, UserPlus, Users } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { TutorInsights } from "@/components/admin/tutor-insights";
+import { BrowserReports } from "@/components/admin/browser-reports";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError } from "@/lib/api";
@@ -180,6 +181,8 @@ function Dashboard({ data, at, onChanged }: { data: AdminOverview; at: Date; onC
       </Card>
 
       <ReportedReviews reviews={data.reported_reviews} onChanged={onChanged} />
+
+      <BrowserReports errors={data.client_errors} csp={data.csp_reports} />
 
       <p className="text-caption text-ink-muted text-center">
         آخر تحديث {at.toLocaleTimeString("ar-SA-u-ca-gregory-nu-latn", { hour: "numeric", minute: "2-digit" })}

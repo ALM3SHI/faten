@@ -8,7 +8,9 @@ from schemas.chat import ChatRequest
 
 client = TestClient(main.app)  # no `with` → lifespan (Firebase init) is skipped
 
-PUBLIC = {"/health", "/api/cron/daily-notifications", "/api/cron/lecture-reminders", "/api/news"}
+PUBLIC = {"/health", "/api/cron/daily-notifications", "/api/cron/lecture-reminders", "/api/news",
+          # browser reports: sent before sign-in too, anonymous and rate-limited
+          "/api/reports/client-error", "/api/reports/csp"}
 
 
 def _api_routes():

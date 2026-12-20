@@ -59,6 +59,7 @@ import { AuthProvider } from "@/components/auth-provider";
 import { ToastProvider } from "@/components/toast-provider";
 import { RouteGuard } from "@/components/route-guard";
 import { BackendWarmup } from "@/components/backend-warmup";
+import { ErrorReporterHost } from "@/components/error-reporter-host";
 import { ArabicValidation } from "@/components/arabic-validation";
 import { ServiceWorkerHost } from "@/components/service-worker-host";
 import { BottomNav } from "@/components/bottom-nav";
@@ -101,6 +102,7 @@ export default function RootLayout({
         <a href="#content" className="skip-link">تخطَّ إلى المحتوى</a>
         <AuthProvider>
           <ToastProvider>
+            <ErrorReporterHost />
             <BackendWarmup />
             <ArabicValidation />
             <ServiceWorkerHost />

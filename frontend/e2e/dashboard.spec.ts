@@ -49,8 +49,9 @@ test("target dialog uses next-term hours from the analysis", async ({ page }) =>
 
 test("today: what's next, the week at a glance, and the ask box", async ({ page }) => {
   await page.goto("/dashboard/");
-  // the mock timetable always has a lecture within the coming week
-  const next = page.getByRole("region", { name: /^التالي/ });
+  // the mock timetable always has a lecture within the coming week; during
+  // that lecture the card reads «الحين: محاضرة» rather than «التالي…»
+  const next = page.getByRole("region", { name: /^(التالي|الحين)/ });
   await expect(next.getByText(/الذكاء الاصطناعي|قواعد البيانات/)).toBeVisible();
   await expect(next.getByRole("link", { name: "وين القاعة؟" })).toBeVisible();
   await expect(page.getByRole("region", { name: "اليوم", exact: true })).toBeVisible();
