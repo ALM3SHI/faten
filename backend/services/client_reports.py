@@ -40,7 +40,6 @@ KINDS = ("error", "unhandledrejection", "react")
 PER_IP_PER_MINUTE = 20
 GLOBAL_PER_MINUTE = 300
 
-_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _NUM_RE = re.compile(r"\d{2,}")
 
 
@@ -76,11 +75,23 @@ limiter = RateLimiter(PER_IP_PER_MINUTE, GLOBAL_PER_MINUTE)
 
 
 def _text(value: Any, limit: int) -> str:
-    return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
+    # Cut before the regex runs: a browser can send a string of any length.
+    return re.sub(r"\s+", " ", str(value or "")[: limit * 2]).strip()[:limit]
+
+
+def _mask_emails(text: str) -> str:
+    """Token check rather than an email regex (no backtracking on hostile input)."""
+    return " ".join("[email]" if "@" in t and "." in t.rsplit("@", 1)[-1] else t
+                    for t in text.split(" "))
 
 
 def _scrub(text: str) -> str:
-    return _NUM_RE.sub("#", _EMAIL_RE.sub("[email]", text))
+    return _NUM_RE.sub("#", _mask_emails(text))
+
+
+def _log(value: Any) -> str:
+    """Browser-supplied text for a log line: no line breaks, so one report is one line."""
+    return str(value).replace("\r", " ").replace("\n", " ")
 
 
 def _path(url: Any) -> str:
@@ -143,7 +154,8 @@ def record_client_error(payload: Any) -> bool:
     fid = _fingerprint(kind, message, source, str(line))
     _bump("client_errors", fid, {"kind": kind, "message": message, "source": source, "line": line,
                                  "stack": stack, "path": page, "release": _text(payload.get("release"), 40)})
-    logger.warning("[client] %s on %s: %s (%s:%s) fp=%s", kind, page, message, source, line, fid)
+    logger.warning("[client] %s on %s: %s (%s:%s) fp=%s",
+                   _log(kind), _log(page), _log(message), _log(source), line, fid)
     _to_sentry(f"[browser] {message}", {"kind": kind, "path": page, "source": source, "line": line})
     return True
 
@@ -180,7 +192,7 @@ def record_csp_report(body: Any) -> int:
         fid = _fingerprint(directive, blocked)
         _bump("csp_reports", fid, {"directive": directive, "blocked": blocked, "document": document,
                                    "source": _path(r.get("source"))})
-        logger.info("[csp] %s blocked %s on %s fp=%s", directive, blocked, document, fid)
+        logger.info("[csp] %s blocked %s on %s fp=%s", _log(directive), _log(blocked), _log(document), fid)
         n += 1
     return n
 
