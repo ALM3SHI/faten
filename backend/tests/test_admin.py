@@ -34,12 +34,27 @@ def test_nobody_is_admin_when_the_setting_is_empty(settings):
 
 def test_endpoint_checks_the_token(admins, monkeypatch):
     client = TestClient(main.app)
-    monkeypatch.setattr(admin_auth.auth, "verify_id_token", lambda t: {"uid": "s1", "email": "student@example.com", "email_verified": True})
+    monkeypatch.setattr(admin_auth.auth, "verify_id_token", lambda t, **kw: {"uid": "s1", "email": "student@example.com", "email_verified": True})
     r = client.get("/api/admin/me", headers={"Authorization": "Bearer x"})
     assert r.status_code == 403 and r.json()["detail"] == admin_auth.NOT_ADMIN
-    monkeypatch.setattr(admin_auth.auth, "verify_id_token", lambda t: {"uid": "a1", "email": "boss@example.com", "email_verified": True})
+    monkeypatch.setattr(admin_auth.auth, "verify_id_token", lambda t, **kw: {"uid": "a1", "email": "boss@example.com", "email_verified": True})
     assert client.get("/api/admin/me", headers={"Authorization": "Bearer x"}).json() == {"admin": True}
     assert client.get("/api/admin/me").status_code == 401
+
+
+def test_a_revoked_admin_token_is_refused_at_once(admins, monkeypatch):
+    client = TestClient(main.app)
+    asked = []
+
+    def verify(token, check_revoked=False):
+        asked.append(check_revoked)
+        if check_revoked:  # what Firebase raises once the admin's sessions are revoked
+            raise admin_auth.auth.RevokedIdTokenError("revoked")
+        return {"uid": "a1", "email": "boss@example.com", "email_verified": True}
+
+    monkeypatch.setattr(admin_auth.auth, "verify_id_token", verify)
+    assert client.get("/api/admin/me", headers={"Authorization": "Bearer x"}).status_code == 401
+    assert asked == [True]
 
 
 def _seed(db):
@@ -75,7 +90,7 @@ def test_overview_numbers_and_no_personal_data(fake_db):
 
 def test_restore_and_hide_a_review(fake_db, admins, monkeypatch):
     _seed(fake_db)
-    monkeypatch.setattr(admin_auth.auth, "verify_id_token", lambda t: {"uid": "a1", "email": "boss@example.com", "email_verified": True})
+    monkeypatch.setattr(admin_auth.auth, "verify_id_token", lambda t, **kw: {"uid": "a1", "email": "boss@example.com", "email_verified": True})
     client = TestClient(main.app)
     h = {"Authorization": "Bearer x"}
     assert client.post(f"/api/admin/reviews/CS1101/{RID}/restore", headers=h).json() == {"success": True}

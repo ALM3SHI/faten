@@ -58,3 +58,17 @@ def test_cors_default_is_not_every_website(monkeypatch):
     assert "*" not in origins
     assert "http://localhost:3000" in origins
     assert "https://fatenai.web.app" in origins
+
+
+def test_an_unexpected_failure_does_not_reveal_its_exception_type(client, monkeypatch):
+    _spy_credits(monkeypatch, sv_router)
+
+    async def boom(data):
+        raise KeyError("slots")
+
+    monkeypatch.setattr(sv_router, "analyze_schedule_vision", boom)
+    r = client.post("/api/schedule/analyze-vision", headers=AUTH,
+                    files={"file": ("s.pdf", b"%PDF-1.4 x", "application/pdf")})
+    assert r.status_code == 500
+    assert "KeyError" not in r.text and "slots" not in r.text
+    assert "حاول مرة ثانية" in r.json()["detail"]

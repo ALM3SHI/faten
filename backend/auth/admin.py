@@ -32,8 +32,11 @@ async def require_admin(authorization: str = Header(default="")) -> str:
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="سجّل دخولك أولاً — لم يصل رمز الدخول مع الطلب.")
     try:
-        claims = auth.verify_id_token(authorization[7:])
-    except Exception as exc:  # expired / invalid / network
+        # check_revoked: an admin whose sessions were revoked or whose account
+        # was disabled loses access now, not when the token expires (≤ 1 hour).
+        # It costs one Firebase Auth lookup per admin request — fine for /admin.
+        claims = auth.verify_id_token(authorization[7:], check_revoked=True)
+    except Exception as exc:  # expired / invalid / revoked / disabled / network
         logger.info("[admin] token rejected: %s", type(exc).__name__)
         raise HTTPException(status_code=401, detail="انتهت جلستك أو رمز الدخول غير صالح — سجّل دخولك من جديد.")
     if not is_admin_claims(claims):
