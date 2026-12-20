@@ -118,6 +118,13 @@ class _Col:
 
     get = stream
 
+    def list_documents(self):
+        """Like Firestore: every document id under this collection, including
+        "missing" parents that hold only subcollections (stream() skips those)."""
+        n = len(self.path)
+        ids = {p[n] for p in self._store if len(p) > n and p[:n] == self.path}
+        return [_Doc(self._store, self.path + (i,)) for i in sorted(ids)]
+
     def where(self, field, op, value):
         assert op == "=="
         col = _Col(self._store, self.path, self._order, self._desc, self._limit)

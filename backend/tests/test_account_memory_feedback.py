@@ -90,11 +90,19 @@ def test_delete_account_full_flow(fake_db, seed, monkeypatch):
     fake_db.store[("ai_usage", UID)] = {"used": 3}
     fake_db.store[("feedback", "f1")] = {"uid": UID}
     fake_db.store[("feedback", "f2")] = {"uid": OTHER}
+    # instructor reviews: written under a {CODE} document that never exists itself
+    fake_db.store[("instructor_reviews", "CS4510", "reviews", "r-mine")] = {"uid": UID, "instructor": "أحمد"}
+    fake_db.store[("instructor_reviews", "MATH1101", "reviews", "r-mine2")] = {"uid": UID, "instructor": "سارة"}
+    fake_db.store[("instructor_reviews", "CS4510", "reviews", "r-other")] = {"uid": OTHER, "instructor": "أحمد"}
+    assert fake_db.collection("instructor_reviews").stream() == []  # why list_documents() is needed
     deleted = []
 
     out = account.delete_account(UID, delete_auth_user=deleted.append)
 
     assert out["reviews_deleted"] == 1 and out["feedback_deleted"] == 1
+    assert out["instructor_reviews_deleted"] == 2
+    assert not any(p[0] == "instructor_reviews" and v.get("uid") == UID for p, v in fake_db.store.items())
+    assert ("instructor_reviews", "CS4510", "reviews", "r-other") in fake_db.store
     assert deleted == [UID]
     assert not any(p[:2] == ("users", UID) for p in fake_db.store)
     assert ("ai_usage", UID) not in fake_db.store
