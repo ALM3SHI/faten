@@ -33,6 +33,27 @@ export interface AdminOverview {
     hidden: boolean;
     updatedAt?: string | null;
   }[];
+  /** JavaScript errors in students' browsers, one row per distinct error. */
+  client_errors?: {
+    id: string;
+    kind: string;
+    message: string;
+    source?: string;
+    line?: number;
+    path?: string;
+    count: number;
+    firstSeen?: string;
+    lastSeen?: string;
+  }[];
+  /** What the Content-Security-Policy would block (still report-only). */
+  csp_reports?: {
+    id: string;
+    directive: string;
+    blocked: string;
+    document?: string;
+    count: number;
+    lastSeen?: string;
+  }[];
 }
 
 export const fetchAdminOverview = (): Promise<AdminOverview> => api.get("/api/admin/overview");

@@ -4,11 +4,13 @@ import { useEffect } from "react";
 import { Button } from "@/components/ds/button";
 import Link from "next/link";
 import { LogoMark } from "@/components/logo";
+import { reportError } from "@/lib/error-reporter";
 
 /** Shown instead of a blank screen when a page crashes while rendering. */
 export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error("[Faten] page error:", error);
+    reportError(error);
   }, [error]);
 
   return (

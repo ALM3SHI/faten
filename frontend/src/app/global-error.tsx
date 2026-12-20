@@ -1,10 +1,16 @@
 "use client";
 
+import { useEffect } from "react";
+import { reportError } from "@/lib/error-reporter";
+
 /**
  * Last-resort screen when the root layout itself fails. It replaces the
  * whole document, so it can't rely on the app's CSS or fonts.
  */
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    reportError(error);
+  }, [error]);
   return (
     <html lang="ar" dir="rtl">
       <body style={{ margin: 0, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#0a0a0f", color: "#f5f5f7", fontFamily: "system-ui, sans-serif", padding: 16 }}>

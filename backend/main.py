@@ -31,6 +31,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from services.llm import make_llm_client
@@ -58,6 +59,7 @@ from routers.notifications import router as notifications_router
 from routers.admin import router as admin_router
 from routers.tutor import router as tutor_router
 from routers.advisor import router as advisor_router
+from routers.reports import router as reports_router
 
 # ── Import CRON tasks ──
 from tasks.cron import daily_notifications_cron, lecture_reminders_cron
@@ -186,6 +188,7 @@ app.include_router(notifications_router)
 app.include_router(admin_router)
 app.include_router(tutor_router)
 app.include_router(advisor_router)
+app.include_router(reports_router)
 
 
 # ── Health Check ──
@@ -196,6 +199,25 @@ async def health():
         "status": "healthy",
         "scheduler": "running" if scheduler.running else "stopped",
     }
+
+
+@app.get("/health/ready", tags=["Health"])
+async def health_ready():
+    """For an uptime monitor: 200 only when the server can also reach Firestore.
+    /health stays cheap for Render's own check; this one does one tiny read."""
+    import asyncio
+    import time
+
+    import db.firestore as dbmod
+
+    start = time.perf_counter()
+    try:
+        await asyncio.wait_for(
+            asyncio.to_thread(lambda: dbmod.get_db().collection("_health").document("ping").get()), timeout=5)
+    except Exception as exc:  # noqa: BLE001 — any failure means "not ready"
+        logger.warning("[health] Firestore not reachable: %s", type(exc).__name__)
+        return JSONResponse(status_code=503, content={"status": "degraded", "firestore": "unreachable"})
+    return {"status": "ready", "firestore_ms": round((time.perf_counter() - start) * 1000)}
 
 
 

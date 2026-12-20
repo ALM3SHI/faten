@@ -73,6 +73,7 @@ def reported_reviews(db) -> list[dict[str, Any]]:
 
 def overview(db, today: dt.date) -> dict[str, Any]:
     from services.ai_gate import gate
+    from services.client_reports import top
     from services.push import users_with_devices
 
     return {
@@ -83,6 +84,9 @@ def overview(db, today: dt.date) -> dict[str, Any]:
         "reported_reviews": reported_reviews(db),
         # Shared AI budget of this server process (resets on restart).
         "ai_gate": gate.snapshot(),
+        # What broke in students' browsers, and what the CSP would block.
+        "client_errors": top(db, "client_errors"),
+        "csp_reports": top(db, "csp_reports"),
     }
 
 
