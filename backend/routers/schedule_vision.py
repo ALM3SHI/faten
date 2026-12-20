@@ -89,7 +89,7 @@ async def analyze_schedule_vision_endpoint(
         logger.error("Unexpected error in /schedule/analyze-vision: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"حدث خطأ غير متوقع: {type(exc).__name__}",
+            detail="حدث خطأ غير متوقع — حاول مرة ثانية بعد قليل.",  # details stay in the log
         )
 
     return JSONResponse(content=result)

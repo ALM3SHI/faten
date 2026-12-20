@@ -311,7 +311,7 @@ async def dashboard_analytics(
         logger.error("Analytics unexpected failure: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"فشل في حساب تحليلات لوحة التحكم: {type(exc).__name__}",
+            detail="تعذّر حساب تحليلات لوحة التحكم الآن — حاول مرة ثانية بعد قليل.",  # details stay in the log
         ) from exc
 
 
