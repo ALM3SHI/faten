@@ -155,7 +155,11 @@ def test_instructor_reviews_are_verified_and_sparse_data_gives_no_pick(api, monk
     assert client.get("/api/advisor/instructor-map", params={"program_id": "nope"}).status_code == 404
     review = {"instructor": "د. أحمد", "clarity": 5, "organization": 4, "fairness": 5, "workload": 3, "recommend": True}
     assert client.put("/api/advisor/instructors/CS2105/review", json=review).status_code == 403  # not in record
+    monkeypatch.setattr("services.record_verify.get_db", lambda: db)
     seed_record(db, UID, fx.record([fx.course("CS2105", 3, "B", fx.T1)]))
+    # the browser-written record alone is not enough: the server must have read it
+    assert client.put("/api/advisor/instructors/CS2105/review", json=review).status_code == 403
+    db.store[("users", UID, "verified_record", "main")] = {"codes": ["CS2105"]}
     assert client.put("/api/advisor/instructors/CS2105/review", json={**review, "clarity": 9}).status_code == 400
     out = client.put("/api/advisor/instructors/CS2105/review", json=review).json()
     assert out["verdict"] == "insufficient" and out["recommendation"] is None

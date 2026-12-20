@@ -139,7 +139,7 @@ function courseDetail(code) {
     ? [{ id: "r1", ratings: AVG, recommend: true, tip: "ركّز على حل التمارين كل أسبوع.", semester: "الأول 1447", status: "completed", updatedAt: "2026-10-01", mine: false }]
     : [];
   const mine = code === "CS1101" && myReview ? [myReview] : [];
-  return { ...base, reviews: [...mine, ...others], my_review: mine[0] ?? null, can_review: code === "CS1101", my_course_name: code === "CS1101" ? "مقدمة في البرمجة" : null };
+  return { ...base, reviews: [...mine, ...others], my_review: mine[0] ?? null, can_review: code === "CS1101", my_course_name: code === "CS1101" ? "مقدمة في البرمجة" : null, record_verified: true };
 }
 function handleCommunity(req, res, p, body) {
   if (p === "/api/community/courses") return send(res, 200, { courses: communityCourses() });

@@ -34,6 +34,12 @@ os.environ.setdefault("COURSE_BACKGROUND", "false")
 # No search by meaning (it would reach the embedding API): the tutor falls back
 # to matching words. test_tutor_retrieval.py turns it on with a fake model.
 os.environ.setdefault("GEMINI_EMBED_MODEL", "")
+# Never the real Firebase project, even on a machine that has
+# backend/serviceAccountKey.json or credentials in backend/.env: a code path
+# that misses the in-memory fake fails loudly instead of reading or deleting
+# real data. (Environment variables win over backend/.env.)
+os.environ["FIREBASE_CREDENTIALS_JSON"] = ""
+os.environ["FIREBASE_CREDENTIALS_PATH"] = str(BACKEND / "tests" / "no-real-firebase-in-tests.json")
 
 
 @pytest.fixture(autouse=True)
@@ -161,7 +167,7 @@ def fake_db(monkeypatch):
     monkeypatch.setattr(firestore, "transactional", lambda fn: fn)
     import db.firestore as dbmod
     monkeypatch.setattr(dbmod, "get_db", lambda: db)
-    for mod in ("services.quota", "services.community"):
+    for mod in ("services.quota", "services.community", "services.record_verify", "services.account"):
         module = __import__(mod, fromlist=["get_db"])
         monkeypatch.setattr(module, "get_db", lambda: db)
     return db
@@ -179,10 +185,12 @@ def settings(monkeypatch):
 
 
 def give_courses(db: FakeFirestore, uid: str, codes: list[str]) -> None:
-    """Seed a student's academic record with completed courses."""
+    """Seed a student's academic record with completed courses, as the
+    server read them in the student's transcript (verified)."""
     db.store[("users", uid, "academic_record", "main")] = {
         "completedCourses": [{"code": c, "nameAr": f"مادة {c}"} for c in codes]
     }
+    db.store[("users", uid, "verified_record", "main")] = {"codes": sorted(c.replace(" ", "").upper() for c in codes)}
 
 
 @pytest.fixture
