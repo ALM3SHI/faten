@@ -3,6 +3,7 @@ Full account deletion (PDPL right to erasure).
 
 Removes, in order:
   1. the student's course reviews (through delete_review so averages stay right)
+     and the student-ID binding of their verified record
   2. everything under users/{uid} (profile, record, schedule, plan, chats,
      attendance, memory, notifications, …)
   3. ai_usage/{uid} and the student's reply ratings in `feedback`
@@ -43,6 +44,8 @@ def delete_account(uid: str, delete_auth_user: Callable[[str], None] | None = No
             delete_review(uid, code)
             reviews += 1
 
+    from services.record_verify import forget
+    forget(uid)  # frees the student ID for a new account
     docs = _delete_tree(db, db.collection("users").document(uid))
     db.collection("ai_usage").document(uid).delete()
     feedback = 0

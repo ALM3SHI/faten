@@ -161,7 +161,7 @@ def fake_db(monkeypatch):
     monkeypatch.setattr(firestore, "transactional", lambda fn: fn)
     import db.firestore as dbmod
     monkeypatch.setattr(dbmod, "get_db", lambda: db)
-    for mod in ("services.quota", "services.community"):
+    for mod in ("services.quota", "services.community", "services.record_verify"):
         module = __import__(mod, fromlist=["get_db"])
         monkeypatch.setattr(module, "get_db", lambda: db)
     return db
@@ -179,10 +179,12 @@ def settings(monkeypatch):
 
 
 def give_courses(db: FakeFirestore, uid: str, codes: list[str]) -> None:
-    """Seed a student's academic record with completed courses."""
+    """Seed a student's academic record with completed courses, as the
+    server read them in the student's transcript (verified)."""
     db.store[("users", uid, "academic_record", "main")] = {
         "completedCourses": [{"code": c, "nameAr": f"مادة {c}"} for c in codes]
     }
+    db.store[("users", uid, "verified_record", "main")] = {"codes": sorted(c.replace(" ", "").upper() for c in codes)}
 
 
 @pytest.fixture

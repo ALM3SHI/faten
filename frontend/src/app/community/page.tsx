@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/components/auth-provider";
+import { VerifyRecordCard } from "@/components/community/verify-record";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { api, fetchWithAuth } from "@/lib/api";
 import { toast } from "@/lib/toast";
@@ -55,6 +56,8 @@ interface CourseDetail extends CourseSummary {
   my_review: Review | null;
   can_review: boolean;
   my_course_name: string | null;
+  /** The server has read this student's transcript PDF (any course). */
+  record_verified: boolean;
 }
 
 const RATING_LABELS: Record<RatingKey, { label: string; low: string; high: string }> = {
@@ -294,9 +297,16 @@ function CourseView({
       {course.can_review ? (
         <ReviewForm course={course} onChanged={onChanged} />
       ) : (
-        <Card className="border border-line bg-surface shadow-card rounded-card p-4 text-small text-ink-muted">
-          تقدر تقيّم هذه المادة بعد ما تكون في سجلك الأكاديمي — ارفع سجلك من صفحة السجل.
-        </Card>
+        <VerifyRecordCard
+          alreadyVerified={course.record_verified}
+          onVerified={async () => {
+            try {
+              onChanged(await api.get(`/api/community/courses/${encodeURIComponent(course.code)}`));
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "تعذّر تحديث المادة");
+            }
+          }}
+        />
       )}
 
       <section className="space-y-3">

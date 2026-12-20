@@ -188,7 +188,7 @@ def instructor_review(code: str, body: dict, user_id: str = Depends(get_current_
     if not c:
         raise HTTPException(status_code=400, detail="رمز المادة غير صالح.")
     if community._taken_course(user_id, c) is None:
-        raise HTTPException(status_code=403, detail="تقدر تقيّم محاضري المواد الموجودة في سجلك الأكاديمي فقط.")
+        raise HTTPException(status_code=403, detail="تقدر تقيّم محاضري المواد اللي في سجلك الأكاديمي الموثّق فقط. وثّق سجلك من صفحة مجتمع فطن أولًا.")
     try:
         clean = instructors.validate_review_payload(body)
     except ValueError as exc:

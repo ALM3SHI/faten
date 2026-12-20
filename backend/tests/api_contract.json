@@ -235,6 +235,22 @@
     "body": [],
     "response": []
   },
+  "GET /api/community/verification": {
+    "params": [
+      "header:authorization"
+    ],
+    "body": [],
+    "response": []
+  },
+  "POST /api/community/verification": {
+    "params": [
+      "header:authorization"
+    ],
+    "body": [
+      "file"
+    ],
+    "response": []
+  },
   "POST /api/cron/daily-notifications": {
     "params": [
       "header:x-cron-secret"

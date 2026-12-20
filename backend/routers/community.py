@@ -4,11 +4,11 @@ UQU Academic Assistant — Community (course reviews) API
 ================================================================
 """
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, Field
 
 from auth.dependencies import get_current_user
-from services import community
+from services import community, record_verify
 
 router = APIRouter(prefix="/api/community", tags=["Community"])
 
@@ -45,3 +45,16 @@ async def delete_review(code: str, user_id: str = Depends(get_current_user)) -> 
 @router.post("/courses/{code}/reviews/{rid}/report")
 async def report_review(code: str, rid: str, user_id: str = Depends(get_current_user)) -> dict:
     return community.report_review(user_id, code, rid)
+
+
+@router.get("/verification")
+async def verification(user_id: str = Depends(get_current_user)) -> dict:
+    return record_verify.status(user_id)
+
+
+@router.post("/verification")
+async def verify_record(file: UploadFile = File(...), user_id: str = Depends(get_current_user)) -> dict:
+    """Read the transcript PDF on the server; keep only its course codes.
+    No AI and no credits — pdfplumber reads the text."""
+    data = await file.read(record_verify.MAX_PDF_BYTES + 1)
+    return record_verify.verify(user_id, data)

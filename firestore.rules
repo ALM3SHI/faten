@@ -48,13 +48,16 @@ service cloud.firestore {
         // results) is written only by the server so scores cannot be edited
         // from the browser. Academic-advisor results (advisor_runs) are
         // server-computed for the same reason.
-        allow create, update: if isOwner(uid) && coll != 'agent_memory' && coll != 'tutor_lectures' && coll != 'advisor_runs';
+        // verified_record holds the course codes the server read in the
+        // student's transcript PDF; course reviews rest on it, so the browser
+        // may not write it.
+        allow create, update: if isOwner(uid) && coll != 'agent_memory' && coll != 'tutor_lectures' && coll != 'advisor_runs' && coll != 'verified_record';
       }
     }
 
     // tutor_cache (shared lecture analysis), tutor_stats (anonymous
-    // aggregates) and instructor_reviews (verified student reviews) are
-    // server-only: they fall under the default deny below.
+    // aggregates), instructor_reviews (verified student reviews) and
+    // record_owners (one student ID per account, hashed) are server-only: they fall under the default deny below.
 
     // Default deny — anything not matched above is unreachable from clients.
     match /{document=**} {

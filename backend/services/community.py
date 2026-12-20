@@ -2,8 +2,8 @@
 ================================================================
 UQU Academic Assistant — Community course reviews
 ================================================================
-Students rate courses they have actually taken (verified against
-their own academic record) and leave a short tip for future students.
+Students rate courses the server itself read in their transcript PDF
+(services/record_verify.py — the browser-written record can be edited) and leave a short tip for future students.
 
 Firestore (server-only — firestore.rules deny all client access):
   course_reviews/{CODE}                  aggregate {code, name, count, sums…}
@@ -24,6 +24,7 @@ from fastapi import HTTPException
 from google.cloud import firestore
 
 from db.firestore import get_db
+from services import record_verify
 
 RATING_FIELDS = ("difficulty", "workload", "usefulness")
 REPORTS_TO_HIDE = 3
@@ -33,6 +34,8 @@ _CODE_RE = re.compile(r"^[A-Z]{2,5}\d{3,5}[A-Z]?$")
 _LINK_RE = re.compile(r"(https?://\S+|www\.\S+|\S+\.(com|net|org|sa|io)\b)", re.IGNORECASE)
 _PHONE_RE = re.compile(r"(\+?966|05)\d[\d\s-]{6,}")
 # Minimal profanity guard; extend as moderation needs grow.
+NOT_VERIFIED = "تقدر تقيّم المواد اللي في سجلك الأكاديمي الموثّق فقط. وثّق سجلك من صفحة مجتمع فطن أولًا."
+
 _BLOCKED = ("كلب", "حمار", "غبي", "حقير", "تافه", "زق")
 
 
@@ -58,8 +61,8 @@ def clean_tip(text: str) -> str:
     return text
 
 
-def _taken_course(uid: str, code: str) -> dict[str, Any] | None:
-    """Return the course from the student's own record, with its status."""
+def _record_course(uid: str, code: str) -> dict[str, Any] | None:
+    """The course in the student's own (browser-written) record: name and status only."""
     snap = get_db().collection("users").document(uid).collection("academic_record").document("main").get()
     data = snap.to_dict() or {}
     for status, key in (("completed", "completedCourses"), ("current", "currentCourses"), ("current", "registeredCourses")):
@@ -67,6 +70,14 @@ def _taken_course(uid: str, code: str) -> dict[str, Any] | None:
             if isinstance(c, dict) and re.sub(r"[\s\-_]", "", str(c.get("code", "")).upper()) == code:
                 return {"status": status, "name": c.get("nameAr") or c.get("name") or c.get("nameEn") or code}
     return None
+
+
+def _taken_course(uid: str, code: str) -> dict[str, Any] | None:
+    """The course, if the server itself read it in the student's transcript
+    (services/record_verify.py). The editable record only adds its name and status."""
+    if code not in record_verify.verified_codes(uid):
+        return None
+    return _record_course(uid, code) or {"status": "completed", "name": code}
 
 
 def _public_summary(agg: dict[str, Any]) -> dict[str, Any]:
@@ -117,15 +128,17 @@ def get_course(uid: str, code: str) -> dict[str, Any]:
             continue
         reviews.append(item)
     taken = _taken_course(uid, code)
+    in_record = taken or _record_course(uid, code)
     return {**_public_summary(agg), "reviews": reviews, "my_review": mine,
-            "can_review": taken is not None, "my_course_name": taken["name"] if taken else None}
+            "can_review": taken is not None, "my_course_name": in_record["name"] if in_record else None,
+            "record_verified": record_verify.status(uid)["verified"]}
 
 
 def upsert_review(uid: str, code: str, payload: dict[str, Any]) -> dict[str, Any]:
     code = normalize_code(code)
     taken = _taken_course(uid, code)
     if not taken:
-        raise HTTPException(status_code=403, detail="تقدر تقيّم المواد الموجودة في سجلك الأكاديمي فقط. ارفع سجلك أولًا من صفحة السجل.")
+        raise HTTPException(status_code=403, detail=NOT_VERIFIED)
     ratings = {}
     for f in RATING_FIELDS:
         v = payload.get(f)
