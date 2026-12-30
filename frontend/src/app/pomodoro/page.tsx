@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useBumpOnIncrease } from "@/lib/use-bump";
 import { useHydrated } from "@/lib/use-hydrated";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, domAnimation, LazyMotion, m as motion } from "framer-motion";
 import {
   Play,
   Pause,
@@ -252,6 +252,9 @@ export default function PomodoroPage() {
   const isLongBreak = mode === "longBreak";
 
   return (
+    // Only a short fade, so the light feature set. Bundled with the page, not
+    // loaded later: without it the session banner would stay hidden.
+    <LazyMotion features={domAnimation}>
     <div className="ds-page min-h-screen bg-canvas text-ink pb-20">
       <Navbar />
       <div className="aurora">
@@ -497,6 +500,7 @@ export default function PomodoroPage() {
         </div>
       </main>
     </div>
+    </LazyMotion>
   );
 }
 
