@@ -356,7 +356,7 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
                 if "401" in err_str or "unauthorized" in low or ("invalid" in low and "key" in low):
                     error_type = "api_auth"
                     error_msg = (
-                        "⚠️ مفتاح مزود الذكاء غير صالح أو منتهي. "
+                        "مفتاح مزود الذكاء غير صالح أو منتهي. "
                         "تواصل مع الإدارة الفنية."
                     )
                 elif "429" in err_str or "rate" in low or "quota" in low:
@@ -368,7 +368,7 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
                 elif "timeout" in low or "timed out" in low:
                     error_type = "api_timeout"
                     error_msg = (
-                        "⏳ المحرك تأخر في الرد. حاول مرة أخرى — "
+                        "المحرك تأخر في الرد. حاول مرة أخرى — "
                         "ربما الطلب طويل، جرّب صياغة أقصر."
                     )
                 elif (
@@ -381,20 +381,20 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
                 ):
                     error_type = "api_unavailable"
                     error_msg = (
-                        "⚠️ مزود الذكاء غير متاح حالياً. "
+                        "مزود الذكاء غير متاح حالياً. "
                         "جرّب بعد دقيقة أو راجع الإدارة الفنية."
                     )
                 elif "connection" in low or "network" in low:
                     error_type = "api_unavailable"
                     error_msg = (
-                        "⚠️ تعذّر الاتصال بمزود الذكاء. "
+                        "تعذّر الاتصال بمزود الذكاء. "
                         "تحقق من اتصال السيرفر بالإنترنت."
                     )
                 else:
                     # Unknown — the details are in the log; keep `agent_error`
                     # as the type so the frontend still styles it as a warning.
                     error_msg = (
-                        "⚠️ تعذّر على المحرك الذكي إكمال الرد هذه المرة. "
+                        "تعذّر على المحرك الذكي إكمال الرد هذه المرة. "
                         "أعد إرسال سؤالك، وإذا تكرر جرّب صياغة أخرى."
                     )
 

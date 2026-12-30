@@ -215,7 +215,7 @@ export function ChatInput({ value, onChange, onSend, isLoading, onAttach }: Chat
 
   const placeholder =
     micState === "recording"
-      ? "جاري التسجيل... اضغط الميكروفون مرة أخرى للإنهاء"
+      ? "أسمعك… اضغط الميكروفون إذا خلصت"
       : micState === "transcribing"
         ? "جارٍ تحويل الصوت إلى نص…"
         : unsupported

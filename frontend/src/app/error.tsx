@@ -25,7 +25,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
           <Button variant="bare"
             type="button"
             onClick={reset}
-            className="px-5 h-11 inline-flex items-center rounded-control bg-brand text-on-brand font-bold hover:bg-brand-hover"
+            className="px-5 h-11 inline-flex items-center key rounded-control border border-transparent bg-brand text-on-brand font-bold hover:bg-brand-hover"
           >
             حاول مرة ثانية
           </Button>

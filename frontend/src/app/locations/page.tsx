@@ -14,7 +14,7 @@ export default function LocationsPage() {
     <Suspense
       fallback={
         <div className="h-screen flex items-center justify-center text-ink-muted">
-          جاري تحميل الخريطة...
+          نفتح الخريطة…
         </div>
       }
     >

@@ -197,8 +197,7 @@ export function AdherenceDialogContent({
         )}
 
         <p className="text-caption text-ink-muted leading-relaxed pt-1 border-t border-line">
-          ملاحظة: التتبع التاريخي عبر الفصول الدراسية سيُتاح في إصدار قادم — حالياً
-          نعرض توزيع الانضباط على خطتك الحالية فقط.
+          هذي أرقام خطتك الحالية بس.
         </p>
       </div>
     </DialogContent>

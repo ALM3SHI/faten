@@ -16,6 +16,7 @@ import {
   polygonCentroid,
   type Room,
 } from "@/data/mapData";
+import { RouteGuide } from "@/components/map/route-guide";
 
 /**
  * IndoorMap — React port of the legacy `assets/floorplan.js`.
@@ -128,6 +129,9 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
     lastY: 0,
   });
 
+  /** The drawn route's middle and size, in the plan's own units. */
+  const routeBox = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+
   // For error state we DO need React (it triggers a UI swap).
   const [imageError, setImageError] = useState<string | null>(null);
 
@@ -143,6 +147,7 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
         if (wrapperRef.current) wrapperRef.current.style.transition = "";
       }, 450);
     }
+    w.style.setProperty("--zoom", String(scale));
     w.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
   }, []);
 
@@ -150,7 +155,7 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
   // 1. Compute displayed image size from container vs image aspect.
   // 2. Resize the wrapper to those dimensions.
   // 3. Center it inside the container at scale=1.
-  const fit = useCallback(() => {
+  const fit = useCallback((smooth = false) => {
     const c = containerRef.current;
     const w = wrapperRef.current;
     const s = stateRef.current;
@@ -174,10 +179,19 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
     s.scale = 1;
     s.panX = (cr.width - displayW) / 2;
     s.panY = (cr.height - displayH) / 2;
+    // a drawn route fills the view, with room around it for the names
+    const route = routeBox.current;
+    if (route) {
+      const w100 = displayW / 100;
+      const h100 = displayH / 100;
+      s.scale = Math.max(1, Math.min(3, 0.55 * Math.min(cr.width / (route.w * w100), cr.height / (route.h * h100))));
+      s.panX = cr.width / 2 - route.x * w100 * s.scale;
+      s.panY = cr.height / 2 - route.y * h100 * s.scale;
+    }
 
     w.style.width = `${displayW}px`;
     w.style.height = `${displayH}px`;
-    apply(false);
+    apply(smooth);
   }, [apply]);
 
   // ── Image load ───────────────────────────────────────────────────
@@ -195,6 +209,26 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
   useLayoutEffect(() => {
     fit();
   }, [fit]);
+
+  // ── Bring the route into view when it is drawn, and the plan back when it is not ──
+  const shown = useRef(false);
+  useEffect(() => {
+    if (!routePath && !shown.current) return;
+    shown.current = Boolean(routePath);
+    if (!routePath) {
+      routeBox.current = null;
+    } else {
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      line.setAttribute("d", routePath);
+      const total = line.getTotalLength();
+      const at = Array.from({ length: 41 }, (_, i) => line.getPointAtLength((total * i) / 40));
+      const xs = at.map((p) => p.x);
+      const ys = at.map((p) => p.y);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      routeBox.current = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: Math.max(8, x1 - x0), h: Math.max(8, y1 - y0) };
+    }
+    fit(true);
+  }, [routePath, fit]);
 
   // ── Resize listener ──────────────────────────────────────────────
   useEffect(() => {
@@ -399,7 +433,8 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
         <img
           ref={imgRef}
           src={baseImageSrc}
-          alt="UQU floor plan"
+          alt="مخطط الدور الأرضي"
+          className="floor-plan"
           draggable={false}
           onLoad={(e) => {
             const i = e.currentTarget;
@@ -416,9 +451,10 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
             height: "100%",
             pointerEvents: "none",
             userSelect: "none",
-            filter: "brightness(0.78) contrast(1.08)",
           }}
         />
+
+        <div aria-hidden className="floor-tint pointer-events-none absolute inset-0" />
 
         <svg
           viewBox="0 0 100 100"
@@ -474,8 +510,8 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
                   className={cn(
                     "transition-colors cursor-pointer",
                     selected
-                      ? "fill-uqu-accent/40 stroke-brand"
-                      : "fill-white/[0.04] stroke-white/15 hover:fill-uqu-accent/15 hover:stroke-uqu-accent/40",
+                      ? "fill-brand/35 stroke-brand"
+                      : "fill-transparent stroke-transparent hover:fill-brand/15 hover:stroke-brand/50",
                   )}
                   strokeWidth={selected ? 0.35 : 0.18}
                   style={
@@ -564,6 +600,7 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
             </g>
           )}
         </svg>
+        {routePath && <RouteGuide path={routePath} />}
       </div>
 
       {/* Scoped keyframes — only the `stroke-dashoffset` animation, which

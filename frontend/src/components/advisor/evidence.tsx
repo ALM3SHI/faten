@@ -8,6 +8,7 @@
 
 import { AlertTriangle, BadgeCheck, FileText, HelpCircle, Scale } from "lucide-react";
 import { RULE_KIND_LABEL, type AdvisorRun, type RuleCite } from "@/lib/advisor";
+import { count } from "@/lib/format-date";
 
 const BOX = "rounded-card border p-3 text-small leading-7";
 
@@ -139,7 +140,7 @@ export function ElectiveOptionsList({ run }: { run: AdvisorRun }) {
           <li key={o.code} className="rounded-control border border-line p-3 leading-7">
             <p className="font-bold flex flex-wrap gap-2 items-baseline">
               <bdi dir="ltr">{o.code}</bdi> <span>{o.title}</span>
-              <span className="text-caption text-ink-muted">({o.credits} ساعات)</span>
+              <span className="text-caption text-ink-muted">({count(o.credits, "ساعة", "ساعات", "ساعتين")})</span>
             </p>
             <p className="text-ink-muted">
               {o.taken

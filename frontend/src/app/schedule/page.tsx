@@ -273,7 +273,7 @@ function LoadingCard() {
         <Eye className="w-8 h-8 text-info-ink absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse" />
       </div>
       <div className="space-y-2">
-        <h2 className="text-heading font-bold">جاري قراءة أوقات المحاضرات بالذكاء البصري...</h2>
+        <h2 className="text-heading font-bold">نقرأ جدولك…</h2>
         <p className="text-ink-muted">نمرّر الجدول على نموذج بصري متعدد الوسائط لقراءة الشبكة كاملةً كما يراها الإنسان.</p>
       </div>
     </div>
@@ -303,7 +303,7 @@ function exportToCalendar(slots: ScheduleSlot[]) {
     return;
   }
   downloadIcs(buildScheduleIcs(slots, term), "faten-schedule.ics");
-  toast.success("تم تنزيل الملف — افتحه وأضفه لتقويمك (آيفون: يضاف مباشرة · جوجل: من الإعدادات ← استيراد).");
+  toast.success("نزل الملف. افتحه وأضفه لتقويمك (آيفون: يضاف مباشرة · جوجل: من الإعدادات ← استيراد).");
 }
 
 // ── Weekly grid ─────────────────────────────────────────────────────

@@ -34,6 +34,7 @@ import { StatTile, KvRow, KvTile } from "@/components/dashboard/stat-tiles";
 import { RecentCourseRow } from "@/components/dashboard/recent-course-row";
 import { CountUp } from "@/components/sketch/count-up";
 import type { TargetCalloutStatus } from "@/components/dashboard/analytics";
+import { count } from "@/lib/format-date";
 
 // Only inside the dialogs: loaded when one opens.
 const GraduationSummary = dynamic(() => import("@/components/dashboard/graduation-card").then((m) => m.GraduationSummary), { ssr: false });
@@ -80,8 +81,8 @@ export function CurrentGpaKpi({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 py-3">
-          <KvRow label="الساعات المكتسبة" value={`${earnedHours} ساعة`} />
-          <KvRow label="المواد المنجزة" value={`${completedCount} مادة`} />
+          <KvRow label="الساعات المكتسبة" value={count(earnedHours, "ساعة", "ساعات", "ساعتين")} />
+          <KvRow label="المواد المنجزة" value={count(completedCount, "مادة", "مواد", "مادتين")} />
           <div className="p-4 rounded-control bg-success-soft border border-success-line text-success-ink flex justify-between items-center">
             <span className="font-bold">المعدل التراكمي:</span>
             <span className="font-bold text-heading">{currentGpa.toFixed(2)}</span>
@@ -166,7 +167,7 @@ export function EarnedHoursKpi({
 
 function targetHint(status: TargetCalloutStatus, required: number, expected: number | null): string {
   if (status === "achieved") return "تجاوزت هدفك";
-  if (status === "impossible") return "صعب الفصل القادم — شوف الخيارات";
+  if (status === "impossible") return "صعب الفصل القادم، شوف الخيارات";
   if (status === "feasible" || status === "stretch") return `تحتاج ${required.toFixed(2)} الفصل القادم`;
   return expected != null ? `المتوقع ${expected.toFixed(2)}` : "حدّد هدفك";
 }
@@ -213,7 +214,7 @@ export function TargetGpaKpi({
             <KvTile label="الحالي" value={currentGpa.toFixed(2)} accent="muted" />
             <KvTile label="الهدف" value={targetGpa.toFixed(2)} accent="uqu" />
           </div>
-          <KvRow label="ساعات الفصل القادم" value={`${nextHours} ساعة`} mono />
+          <KvRow label="ساعات الفصل القادم" value={count(nextHours, "ساعة", "ساعات", "ساعتين")} mono />
           <TargetGpaCallout status={status} required={required} targetGpa={targetGpa} nextHours={nextHours} />
           {/* Inline editor so the target can change without leaving the dashboard. */}
           <TargetGpaEditDialog targetGpa={targetGpa} />

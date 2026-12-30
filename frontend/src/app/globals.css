@@ -673,3 +673,7 @@ html[data-focus] {
 
 /* one فطن on a page: its opening picture already has him */
 main:has([data-stage]) [data-fennec-figure] { display: none; }
+
+/* the floor plan in the look's own colour: its greys take the brand's hue */
+.floor-tint { background: var(--ds-brand); mix-blend-mode: color; opacity: 0.55; }
+.dark .floor-plan { filter: invert(0.92) brightness(0.85); }

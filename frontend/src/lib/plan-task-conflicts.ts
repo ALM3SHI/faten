@@ -9,6 +9,7 @@ import {
 } from "@/lib/schedule-grid";
 import { taskKey, type PlanTask } from "@/store/planStore";
 import type { ScheduleSlot } from "@/store/scheduleStore";
+import { formatClock } from "@/lib/agenda";
 
 const PLAN_DAY_SET = new Set(PLAN_WEEK_DAYS);
 
@@ -47,7 +48,7 @@ function rangesOverlap(
 }
 
 function formatRangeLabel(start: string, end: string): string {
-  return `${start}–${end}`;
+  return `${formatClock(start)} إلى ${formatClock(end)}`;
 }
 
 /** User-facing lecture label: name → code → generic. */
@@ -112,7 +113,7 @@ export function validatePlanTaskPlacement(
     const lectureRange = minuteRange(slot.start_time, slot.end_time);
     if (!lectureRange) continue;
     if (rangesOverlap(studyRange, lectureRange)) {
-      return `${lectureConflictPrefix(slot)} في ${day} · ${formatRangeLabel(slot.start_time, slot.end_time)}.`;
+      return `${lectureConflictPrefix(slot)} في ${day}، ${formatRangeLabel(slot.start_time, slot.end_time)}.`;
     }
     if (lectureBufferMinutes > 0) {
       const buffered: { start: number; end: number } = {
@@ -154,7 +155,7 @@ export function validatePlanTaskPlacement(
 
     if (rangesOverlap(studyRange, otherRange)) {
       const label = other.title?.trim() || other.courseCode || "جلسة مذاكرة";
-      return `تعارض مع جلسة مذاكرة أخرى (${label}) في ${day} · ${formatRangeLabel(otherStart, otherEnd)}.`;
+      return `تعارض مع جلسة مذاكرة أخرى (${label}) في ${day}، ${formatRangeLabel(otherStart, otherEnd)}.`;
     }
   }
 

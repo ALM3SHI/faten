@@ -141,7 +141,7 @@ export default function CommunityPage() {
         <div className="space-y-8">
           {myCourses.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-small font-bold text-ink-muted">موادك — قيّمها لتفيد زملاءك</h2>
+              <h2 className="text-small font-bold text-ink-muted">قيّم موادك وفيد زملاءك</h2>
               <div className="flex flex-wrap gap-2">
                 {myCourses.map((c) => (
                   <DsButton variant="bare"
@@ -174,7 +174,7 @@ export default function CommunityPage() {
             </div>
           ) : courses.length === 0 ? (
             <Card className="border border-line bg-surface shadow-card border-dashed rounded-card p-10 text-center text-ink-muted">
-              {query ? "لا توجد تقييمات لهذه المادة بعد." : "لا توجد تقييمات بعد — كن أول من يقيّم مادة من موادك."}
+              {query ? "ما فيه تقييمات لهذي المادة للحين." : "لا توجد تقييمات بعد — كن أول من يقيّم مادة من موادك."}
             </Card>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
@@ -457,7 +457,7 @@ function ReviewForm({ course, onChanged }: { course: CourseDetail; onChanged: (c
       <Input
         value={semester}
         onChange={(e) => setSemester(e.target.value)}
-        placeholder="الفصل الذي درستها فيه (اختياري) — مثال: الأول 1447"
+        placeholder="متى درستها؟ (اختياري) مثل: الأول 1447"
         maxLength={40}
         className="h-10 rounded-control"
       />

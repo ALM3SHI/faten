@@ -1456,7 +1456,7 @@ async def handle_reexplain(ctx: Ctx) -> None:
     if p.get("pending"):
         q = ctx.question(p["pending"]["qid"])
         if q:
-            ctx.say({"type": "text", "md": "الآن جرّب السؤال مرة ثانية 👇"}, question_block(q, p["pending"]["context"]))
+            ctx.say({"type": "text", "md": "الآن جرّب السؤال مرة ثانية"}, question_block(q, p["pending"]["context"]))
 
 
 MAX_QUOTES = 4
@@ -1550,7 +1550,7 @@ async def handle_ask(ctx: Ctx, payload: dict) -> None:
     if pending:
         q = ctx.question(pending["qid"])
         if q:
-            ctx.say({"type": "text", "md": "نرجع للسؤال المفتوح 👇"}, question_block(q, pending["context"], pending.get("index"), pending.get("total")))
+            ctx.say({"type": "text", "md": "نرجع للسؤال المفتوح"}, question_block(q, pending["context"], pending.get("index"), pending.get("total")))
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -1638,7 +1638,7 @@ async def handle_deep_dive(ctx: Ctx, payload: dict) -> None:
     if pending:
         q = ctx.question(pending["qid"])
         if q:
-            ctx.say({"type": "text", "md": "نرجع للسؤال المفتوح 👇"}, question_block(q, pending["context"], pending.get("index"), pending.get("total")))
+            ctx.say({"type": "text", "md": "نرجع للسؤال المفتوح"}, question_block(q, pending["context"], pending.get("index"), pending.get("total")))
 
 
 def _concept_chips(ctx: Ctx, topic: dict, ids: list[str] | None = None) -> list[dict]:
@@ -1875,7 +1875,7 @@ def offer_final(ctx: Ctx) -> None:
     p["currentTopicId"] = None
     view = progress_view(ctx)
     weak = [ctx.topic(t)["title"] for t, v in view.items() if v["status"] == "needs_review"]
-    md = "أنهيت كل موضوعات المحاضرة 👏 الآن **الاختبار الشامل**: أسئلة جديدة موزّعة حسب أهمية الموضوعات، بدون تلميحات، والنتيجة تظهر في النهاية مع خطة مراجعة."
+    md = "أنهيت كل موضوعات المحاضرة الآن **الاختبار الشامل**: أسئلة جديدة موزّعة حسب أهمية الموضوعات، بدون تلميحات، والنتيجة تظهر في النهاية مع خطة مراجعة."
     if weak:
         md += f"\n\nموضوعات ما زالت تحتاج مراجعة: {'، '.join(weak)} — سيشملها الاختبار."
     ctx.say({"type": "text", "md": md}, actions=_final_actions("ابدأ الاختبار الشامل"))
@@ -1972,7 +1972,7 @@ async def _final_answer(ctx: Ctx, q: dict, g: dict) -> None:
     p["pending"] = None
     if f["index"] < f["total"]:
         nxt = ctx.question(f["questionIds"][f["index"]])
-        ctx.say({"type": "text", "md": "سُجّلت إجابتك ✓"})
+        ctx.say({"type": "text", "md": "سُجّلت إجابتك"})
         ask(ctx, nxt, "final", f["index"] + 1, f["total"])
         return
     _finish_final(ctx)
@@ -2125,7 +2125,7 @@ async def _run_action(ctx: Ctx, action: str, payload: dict) -> None:
     if action == "begin":
         if p.get("seq"):
             return  # already started — the client just reloads the state
-        ctx.say({"type": "text", "md": f"أهلاً 👋 قرأت المحاضرة **{ctx.lecture.get('title', '')}** ورتّبتها في موضوعات. سندرسها موضوعاً موضوعاً: شرح قصير، سؤال للتأكد، ثم اختبار إتقان. ما ننتقل إلا إذا ثبت فهمك."})
+        ctx.say({"type": "text", "md": f"أهلاً قرأت المحاضرة **{ctx.lecture.get('title', '')}** ورتّبتها في موضوعات. سندرسها موضوعاً موضوعاً: شرح قصير، سؤال للتأكد، ثم اختبار إتقان. ما ننتقل إلا إذا ثبت فهمك."})
         notice = extraction_notice(ctx.lecture)
         ctx.say(map_block(ctx), notice, actions=[_act("next", "ابدأ الموضوع الأول")])
         return

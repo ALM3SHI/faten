@@ -63,8 +63,8 @@ describe("focus timer uses absolute times", () => {
 
 describe("page references", () => {
   it("turns [ص N] citations into slide links", () => {
-    expect(linkPageRefs("كما في [ص 12] و[ص 3-5]")).toBe("كما في [📄 ص 12](#slide-12) و[📄 ص 3–5](#slide-3)");
-    expect(linkPageRefs("انظر [ص 2]\n```py\nx = a[ص 2]\n```\nو `[ص 4]`")).toBe("انظر [📄 ص 2](#slide-2)\n```py\nx = a[ص 2]\n```\nو `[ص 4]`");
+    expect(linkPageRefs("كما في [ص 12] و[ص 3-5]")).toBe("كما في [ص 12](#slide-12) و[ص 3–5](#slide-3)");
+    expect(linkPageRefs("انظر [ص 2]\n```py\nx = a[ص 2]\n```\nو `[ص 4]`")).toBe("انظر [ص 2](#slide-2)\n```py\nx = a[ص 2]\n```\nو `[ص 4]`");
     expect(slideFromHref("#slide-7")).toBe(7);
     expect(slideFromHref("/plan")).toBeNull();
     expect(slideFromHref("#slide-x")).toBeNull();

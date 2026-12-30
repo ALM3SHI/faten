@@ -108,7 +108,7 @@ export default function LoginPage() {
           toast.success(EMAIL_VERIFICATION_MESSAGES.signupSuccess);
         } catch {
           toast.warning(
-            "تم إنشاء الحساب، لكن تعذّر إرسال رابط التحقق. يمكنك إعادة الإرسال من لوحة المعلومات.",
+            "تم إنشاء الحساب، لكن تعذّر إرسال رابط التحقق. تقدر تعيد إرساله من «اليوم».",
           );
         }
       }
@@ -242,7 +242,7 @@ export default function LoginPage() {
                     disabled={resetting}
                     className="rounded-md px-1 py-1 text-caption font-semibold text-info-ink hover:underline focus-visible:outline-2 focus-visible:ring-brand disabled:opacity-60"
                   >
-                    {resetting ? "جاري الإرسال..." : "نسيت كلمة المرور؟"}
+                    {resetting ? "نرسل الرابط…" : "نسيت كلمة المرور؟"}
                   </DsButton>
                 </div>
               )}
@@ -299,7 +299,7 @@ export default function LoginPage() {
                 className="w-full h-12 rounded-control bg-brand hover:bg-brand-hover hover:scale-[1.02] text-on-brand font-bold text-small shadow-card transition-all disabled:opacity-50 disabled:hover:scale-100"
               >
                 {loading ? (
-                  "جاري المعالجة..."
+                  "لحظة…"
                 ) : (
                   <>
                     {isLogin ? "دخول" : "إنشاء حساب"}

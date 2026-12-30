@@ -271,7 +271,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
                 <Button variant="bare"
                   type="button"
                   onClick={() => router.push(`/tutor?lecture=${encodeURIComponent(l.id)}&review=1`)}
-                  className="h-9 px-4 rounded-control bg-brand text-on-brand text-small font-bold shrink-0"
+                  className="h-10 px-4 key rounded-control border border-transparent bg-brand text-on-brand text-small font-bold shrink-0"
                 >
                   راجع ({l.reviewDue})
                 </Button>
@@ -385,7 +385,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
                 type="button"
                 onClick={quick}
                 disabled={!!busy}
-                className="h-11 rounded-control bg-brand text-on-brand font-bold inline-flex items-center justify-center gap-2 hover:bg-brand-hover disabled:opacity-70"
+                className="h-11 key rounded-control border border-transparent bg-brand text-on-brand font-bold inline-flex items-center justify-center gap-2 hover:bg-brand-hover disabled:opacity-70"
               >
                 {busy === "quick" && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}
                 {busy === "quick" ? "أقرأ الملف وأجهّز المذاكرة…" : "جهّز لي المذاكرة"}

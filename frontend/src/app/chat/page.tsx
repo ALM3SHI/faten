@@ -48,6 +48,7 @@ import { handoffFor } from "@/lib/faten-handoff";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { Fennec } from "@/components/fennec/fennec";
+import { FennecFigure } from "@/components/fennec/figure";
 
 export default function ChatPage() {
   return (
@@ -474,7 +475,7 @@ function ChatPageContent() {
             {(backendStatus === "waking" || backendStatus === "down") && (
                 <div className="mx-auto max-w-md rounded-card border border-warning-line bg-warning-soft px-4 py-2 text-center text-small text-warning-ink" role="status">
                   {backendStatus === "waking"
-                    ? "جارٍ تجهيز المساعد… أول استخدام بعد فترة هدوء قد يأخذ حتى دقيقة."
+                    ? "فطن يصحى… أول سؤال بعد فترة هدوء ياخذ لين دقيقة."
                     : "تعذّر الوصول للمساعد حالياً. تحقق من اتصالك وحاول بعد قليل."}
                 </div>
               )}
@@ -595,7 +596,7 @@ function ChatPageContent() {
                       <SmartLoadingIndicator />
                       {(streamStatus || slowReply) && (
                         <span className="px-2 text-small text-ink-muted" aria-live="polite">
-                          {streamStatus ?? "الخادم يصحى بعد فترة هدوء — أول رد قد يأخذ حتى دقيقة."}
+                          {streamStatus ?? "فطن يصحى… أول رد بعد فترة هدوء ياخذ لين دقيقة."}
                         </span>
                       )}
                     </div>
@@ -616,7 +617,7 @@ function ChatPageContent() {
             {!isLoading && !upload && !messages.some((m) => m.role === "user") && (
               <div className="mt-auto pt-6">
                 {/* he waits, and his ears go up when the question starts */}
-                <Fennec className="mx-auto mb-4 hidden size-40 sm:block [@media(max-height:760px)]:hidden" />
+                <FennecFigure size={132} className="mx-auto mb-4 [@media(max-height:760px)]:hidden" />
                 <p className="mb-3 text-center text-small font-semibold text-ink-muted">جرّب تسأل:</p>
                 <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
                   {mounted && (!hasRecord || !hasSchedule) && (

@@ -33,7 +33,7 @@ import { assessRecord } from "@/lib/record-status";
 import { resolvePlanHours } from "@/lib/graduation";
 import { useProfileStore } from "@/store/profileStore";
 import { RecordStatusNote } from "@/components/record-status-note";
-import { formatDay } from "@/lib/format-date";
+import { count, formatDay } from "@/lib/format-date";
 
 interface Step1Props {
   // Passing `null` for `parsed` signals: "use the transcript already in
@@ -835,7 +835,7 @@ function deriveRecommendations({
 
   if (currentCount >= 6) {
     out.push(
-      `حملك الدراسي هذا الترم ${currentCount} مواد — وزّع أيامك بحيث لا تتراكم محاضرتان ثقيلتان في نفس اليوم.`,
+      `حملك الدراسي هذا الترم ${count(currentCount, "مادة", "مواد", "مادتين")}، وزّع أيامك بحيث لا تتراكم محاضرتان ثقيلتان في نفس اليوم.`,
     );
   } else if (currentCount > 0) {
     out.push(

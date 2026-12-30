@@ -20,6 +20,7 @@ import type { EnrichedCourse } from "@/lib/transcript-parser";
 import { useScheduleStore, WEEK_DAYS, type ScheduleSlot } from "@/store/scheduleStore";
 import { ManualScheduleBuilder } from "./ManualScheduleBuilder";
 import { formatDay } from "@/lib/format-date";
+import { formatClock } from "@/lib/agenda";
 
 interface Step2Props {
   currentCourses: EnrichedCourse[];
@@ -299,7 +300,7 @@ function SlotRow({ slot }: { slot: ScheduleSlot }) {
         <div className="flex items-center gap-3 mt-1 text-caption text-ink-muted font-mono flex-wrap">
           <span className="inline-flex items-center gap-1">
             <Clock className="w-3 h-3" />
-            {slot.start_time} – {slot.end_time}
+            {formatClock(slot.start_time)} إلى {formatClock(slot.end_time)}
           </span>
           {(slot.building || slot.room) && (
             <span className="inline-flex items-center gap-1 text-ink-muted">

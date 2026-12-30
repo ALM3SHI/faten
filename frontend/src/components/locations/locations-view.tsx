@@ -22,6 +22,8 @@ import {
 import { NavEngine, type PathResult } from "@/lib/navEngine";
 import { GROUP_ORDER, GroupedList, SearchResults } from "@/components/locations/room-list";
 import { SelectedRoomCard, ActiveRoutePanel, PickStart } from "@/components/locations/route-panels";
+import { FennecPerch } from "@/components/fennec/perch";
+import { cn } from "@/lib/utils";
 
 // ── Page ──────────────────────────────────────────────────────────────
 
@@ -147,7 +149,7 @@ export function LocationsContent() {
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
     console.log(
-      `📍 إحداثيات المدخل: X: ${x.toFixed(2)}, Y: ${y.toFixed(2)}`
+      `إحداثيات المدخل: X: ${x.toFixed(2)}, Y: ${y.toFixed(2)}`
     );
   };
 
@@ -232,10 +234,10 @@ export function LocationsContent() {
     <div className="h-[calc(100dvh-var(--bottom-nav-h))] ds-page flex flex-col bg-canvas text-ink overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 flex flex-col md:flex-row pt-16 min-h-0">
+      <main className="flex-1 flex flex-col-reverse md:flex-row pt-16 min-h-0">
         {/* ── Sidebar ─────────────────────────────────────────────── */}
         <aside
-          className="w-full md:w-[380px] bg-surface text-ink border-l border-line flex flex-col gap-4 relative z-30 shadow-card min-h-0"
+          className="relative z-30 flex min-h-0 w-full flex-1 flex-col gap-4 border-line bg-surface text-ink shadow-card max-md:rounded-t-dialog md:w-[380px] md:flex-none md:border-l"
           dir="rtl"
         >
           {/* Header — sticky title */}
@@ -373,12 +375,8 @@ export function LocationsContent() {
         </aside>
 
         {/* ── Map ────────────────────────────────────────────────── */}
-        <div className="flex-1 relative bg-surface-sunken min-h-0">
-          <div className="absolute inset-0 pointer-events-none opacity-30">
-            <div className="aurora-blob w-[1000px] h-[1000px] -top-96 -right-96 bg-info-soft blur-[180px]" />
-            <div className="aurora-blob w-[800px] h-[800px] -bottom-64 -left-64 bg-info-soft blur-[180px]" />
-          </div>
-
+        {/* on a phone the plan is on top, and most of the screen while a route is on it */}
+        <div className={cn("relative min-h-0 bg-surface-sunken md:h-auto md:flex-1", navRoute ? "h-[56%]" : "h-[42%]")}>
           <IndoorMap
             ref={mapRef}
             selectedRoomId={selectedRoom?.id ?? null}
@@ -388,10 +386,12 @@ export function LocationsContent() {
             onRoomClick={selectRoom}
             onMapClick={handleMapClick}
           />
+          {/* he waits on the edge of the panel, then leads the way himself */}
+          {!navRoute && <FennecPerch edge="floor" hold="map" from={0.4} to={0.86} size={88} />}
 
 
           {/* Zoom controls */}
-          <div className="absolute bottom-6 right-6 z-10 flex flex-col gap-2">
+          <div className="absolute bottom-4 left-4 z-10 flex flex-col gap-2 md:bottom-6 md:left-6">
             <Button
               size="icon"
               variant="outline"

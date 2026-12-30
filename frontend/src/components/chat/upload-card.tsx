@@ -11,6 +11,7 @@ import { useProfileStore } from "@/store/profileStore";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { Fennec } from "@/components/fennec/fennec";
+import { formatClock } from "@/lib/agenda";
 
 interface UploadCardProps {
   upload: ChatUpload;
@@ -183,7 +184,7 @@ function ScheduleAnswer({ slots, busy, onAnswer }: { slots: Of<"schedule">["slot
             {list.map((s, i) => (
               <dd key={i} className="flex flex-wrap justify-between gap-x-4 text-ink-muted">
                 <span className="min-w-0 break-words">{s.course_name || s.course_code}{s.type === "عملي" ? " (عملي)" : ""}</span>
-                <span className="nums" dir="ltr">{s.start_time}{s.end_time ? `–${s.end_time}` : ""}</span>
+                <span className="nums">{formatClock(s.start_time)}{s.end_time ? ` إلى ${formatClock(s.end_time)}` : ""}</span>
               </dd>
             ))}
           </div>

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { GRADE_POINTS, SELECTABLE_GRADES, gradeToneClass } from "@/lib/grade-scale";
+import { count } from "@/lib/format-date";
 
 // ── 3. High-ROI Course Dialog — Unified What-If Simulator ────────
 // Sprint 2 — Bug #12 fix:
@@ -177,7 +178,7 @@ export function RoiSimulatorDialog({
               في مادة{" "}
               <span className="font-bold">{leverageCourse.name}</span>{" "}
               <span className="text-warning-ink font-normal">
-                ({leverageCourse.credits} ساعات — أعلى ثقل في فصلك).
+                ({count(leverageCourse.credits, "ساعة", "ساعات", "ساعتين")}، أعلى ثقل في فصلك).
               </span>
             </p>
           </div>

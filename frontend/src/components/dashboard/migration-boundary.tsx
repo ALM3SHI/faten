@@ -18,11 +18,10 @@ export function MigrationBoundary({ detail }: { detail: string }) {
         </div>
         <div className="space-y-3">
           <h2 className="text-heading md:text-title font-bold">
-            بياناتك بحاجة لإعادة المزامنة
+            سجلك يحتاج رفع من جديد
           </h2>
           <p className="text-body text-ink leading-relaxed">
-            بياناتك الحالية لا تتوافق مع نظام الـ 4 نقاط الجديد. يرجى الذهاب
-            للملف الشخصي وإعادة رفع السجل الأكاديمي.
+            بياناتك محفوظة على نظام قديم غير نظام الـ 4 نقاط. ارفع سجلك مرة ثانية من ملفك الشخصي، ويرجع كل شي.
           </p>
           <p className="text-caption text-ink-muted font-mono leading-relaxed pt-2">
             {detail.slice(0, 220)}
@@ -32,7 +31,7 @@ export function MigrationBoundary({ detail }: { detail: string }) {
           <Link href="/profile">
             <Button className="gap-2 rounded-control bg-brand font-semibold text-on-brand hover:bg-brand-hover">
               <ArrowUpRight className="w-4 h-4" />
-              فتح صفحة الملف الشخصي
+              افتح ملفي
             </Button>
           </Link>
           <Link href="/gpa">
@@ -40,7 +39,7 @@ export function MigrationBoundary({ detail }: { detail: string }) {
               variant="outline"
               className="rounded-control border border-line bg-surface shadow-card border-line gap-2"
             >
-              المتابعة لمحاكي المعدل
+              كمّل لمحاكي المعدل
             </Button>
           </Link>
         </div>

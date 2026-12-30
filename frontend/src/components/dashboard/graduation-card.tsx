@@ -26,7 +26,7 @@ export function GraduationSummary({ p }: { p: GraduationProgress }) {
         <div className="font-bold">{termsLeftLabel(p)}</div>
         {p.remainingAfterTerm > 0 && (
           <div className="text-caption text-ink-muted mt-1">
-            باقي {p.remainingAfterTerm} ساعة بعد هذا الفصل — بمعدل 14 إلى 18 ساعة للفصل.
+            باقي {p.remainingAfterTerm} ساعة بعد هذا الفصل، على 14 إلى 18 ساعة في الفصل.
           </div>
         )}
       </div>

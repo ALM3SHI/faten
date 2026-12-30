@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ds/button";
-import { CalendarClock, CalendarDays, ChevronLeft, Library, MapPin, ShieldCheck, Timer } from "lucide-react";
+import { CalendarClock, CalendarDays, Library, MapPin, ShieldCheck, Timer } from "lucide-react";
 import { formatClock, roomHref } from "@/lib/agenda";
 import { EXAM_TYPE_LABELS, daysBetween, upcomingExams, weekdayAr } from "@/lib/exams";
 import type { AbsenceLevel } from "@/lib/attendance";
@@ -150,29 +150,6 @@ export function QuickTools() {
             <Link href={href} prefetch={false} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-line bg-surface px-1 py-2 text-center text-caption font-bold hover:bg-surface-sunken transition-colors focus-ring">
               <Icon className="w-5 h-5 text-info-ink" aria-hidden />
               {label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** The detail pages of «وقتي», one tap away. */
-export function TimeTools() {
-  return (
-    <section aria-labelledby="tools-title" className="hidden lg:block">
-      <h2 id="tools-title" className="font-bold mb-3">كل أدوات وقتي</h2>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {TOOLS.map(({ href, label, detail, Icon }) => (
-          <li key={href}>
-            <Link href={href} prefetch={false} className="group flex items-center gap-3 rounded-card border border-line px-4 py-3 hover:bg-surface-sunken transition-colors">
-              <Icon className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
-              <span className="flex-1 min-w-0">
-                <span className="block text-small font-bold">{label}</span>
-                <span className="block text-caption text-ink-muted truncate">{detail}</span>
-              </span>
-              <ChevronLeft className="w-4 h-4 text-ink-muted group-hover:text-ink" aria-hidden />
             </Link>
           </li>
         ))}

@@ -64,7 +64,7 @@ export function TopicPanel({
         {state.reviewDue.length > 0 && (
           <div className="mx-4 mt-4 rounded-control border border-info-line bg-info-soft p-3 text-small flex items-center justify-between gap-3">
             <span>{state.reviewDue.length} موضوع حان وقت مراجعته حتى لا يُنسى.</span>
-            <Button variant="bare" type="button" disabled={busy} onClick={onReview} className="h-8 px-3 rounded-control bg-brand text-on-brand text-small font-bold disabled:opacity-50">
+            <Button variant="bare" type="button" disabled={busy} onClick={onReview} className="h-10 px-3 key rounded-control border border-transparent bg-brand text-on-brand text-small font-bold disabled:opacity-50">
               راجع الآن
             </Button>
           </div>

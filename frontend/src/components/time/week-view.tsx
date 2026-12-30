@@ -37,7 +37,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LectureAbsence, NextExam, QuickTools, RoomLink, TimeTools } from "@/components/time/parts";
+import { LectureAbsence, NextExam, QuickTools, RoomLink } from "@/components/time/parts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { StartButton } from "@/components/plan/start-button";
 import dynamic from "next/dynamic";
@@ -259,7 +259,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
               type="button"
               onClick={() => setConfirmRebuild(true)}
               disabled={isGenerating}
-              className="h-11 px-4 rounded-control border border-line-strong font-bold inline-flex items-center gap-1.5 hover:bg-surface-sunken disabled:opacity-60"
+              className="h-11 px-4 key rounded-control border border-line-strong bg-surface font-bold inline-flex items-center gap-1.5 hover:bg-surface-sunken disabled:opacity-60"
             >
               <RefreshCw className={cn("w-4 h-4", isGenerating && "motion-safe:animate-spin")} aria-hidden />
               أعد بناء الأسبوع
@@ -354,8 +354,6 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
           )}
         </div>
       </div>
-
-      <TimeTools />
 
       {dialogMounted && (
         <StudySessionDialog
@@ -757,11 +755,11 @@ function SessionCard({
           </div>
           {!done && (
             <StartButton
-              variant="bare"
+              variant="primary"
+              size="sm"
               task={task}
               sessionKey={key}
-              className="tap-area h-9 px-3 shrink-0 rounded-control text-white text-small font-bold inline-flex items-center gap-1.5"
-              style={{ backgroundColor: color }}
+              className="tap-area shrink-0"
             />
           )}
         </div>

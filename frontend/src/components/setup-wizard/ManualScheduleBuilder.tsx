@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import type { EnrichedCourse } from "@/lib/transcript-parser";
 import type { ScheduleSlot } from "@/store/scheduleStore";
 import { WEEK_DAYS, type ScheduleDay } from "@/store/scheduleStore";
+import { formatClock } from "@/lib/agenda";
 
 interface ManualBuilderProps {
   currentCourses: EnrichedCourse[];
@@ -584,7 +585,7 @@ function SpanningSlotCell({
         </div>
         <div className="mt-auto flex items-center justify-between gap-1 text-caption font-mono opacity-70">
           <span>
-            {slot.start_time}–{slot.end_time}
+            {formatClock(slot.start_time)} إلى {formatClock(slot.end_time)}
           </span>
           <span className="px-1.5 py-0.5 rounded bg-surface-sunken">
             {isLab ? "عملي" : "نظري"} · {duration}س

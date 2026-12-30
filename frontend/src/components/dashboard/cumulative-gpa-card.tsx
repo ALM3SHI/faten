@@ -86,7 +86,7 @@ export function CumulativeGpaCard({
             <p className="text-caption text-ink-muted">
               {completedCount === 0
                 ? "ارفع سجلك الأكاديمي للبدء."
-                : `لديك بيانات ${series.length} فصل فقط — أكمل ترماً آخر وستظهر هنا.`}
+                : `يظهر الخط بعد ما تخلص فصل ثاني.`}
             </p>
           </div>
         ) : (

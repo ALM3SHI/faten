@@ -325,7 +325,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
     (next: FocusState) => {
       setSession((s) => (s ? { ...s, focus: next } : s));
       // Saved right away (no debounce) so leaving the page never loses a pause/resume.
-      saveFocus(id, next).catch(() => toast.warning("لم يُحفظ المؤقت على الخادم — سيعمل على هذا الجهاز."));
+      saveFocus(id, next).catch(() => toast.warning("ما انحفظ المؤقت في حسابك، بس يشتغل على هذا الجهاز."));
     },
     [id],
   );
@@ -340,7 +340,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
 
   const focusDone = useCallback(
     (minutes: number) => {
-      toast.success("أحسنت! انتهت جلسة تركيز — خذ 5 دقائق راحة.");
+      toast.success("كفو! خلصت جلسة تركيز. خذ 5 دقايق راحة.");
       logPomodoroSession({
         courseCode: "مذاكرة",
         courseName: session?.lecture.title ?? "المذاكرة الذكية",
@@ -359,8 +359,8 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
         <div className="max-w-md mx-auto text-center space-y-4 pt-10">
           <p className="text-danger-ink">{loadError}</p>
           <div className="flex justify-center gap-2">
-            <Button variant="bare" type="button" onClick={() => void load()} className="h-10 px-4 rounded-control bg-brand text-on-brand font-bold">إعادة المحاولة</Button>
-            <Button variant="bare" type="button" onClick={onExit} className="h-10 px-4 rounded-control border border-line-strong font-bold">محاضراتي</Button>
+            <Button variant="bare" type="button" onClick={() => void load()} className="h-10 px-4 key rounded-control border border-transparent bg-brand text-on-brand font-bold">إعادة المحاولة</Button>
+            <Button variant="bare" type="button" onClick={onExit} className="h-10 px-4 key rounded-control border border-line-strong bg-surface font-bold">محاضراتي</Button>
           </div>
         </div>
       </Shell>
@@ -371,7 +371,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
       <Shell>
         <div className="flex justify-center pt-20 text-ink-muted" role="status">
           <Loader2 className="w-6 h-6 animate-spin" aria-hidden />
-          <span className="sr-only">جاري فتح الجلسة…</span>
+          <span className="sr-only">نفتح الجلسة…</span>
         </div>
       </Shell>
     );
@@ -617,11 +617,11 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
                   setPaused(false);
                   if (focus.mode !== "idle" && focus.pausedAt) changeFocus(resumeFocus(focus, nowWithSkew(skew)));
                 }}
-                className="h-11 rounded-control bg-brand text-on-brand font-bold inline-flex items-center justify-center gap-2"
+                className="h-11 key rounded-control border border-transparent bg-brand text-on-brand font-bold inline-flex items-center justify-center gap-2"
               >
                 <PlayCircle className="w-4 h-4" aria-hidden /> استكمال
               </Button>
-              <Button variant="bare" type="button" onClick={onExit} className="h-11 rounded-control border border-line-strong font-bold">
+              <Button variant="bare" type="button" onClick={onExit} className="h-11 key rounded-control border border-line-strong bg-surface font-bold">
                 الخروج إلى محاضراتي
               </Button>
             </div>

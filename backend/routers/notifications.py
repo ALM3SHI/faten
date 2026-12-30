@@ -50,7 +50,7 @@ async def send_test(user_id: str = Depends(get_current_user)) -> dict:
     sent = push.send_to_user(
         get_db(),
         user_id,
-        [{"key": "test", "title": "✅ إشعارات فطن تعمل", "body": "بنذكّرك بمحاضراتك واختباراتك وحدود الغياب.", "url": "/profile"}],
+        [{"key": "test", "title": "إشعارات فطن تعمل", "body": "بنذكّرك بمحاضراتك واختباراتك وحدود الغياب.", "url": "/profile"}],
         dedupe=False,
     )
     if not sent:
