@@ -94,6 +94,25 @@ const DIAGRAM = {
   },
 };
 
+// A lesson part's teaching tools (services/tutor/tools.py), one of each kind.
+// The first request finds them still being written.
+const TOOLS = {
+  "t1/0": [
+    { kind: "diagram", title: "رحلة العنصر في المكدس", after: "idea", origin: "lecture", diagram: DIAGRAM.diagram, story: ["push يضع العنصر فوق كل ما قبله", "pop يأخذ الأعلى، وهو آخر ما دخل"] },
+    { kind: "terminal", title: "المكدس في بايثون", after: "code", origin: "added", runs: [
+      { command: "python3 -c 's=[]; s.append(1); s.append(2); print(s)'", output: "[1, 2]", note: "append يضيف في آخر القائمة، وهو القمة." },
+      { command: "python3 -c 's=[1, 2]; print(s.pop())'", output: "2", note: "pop أرجع آخر عنصر دخل." },
+    ] },
+    { kind: "try", title: "أقواس متوازنة", after: "summary", origin: "added", question: "كيف تستخدم مكدساً لتتأكد أن الأقواس في `(a[b])` متوازنة؟", hint: "وش تسوي لما تشوف قوس فتح؟", solution: "1. كل قوس فتح: `push`.\n2. كل قوس إغلاق: `pop` وتأكد أنه من نفس النوع.\n3. في النهاية لازم يكون المكدس **فارغاً**." },
+  ],
+  "t2/0": [
+    { kind: "code", title: "طابور في بايثون", after: "", origin: "added", language: "python", code: "from collections import deque\nq = deque()\nq.append('a')\nq.append('b')\nprint(q.popleft())", notes: [{ from: 1, to: 2, text: "deque يسحب من الأمام بسرعة ثابتة." }, { from: 3, to: 4, text: "الإضافة من الخلف." }, { from: 5, to: 5, text: "السحب من الأمام: يطبع a." }] },
+    { kind: "table", title: "المكدس والطابور", after: "compare", origin: "lecture", columns: ["وجه المقارنة", "المكدس", "الطابور"], rows: [{ cells: ["من يخرج أولاً", "آخر من دخل", "أول من دخل"] }, { cells: ["مثال", "زر التراجع", "طابعة مشتركة"] }] },
+    { kind: "chart", title: "زمن السحب من الأمام", after: "", origin: "added", bars: [{ label: "list", value: 1200 }, { label: "deque", value: 40 }], unit: "ns" },
+  ],
+};
+const toolsAsked = new Set();
+
 const jobs = new Map();
 
 function step(s, action, payload) {
@@ -127,7 +146,7 @@ function step(s, action, payload) {
     st.pending = { type: "question", context: "check", question: QUESTION, index: null, total: null, attempts: 0, hints: 0 };
     // a lesson part in teaching pieces, each saying where it comes from (engine.show_segment)
     const parts = [
-      { role: "idea", origin: "lecture", md: "المكدس يعمل بمبدأ **آخر داخل أول خارج** [ص 2].", pages: [2] },
+      { role: "idea", origin: "lecture", md: "المكدس يعمل بمبدأ **آخر داخل أول خارج** [ص 2]. الشرط `>` يقارن حجمه.", pages: [2] },
       { role: "code", origin: "lecture", md: "```python\nstack.append(1)\n```", pages: [2] },
       { role: "real_world", origin: "added", md: "مثل كومة الأطباق: آخر طبق يوضع هو أول طبق يُرفع.", pages: [] },
       { role: "summary", origin: "lecture", md: "آخر عنصر يدخل هو أول عنصر يخرج.", pages: [2] },
@@ -305,6 +324,14 @@ export function handleTutor(req, p, body, send, res, raw) {
       say(s, "tutor", [{ type: "map", title: LECTURE.title, overview: LECTURE.overview, estMinutes: 30, topics: LECTURE.topics.map(({ id, title, pages, est_minutes, importance }) => ({ id, title, pages, est_minutes, importance })) }, { type: "notice", tone: "info", md: "قرأتُ 1 صفحة مصوّرة بتحليل الصور (ص 4)." }], [{ id: "next", label: "ابدأ الموضوع الأول" }]);
       send(res, 200, { ...publicSession(s), reused: null });
     } else send(res, 200, { ...publicSession(s), reused: "mine" });
+    return true;
+  }
+  if (p.endsWith("/tools") && req.method === "GET" && s) {
+    const q = new URL(req.url, "http://x").searchParams;
+    const part = `${q.get("topic")}/${q.get("segment")}`;
+    const first = !toolsAsked.has(`${key}/${part}`);
+    toolsAsked.add(`${key}/${part}`);
+    send(res, 200, first ? { status: "pending", tools: [] } : { status: "ready", tools: TOOLS[part] ?? [], searches: part === "t1/0" ? ["stack data structure", "شرح المكدس"] : [] });
     return true;
   }
   if (p.endsWith("/course") && req.method === "PUT" && s) {

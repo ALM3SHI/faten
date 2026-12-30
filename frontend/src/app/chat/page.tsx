@@ -217,7 +217,7 @@ function ChatPageContent() {
   const pickFile = () => fileRef.current?.click();
   const hasRecord = useTranscriptStore((s) => s.completedCourses.length > 0);
   const hasSchedule = useScheduleStore((s) => s.schedule.length > 0);
-  const { upload, receive: receiveFile, answer: answerUpload, answerTyped, clear: clearUpload } = useChatUpload(
+  const { upload, receive: receiveFile, answer: answerUpload, study: studyUpload, answerTyped, clear: clearUpload } = useChatUpload(
     (user, bot, paths) => {
       const now = new Date();
       const next: Message[] = [
@@ -612,6 +612,7 @@ function ChatPageContent() {
                 busy={isLoading}
                 onAnswer={(yes) => void answerUpload(yes)}
                 onPickAnother={pickFile}
+                onStudy={() => studyUpload()}
               />
             )}
           {/* Starter prompts — only on a fresh conversation */}

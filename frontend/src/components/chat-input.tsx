@@ -231,7 +231,7 @@ export function ChatInput({ value, onChange, onSend, isLoading, onAttach }: Chat
   return (
     <div className="mx-auto flex max-w-4xl items-center gap-1.5 rounded-full border border-line-strong bg-surface-raised p-1.5 shadow-menu motion-fast transition-colors focus-within:border-brand">
       {onAttach && (
-        <IconButton label="أرفق سجلك أو جدولك (PDF)" onClick={onAttach} className="shrink-0 rounded-full text-ink-muted hover:text-ink">
+        <IconButton label="أرفق ملف PDF: سجلك أو جدولك أو محاضرة" onClick={onAttach} className="shrink-0 rounded-full text-ink-muted hover:text-ink">
           <Paperclip aria-hidden />
         </IconButton>
       )}

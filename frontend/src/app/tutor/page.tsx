@@ -14,7 +14,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { Button } from "@/components/ds/button";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  BookOpenCheck,
+  ArrowDown,
   Check,
   NotebookPen,
   Loader2,
@@ -29,7 +29,7 @@ import { CourseBar, useFocusPage } from "@/components/tutor/course-bar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useBoardMode } from "@/lib/use-board-mode";
 import { useOutlineOpen } from "@/lib/use-outline-open";
-import { StudentBlock, TutorBlock } from "@/components/tutor/blocks";
+import { CourseContext, StudentBlock, TutorBlock } from "@/components/tutor/blocks";
 import { FocusTimer } from "@/components/tutor/focus-timer";
 import dynamic from "next/dynamic";
 import { CourseOutline } from "@/components/tutor/course-outline";
@@ -57,6 +57,7 @@ import {
   sendStep,
   tutorHandoff,
   type Action,
+  type Block,
   type AnswerPayload,
   type FocusState,
   type ReportReason,
@@ -173,17 +174,45 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
   // page instead of piling its lesson under the last one's.
   const section = session ? sectionOf(session.state) : "";
   const shown = useMemo(() => messagesOfSection(messages, section), [messages, section]);
-  const shownSection = useRef(section);
+  // What is new is read from its beginning: a lesson opens at its title, not at
+  // the question under it.
+  const seen = useRef<{ section: string; seq: number } | null>(null);
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
-    if (shownSection.current !== section) {
-      shownSection.current = section;
-      el.scrollTo({ top: 0 });
-      return;
-    }
-    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [shown.length, busy, section]);
+    const newest = shown[shown.length - 1]?.seq ?? 0;
+    if (!el || !newest) return;
+    const before = seen.current;
+    seen.current = { section, seq: newest };
+    if (before?.section === section && before.seq === newest) return;
+    const fresh = before?.section === section ? shown.filter((m) => m.seq > before.seq) : null;
+    // on opening the page: the last lesson part, or whatever came last
+    const target =
+      fresh?.find((m) => m.role === "tutor") ??
+      (before ? shown[0] : ([...shown].reverse().find((m) => m.blocks.some((b) => b.type === "lesson" || b.type === "goal" || b.type === "map")) ?? shown[shown.length - 1]));
+    const row = el.querySelector<HTMLElement>(`[data-seq="${target?.seq}"]`);
+    if (row) el.scrollTo({ top: Math.max(0, row.offsetTop - el.offsetTop - 16), behavior: fresh ? "smooth" : "auto" });
+  }, [shown, section]);
+  // The question sits under its lesson: say so while it is off screen.
+  const pendingQid = session?.state.pending?.question.id ?? null;
+  const [questionSeen, setQuestionSeen] = useState(true);
+  const questionRow = useCallback(() => {
+    const seq = pendingQid ? lastSeqWithQuestion(messages, pendingQid) : -1;
+    return scrollRef.current?.querySelector<HTMLElement>(`[data-seq="${seq}"]`) ?? null;
+  }, [messages, pendingQid]);
+  useEffect(() => {
+    const row = questionRow();
+    if (!row || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setQuestionSeen(e.isIntersecting), { root: scrollRef.current, rootMargin: "0px 0px -80px 0px" });
+    io.observe(row);
+    return () => {
+      io.disconnect();
+      setQuestionSeen(true);
+    };
+  }, [questionRow, shown]);
+  // the wait for a reply shows under what is on screen
+  useEffect(() => {
+    if (busy) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [busy]);
 
   const act = useCallback(
     async (action: string, payload: Record<string, unknown> = {}) => {
@@ -356,6 +385,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
   const current = lecture.topics.find((t) => t.id === state.currentTopicId);
   const lastPendingSeq = pendingId ? lastSeqWithQuestion(messages, pendingId) : -1;
   const lectureRef = { id: lecture.id, fileHash: lecture.fileHash };
+  const course = { lecture, state, onGoto: (topicId: string) => void act("goto", { topicId }) };
 
   const subtitle =
     state.phase === "final" && state.final
@@ -448,6 +478,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
           />
         )}
         <LectureRef.Provider value={lectureRef}>
+        <CourseContext.Provider value={course}>
         <main className="flex-1 min-w-0 flex flex-col bg-surface">
         {/* Conversation: one comfortable reading column, centred */}
         <div
@@ -457,7 +488,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
         >
         <div
           className={cn(
-            "mx-auto w-full max-w-3xl px-3 py-6 space-y-4 sm:px-6",
+            "@container mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-8 sm:py-10",
             board && "dark board-mode my-3 rounded-card border-4 border-board-frame bg-canvas sm:my-6",
           )}
         >
@@ -474,6 +505,21 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
               onDeepDive={(conceptId) => void act("deep_dive", { conceptId })}
             />
           ))}
+          {/* an open question is always on screen, wherever it was asked */}
+          {pendingId && state.pending && !shown.some((m) => m.seq === lastPendingSeq) && (
+            <div className="space-y-3">
+              <p className="text-small font-bold text-ink-muted">عندك سؤال مفتوح، كمّله من هنا:</p>
+              <TutorBlock
+                block={state.pending as Block}
+                onSlide={setSlide}
+                pendingId={pendingId}
+                attempt={state.pending.attempts ?? 0}
+                busy={!!busy}
+                onAnswer={(qid, ans) => void act("answer", { questionId: qid, ...ans })}
+                onReport={(qid, reason) => void act("report", { questionId: qid, reason })}
+              />
+            </div>
+          )}
           {busy && (
             <div className="flex items-center gap-2 text-small text-ink-muted px-2" role="status">
               <span className="w-7 h-7 rounded-full bg-brand text-on-brand flex items-center justify-center motion-safe:animate-pulse">
@@ -495,9 +541,14 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
 
         {/* Next steps + ask anything — aligned with the lesson column */}
         <div className="shrink-0 border-t border-line bg-surface">
-        <div className="mx-auto w-full max-w-3xl px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 space-y-2 sm:px-6">
+        <div className="mx-auto w-full max-w-4xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 space-y-2 sm:px-8">
           {actions.length > 0 && !busy && (
             <div className="flex flex-wrap gap-2">
+              {pendingId && !questionSeen && (
+                <Button variant="primary" size="sm" className="h-10" onClick={() => questionRow()?.scrollIntoView({ block: "start", behavior: "smooth" })}>
+                  <ArrowDown aria-hidden /> جاهز للسؤال؟
+                </Button>
+              )}
               {actions.map((a, i) => (
                 <Button variant="bare"
                   key={a.id + i}
@@ -527,6 +578,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
         </div>
         </div>
         </main>
+        </CourseContext.Provider>
         </LectureRef.Provider>
       </div>
 
@@ -640,21 +692,16 @@ function MessageRow({
 }) {
   if (m.role === "student") {
     return (
-      <div className="flex justify-start flex-row-reverse">
+      <div data-seq={m.seq} className="flex justify-start flex-row-reverse">
         <div className="max-w-[85%] space-y-1.5">{m.blocks.map((b, i) => <StudentBlock key={i} block={b} />)}</div>
       </div>
     );
   }
   return (
-    <div className="flex gap-2.5 items-start">
-      <span className="w-8 h-8 rounded-full bg-brand text-on-brand flex items-center justify-center shrink-0 mt-0.5" aria-hidden>
-        <BookOpenCheck className="w-4 h-4" />
-      </span>
-      <div className="flex-1 min-w-0 space-y-2.5">
-        {m.blocks.map((b, i) => (
-          <TutorBlock key={i} block={b} onSlide={onSlide} pendingId={pendingId} attempt={attempt} busy={busy} onAnswer={onAnswer} onReport={onReport} onDeepDive={onDeepDive} />
-        ))}
-      </div>
+    <div data-seq={m.seq} className="min-w-0 space-y-4">
+      {m.blocks.map((b, i) => (
+        <TutorBlock key={i} block={b} onSlide={onSlide} pendingId={pendingId} attempt={attempt} busy={busy} onAnswer={onAnswer} onReport={onReport} onDeepDive={onDeepDive} />
+      ))}
     </div>
   );
 }

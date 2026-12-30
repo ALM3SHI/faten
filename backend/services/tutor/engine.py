@@ -28,7 +28,7 @@ from typing import Any, Callable
 from fastapi import HTTPException
 
 from services.quota import COST_TUTOR_LESSON, COST_TUTOR_SMALL
-from services.tutor import ai, analytics, mastery, prompts, retrieval, schemas, store, visuals
+from services.tutor import ai, analytics, mastery, prompts, retrieval, schemas, store, tools, visuals
 from services.tutor.extract import PageContent, page_block
 from services.tutor.questions import (
     SKILL_AR,
@@ -115,6 +115,10 @@ class Ctx:
 
     def student(self, *blocks: dict) -> None:
         self._push("student", list(blocks))
+
+    def background(self) -> "Ctx":
+        """The same lecture for work done after the reply: free, and with no student's progress in it."""
+        return Ctx(db=self.db, uid=self.uid, lecture=self.lecture, progress={}, now=self.now, charge=lambda _n: None)
 
     # ── lecture data ──
     def topic(self, tid: str | None) -> dict | None:
@@ -679,10 +683,10 @@ def prefetch_next(ctx: Ctx, tid: str) -> None:
     nxt = _next_topic_after(ctx, tid)
     if not nxt or ctx.lesson(nxt):
         return
-    background = Ctx(db=ctx.db, uid=ctx.uid, lecture=ctx.lecture, progress={}, now=ctx.now, charge=lambda _n: None)
+    background = ctx.background()
 
     async def prepare() -> None:
-        await ensure_lesson(background, nxt)
+        tools.schedule_tools(background, nxt, await ensure_lesson(background, nxt))
 
     visuals.schedule_prefetch(nxt, prepare, ctx.lecture["fileHash"])
 
@@ -838,6 +842,7 @@ async def show_segment(ctx: Ctx, seg: int) -> None:
         # photos lost to a restart are looked up again; the next topic gets ready
         visuals.schedule_photos(ctx.db, ctx.lecture["fileHash"], tid, lesson)
         visuals.schedule_video(ctx.db, ctx.lecture["fileHash"], tid, lesson, f"{ctx.topic(tid)['title']} — {ctx.lecture.get('title', '')}")
+        tools.schedule_tools(ctx, tid, lesson)
         prefetch_next(ctx, tid)
     check = next(
         (q for q in lesson["questions"] if q["pool"] == "check" and str(q.get("segment")) == str(seg) and q["id"] not in ctx.asked and not q.get("disabled")),

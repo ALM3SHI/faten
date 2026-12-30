@@ -203,6 +203,46 @@ export type Visual =
   | { kind: "photo"; caption: string; status: "pending" }
   | { kind: "photo"; caption: string; status: "ready"; photo: CommonsPhoto };
 
+/** What a lesson part lets the student play, compare, run or try (backend: services/tutor/tools.py). */
+export type TeachingTool = {
+  title: string;
+  /** the piece of the explanation it goes under; "" = after the last one */
+  after: PartRole | "";
+  origin: "lecture" | "added";
+} & (
+  | { kind: "diagram"; diagram: Diagram; story: string[] }
+  | { kind: "steps"; layout: "row" | "stack"; steps: { caption: string; items: string[] }[] }
+  | { kind: "terminal"; runs: { command: string; output: string; note: string }[] }
+  | { kind: "code"; code: string; language: string; notes: { from: number; to: number; text: string }[] }
+  | { kind: "table"; columns: string[]; rows: { cells: string[] }[] }
+  | { kind: "chart"; bars: { label: string; value: number }[]; unit: string }
+  | { kind: "try"; question: string; hint: string; solution: string }
+);
+
+export interface PartTools {
+  status: "ready" | "pending" | "none";
+  tools: TeachingTool[];
+  /** last part only: the lesson's video, or what to search YouTube for when none was chosen */
+  video?: LessonVideo;
+  searches?: string[];
+}
+
+export async function loadTools(id: string, topicId: string, segment: number): Promise<PartTools> {
+  const q = `topic=${encodeURIComponent(topicId)}&segment=${segment}`;
+  return fetchWithAuth(`/api/tutor/lectures/${encodeURIComponent(id)}/tools?${q}`, { method: "GET" });
+}
+
+/** Each tool under the first piece with its role; the ones with no such piece go after the last, before a summary. */
+export function placeTools(parts: LessonPart[], tools: TeachingTool[]): TeachingTool[][] {
+  const out: TeachingTool[][] = parts.map(() => []);
+  const end = parts.length - (parts.length > 1 && parts[parts.length - 1].role === "summary" ? 2 : 1);
+  for (const t of tools) {
+    const at = t.kind === "try" ? -1 : parts.findIndex((p) => p.role === t.after);
+    out[t.kind === "try" ? parts.length - 1 : at >= 0 ? at : end]?.push(t);
+  }
+  return out;
+}
+
 export async function loadVisual(id: string, topicId: string, segment: number): Promise<Visual | null> {
   const q = `topic=${encodeURIComponent(topicId)}&segment=${segment}`;
   const data = (await fetchWithAuth(`/api/tutor/lectures/${encodeURIComponent(id)}/visual?${q}`, { method: "GET" })) as { visual: Visual | null };

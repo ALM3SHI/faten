@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { AlertTriangle, FileText, Loader2, Sparkles, User as UserIcon } from "lucide-react";
-import { Button, buttonClass } from "@/components/ds/button";
+import { Button } from "@/components/ds/button";
 import { count } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { ChatUpload } from "@/components/chat/use-chat-upload";
@@ -19,10 +18,12 @@ interface UploadCardProps {
   /** Yes or no to the question on the card. */
   onAnswer: (yes: boolean) => void;
   onPickAnother: () => void;
+  /** The file is a lecture: study it. */
+  onStudy: () => void;
 }
 
 /** The file as the student's message, and فطن's answer to it under it. */
-export function UploadCard({ upload, busy, onAnswer, onPickAnother }: UploadCardProps) {
+export function UploadCard({ upload, busy, onAnswer, onPickAnother, onStudy }: UploadCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "end", behavior: "smooth" });
@@ -50,14 +51,14 @@ export function UploadCard({ upload, busy, onAnswer, onPickAnother }: UploadCard
           aria-live="polite"
           className="flex min-w-0 max-w-[85%] flex-col gap-3 rounded-card rounded-tl-sm border border-line bg-surface px-4 py-3 text-start text-body text-ink shadow-card sm:max-w-[75%]"
         >
-          <Answer upload={upload} busy={busy} onAnswer={onAnswer} onPickAnother={onPickAnother} />
+          <Answer upload={upload} busy={busy} onAnswer={onAnswer} onPickAnother={onPickAnother} onStudy={onStudy} />
         </section>
       </div>
     </div>
   );
 }
 
-function Answer({ upload, busy, onAnswer, onPickAnother }: UploadCardProps) {
+function Answer({ upload, busy, onAnswer, onPickAnother, onStudy }: UploadCardProps) {
   switch (upload.kind) {
     case "reading":
       return (
@@ -74,16 +75,19 @@ function Answer({ upload, busy, onAnswer, onPickAnother }: UploadCardProps) {
       return (
         <>
           <p>ما عرفت وش هذا الملف. هو جدول محاضراتك؟ إذا إيه، يقرأ الذكاء الاصطناعي أوقاته على الخادم.</p>
-          <YesNo yes="إيه، هذا جدولي" onAnswer={onAnswer} />
+          <Actions>
+            <Button variant="primary" onClick={() => onAnswer(true)}>إيه، هذا جدولي</Button>
+            <Button disabled={busy} onClick={onStudy}>لا، هذي محاضرة</Button>
+          </Actions>
         </>
       );
     case "unknown":
       return (
         <>
-          <p>ما لقيت في الملف سجل أكاديمي ولا جدول محاضرات. لو هي محاضرة، أشرحها لك في «ذاكر».</p>
+          <p>ما لقيت في الملف سجل أكاديمي ولا جدول محاضرات. لو هي محاضرة، تبغاني أشرحها لك في «ذاكر»؟ أنقل لك الملف معك.</p>
           <Actions>
-            <Button variant="primary" onClick={onPickAnother}>اختر ملف ثاني</Button>
-            <Link href="/study" className={buttonClass()}>ذاكر محاضرة</Link>
+            <Button variant="primary" disabled={busy} onClick={onStudy}>إيه، اشرحها لي</Button>
+            <Button onClick={onPickAnother}>اختر ملف ثاني</Button>
           </Actions>
         </>
       );

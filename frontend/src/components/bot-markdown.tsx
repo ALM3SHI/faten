@@ -149,7 +149,9 @@ export function BotMarkdown({ content, onSlide }: { content: string; onSlide?: (
             // code has no className. Use that signal — `inline` was
             // removed from the prop list in react-markdown v9.
             const isBlock = typeof className === "string"
-              && className.startsWith("language-");
+              && className.startsWith("language-")
+              // a fence with no language has no class: it is the one with lines
+              || String(children).includes("\n");
             if (isBlock) {
               return (
                 <pre className="my-2 overflow-x-auto rounded-control border border-line bg-surface-sunken p-3 font-mono text-small text-ink" dir="ltr">
@@ -160,7 +162,9 @@ export function BotMarkdown({ content, onSlide }: { content: string; onSlide?: (
               );
             }
             return (
-              <code className="rounded-sm border border-line bg-surface-sunken px-1.5 py-0.5 font-mono text-small">
+              // Code reads left to right inside Arabic too: otherwise «pop()» turns
+              // into «()pop», and «>» is drawn as «<» — the opposite command.
+              <code dir={/[\u0600-\u06FF]/.test(String(children)) ? "auto" : "ltr"} className="rounded-sm border border-line bg-surface-sunken px-1.5 py-0.5 font-mono text-small">
                 {children}
               </code>
             );

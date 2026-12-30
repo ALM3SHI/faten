@@ -135,6 +135,30 @@ export function slotsByDay(slots: ScheduleSlot[]): { day: string; slots: Schedul
   })).filter((d) => d.slots.length > 0);
 }
 
+function wordsOf(text: string): string[] {
+  return text
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/[^\u0621-\u064Aa-zA-Z\s]/g, " ")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+const STUDY = new Set(["اشرح", "اشرحها", "اشرحه", "اشرحلي", "تشرحها", "تشرحه", "تشرح", "لخص", "لخصها", "لخصه", "لخصلي", "ذاكر", "ذاكرها", "درسني"]);
+const LECTURE = new Set(["محاضره", "محاضرة"]);
+const AROUND = new Set(["لي", "ياها", "اياها", "ياه", "الملف", "ملف", "المحاضره", "المحاضرة", "هذا", "هذي", "هذه", "هو", "هي", "ابغاك", "ابغى", "ابي", "ابيك", "ممكن", "في", "لو", "سمحت"]);
+
+/** «اشرحها لي» under a file that is no record: about this file, not a question for فطن. */
+export function asksToStudy(text: string): boolean {
+  const words = wordsOf(text);
+  // «لا، هذي محاضرة» answers «هو جدولك؟»; «لا تشرحها» asks for nothing
+  const denied = words[0] === "لا";
+  const rest = denied ? words.slice(1) : words;
+  const asks = rest.some((w) => LECTURE.has(w) || (!denied && STUDY.has(w)));
+  return asks && rest.every((w) => LECTURE.has(w) || (!denied && STUDY.has(w)) || AROUND.has(w) || YES.has(w));
+}
+
 const YES = new Set(["نعم", "ايه", "اي", "ايوه", "ايوا", "اجل", "اكيد", "تمام", "اوكي", "اوك", "طيب", "ثبته", "ثبت", "احفظه", "yes", "ok"]);
 const NO = new Set(["لا", "لاا", "الغ", "الغه", "الغاء", "no"]);
 const FILLER = new Set(["ثبته", "ثبت", "تثبته", "تحفظه", "السجل", "الجدول", "شكرا", "هذا", "جدولي", "سجلي", "هو", "خلاص", "خله"]);
@@ -144,13 +168,7 @@ const FILLER = new Set(["ثبته", "ثبت", "تثبته", "تحفظه", "ال�
  * is nothing but an answer counts; anything longer goes to فطن as a question.
  */
 export function typedAnswer(text: string): "yes" | "no" | null {
-  const words = text
-    .replace(/[\u064B-\u0652\u0640]/g, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/[^\u0621-\u064Aa-zA-Z\s]/g, " ")
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
+  const words = wordsOf(text);
   if (words.length === 0) return null;
   if (NO.has(words[0])) return words.every((w) => NO.has(w) || FILLER.has(w)) ? "no" : null;
   return YES.has(words[0]) && words.every((w) => YES.has(w) || FILLER.has(w)) ? "yes" : null;

@@ -151,6 +151,70 @@ Every segment has at least one "added" piece — a "real_world" example or an ev
 the student can picture — unless the lecture itself already gives one for that part.
 """
 
+TOOLS = """You are «فطن», a master teacher at Umm Al-Qura University. The lesson on "{title}" (lecture
+"{lecture}") is already written; its parts 0 to {last} are below. For EACH part, add the 2 or 3 tools
+that make a student SEE and DO the idea instead of only reading it.
+
+Lecture pages:
+{pages}
+
+Return ONE JSON object: {{"segments": [{{"index": 0, "tools": [TOOL, ...]}}, ...]}} — every part, by its number.
+
+Every TOOL has "kind", "title" (short, Arabic, says what the student will understand from it) and
+"after": the role of the piece of the explanation it belongs under, from that part's `roles`.
+Arabic text, technical terms in English. The kinds:
+
+diagram — how data, messages or control move. The student plays it arrow by arrow.
+  "diagram_type": "flow" | "sequence" | "cycle", "direction": "lr" | "tb",
+  "nodes": ["id | label", "id | label | db", "id | label | decision"], 3-8 of them, labels of at most 5 words,
+  "edges": ["id -> id | short label", ...] in the order things happen,
+  "story": EXACTLY one sentence per edge, same order: what moves on this arrow and why.
+steps — a state that changes (a queue, an array, a variable, the files in a folder).
+  "layout": "row" | "stack", "steps": ["what happens | item, item, item", ...], 3-8 of them. After the bar is
+  what the thing HOLDS after the step ("mv a.txt b.txt | b.txt, data/"), never the action again.
+terminal — commands really typed in a shell, a REPL or a database client.
+  "runs": [{{"command": "...", "output": "exactly what it prints, empty if nothing", "note": "what happened and why"}}],
+  3-6 of them that build on each other: a file made in one is there in the next.
+code — a program of 3-25 lines to walk through.
+  "language": "python", "code": "...", "notes": ["1-2 | what these lines do and why", ...] covering it in order.
+table — 2 to 4 things that students mix up, side by side.
+  "columns": ["وجه المقارنة", "A", "B"], "rows": ["cell || cell || cell", ...], 3-6 rows, short cells.
+chart — bars, ONLY for numbers written in the pages. "bars": ["label | 12", ...], "unit": "ms".
+try — a new problem at exam level for this part, not a question of definition.
+  "question": markdown, "hint": one sentence that starts them, "solution": markdown, worked step by step with the reasons.
+  Code and commands in ``` fences, every ` closed.
+
+Choosing:
+- Whenever something moves between parts (a pipeline, a request, a message, data through stages) the part needs a
+  "diagram", unless its existing picture already is one: then show it another way.
+- Fit the subject. Commands → terminal. A program → code. A pipeline, protocol or architecture → diagram.
+  Something that changes → steps. Two nearby ideas → table. Never a tool only to fill the space.
+- Every part has a "try". The others are of different kinds, and none repeats the part's existing picture.
+- Go deeper than the text: a realistic case from start to end, not the lesson's example again.
+- Correctness comes first. Work out every output, state and solution before writing it. If you are not sure
+  what a command prints, choose another one. Use commands, syntax and names as the lecture uses them.
+- Realistic, harmless content. No personal data, no real addresses or passwords.
+"""
+
+CHECK_TOOLS = """You check teaching tools before university students see them. You did not write them.
+For EACH numbered tool:
+- Work it out yourself first: run the commands and the code in your head, follow each state, solve the problem.
+- "problem": the mistake you found, or "" if there is none.
+- "correct": true only if everything in it is right: outputs, states, line notes, arrows and their directions,
+  table cells, numbers, and the solution. One wrong detail makes it false. Look hard for the subtle ones: a claim
+  true of one command said of a whole pipeline, a redirection that covers only the last command, an off-by-one,
+  a solution that does not do everything its question asks, a "steps" whose items are actions and not the state.
+  "correct" is about being true, never about the source: a command, option, name or example that the pages do
+  not mention is fine and stays "correct": true when it is right. Only "in_pages" is about the source.
+- "in_pages": true only if the lecture pages below contain what it shows (the same process, code, comparison or
+  numbers), with "evidence": the words of the pages that show it. An example made up to illustrate is false.
+
+Lecture pages:
+{pages}
+
+Return ONE JSON object: {{"tools": [{{"index": 1, "problem": "", "correct": true, "evidence": "...", "in_pages": false}}, ...]}}
+"""
+
 COVER = """You are «فطن», a patient private tutor. The lesson on "{title}" (lecture "{lecture}")
 already has these parts: {done}. It left out lecture pages {page_list}. Write the missing
 part(s) so the student's course has no gap: explain what these pages say, in the same style.

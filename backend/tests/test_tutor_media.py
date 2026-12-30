@@ -68,6 +68,8 @@ def test_only_public_embeddable_videos_of_a_useful_length_are_candidates():
     got = asyncio.run(visuals.youtube_candidates(youtube(VIDEOS, seen), "شرح المكدس", "KEY"))
     assert [c["id"] for c in got] == ["good1", "good2"]
     search = seen[0].url.params
+    # the key never sits in an address: a failed request is logged with its address
+    assert all("KEY" not in str(r.url) and r.headers["x-goog-api-key"] == "KEY" for r in seen)
     assert search["safeSearch"] == "strict" and search["videoEmbeddable"] == "true" and search["relevanceLanguage"] == "ar"
 
 

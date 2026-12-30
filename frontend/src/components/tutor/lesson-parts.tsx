@@ -18,7 +18,8 @@ import {
 import { BotMarkdown } from "@/components/bot-markdown";
 import { Button } from "@/components/ds/button";
 import { cn } from "@/lib/utils";
-import type { LessonPart, PartRole } from "@/lib/tutor";
+import { TeachingTool } from "@/components/tutor/tools/teaching-tool";
+import { placeTools, type LessonPart, type PartRole, type TeachingTool as Tool } from "@/lib/tutor";
 
 const ROLE: Record<PartRole, { label: string; icon: LucideIcon; box?: string }> = {
   idea: { label: "الفكرة", icon: Lightbulb },
@@ -61,34 +62,59 @@ function Origin({ part, onSlide }: { part: LessonPart; onSlide: (p: number) => v
 }
 
 /**
- * A lesson part as teaching pieces: each one says what it is for (the idea,
- * why it matters, an example, a common mistake…) and where it comes from, so
- * the student can tell their lecture from the tutor's added help.
+ * A lesson part as teaching pieces on a page: each one says what it is for (the
+ * idea, why it matters, an example, a common mistake…) and where it comes from,
+ * so the student can tell their lecture from the tutor's added help. The
+ * picture and the tools sit under the piece they explain.
  */
-export function LessonParts({ parts, reviewed, onSlide }: { parts: LessonPart[]; reviewed?: boolean; onSlide: (p: number) => void }) {
+export function LessonParts({
+  parts,
+  reviewed,
+  visual,
+  tools = [],
+  onSlide,
+}: {
+  parts: LessonPart[];
+  reviewed?: boolean;
+  /** the part's picture */
+  visual?: React.ReactNode;
+  tools?: Tool[];
+  onSlide: (p: number) => void;
+}) {
+  const placed = placeTools(parts, tools);
+  const how = parts.findIndex((p) => p.role === "how");
+  const picture = how >= 0 ? how : 0;
   return (
-    <div className="space-y-3">
+    <div className="space-y-8">
       {parts.map((part, i) => {
         const role = ROLE[part.role] ?? ROLE.idea;
         const Icon = role.icon;
         return (
-          <section
-            key={i}
-            aria-label={role.label}
-            data-origin={part.origin}
-            className={cn("rounded-control", role.box ? `border px-3.5 py-3 ${role.box}` : "", part.origin === "added" && !role.box && "border-s-2 border-line ps-3")}
-          >
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <h4 className="inline-flex items-center gap-1.5 text-small font-bold">
-                <Icon className="size-4 shrink-0" aria-hidden /> {role.label}
-              </h4>
-              <Origin part={part} onSlide={onSlide} />
-            </div>
-            <BotMarkdown content={part.md} onSlide={onSlide} />
-          </section>
+          <div key={i} className="space-y-4">
+            <section
+              aria-label={role.label}
+              data-origin={part.origin}
+              className={cn("flex gap-3 sm:gap-4", role.box && `rounded-card border p-4 ${role.box}`)}
+            >
+              <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-control", role.box ? "bg-surface" : "bg-info-soft text-info-ink")} aria-hidden>
+                <Icon className="size-4.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="mb-1.5 flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <h3 className="text-subheading font-bold">{role.label}</h3>
+                  <Origin part={part} onSlide={onSlide} />
+                </div>
+                <BotMarkdown content={part.md} onSlide={onSlide} />
+              </div>
+            </section>
+            {i === picture && visual}
+            {placed[i].map((t) => (
+              <TeachingTool key={t.title} tool={t} onSlide={onSlide} />
+            ))}
+          </div>
         );
       })}
-      <p className="flex items-start gap-1.5 border-t border-line pt-2.5 text-caption leading-6 text-ink-muted">
+      <p className="flex items-start gap-1.5 border-t border-line pt-3 text-caption leading-6 text-ink-muted">
         <ShieldCheck className="mt-1 size-3.5 shrink-0" aria-hidden />
         <span>
           «من ملفك» مأخوذ من شرائحك، و«إضافة توضيحية» شرح من فطن ليس في ملفك.

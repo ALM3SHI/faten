@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api, NETWORK_ERROR_MESSAGE } from "@/lib/api";
 import { saveRecord } from "@/lib/record";
+import { studyFile } from "@/lib/study-file";
 import { toast } from "@/lib/toast";
 import { useScheduleStore } from "@/store/scheduleStore";
 import type { UploadResult } from "@/lib/chat-upload";
@@ -22,17 +24,22 @@ const reader = () => import("@/lib/chat-upload");
  */
 export function useChatUpload(onExchange: (user: string, bot: string, paths: string[]) => void) {
   const [upload, setUpload] = useState<ChatUpload | null>(null);
+  const router = useRouter();
   const turn = useRef(0); // a newer file or conversation drops a read in progress
 
   const clear = useCallback(() => {
     turn.current += 1;
+    studyFile.current = null;
     setUpload(null);
   }, []);
 
   const receive = async (file: File, knownSchedule = false) => {
     const mine = ++turn.current;
     const show = (next: ChatUpload) => {
-      if (turn.current === mine) setUpload(next);
+      if (turn.current !== mine) return;
+      // Maybe a lecture: «ذاكر محاضرة» finds it picked, whichever way they go there.
+      studyFile.current = next.kind === "unknown" || next.kind === "unsure" ? file : null;
+      setUpload(next);
     };
     show({ file, kind: "reading", schedule: knownSchedule });
     try {
@@ -70,11 +77,27 @@ export function useChatUpload(onExchange: (user: string, bot: string, paths: str
     }
   };
 
+  /** The file is a lecture: go and study it, with the file. */
+  const study = (typed?: string) => {
+    if (!upload) return;
+    const { file } = upload;
+    clear();
+    studyFile.current = file;
+    onExchange(
+      `أرفقت ملف: ${file.name}${typed ? `\n${typed}` : ""}`,
+      "نقلت لك الملف لصفحة «ذاكر محاضرة». اختر هناك: درس خطوة بخطوة، أو مراجعة سريعة.",
+      ["/study"],
+    );
+    router.push("/study");
+  };
+
   /** Yes or no to whatever the card is asking, tapped or typed. */
   const answer = async (yes: boolean, typed?: string) => {
     if (!upload) return;
     const { file } = upload;
     if (upload.kind === "unsure" && yes) return receive(file, true);
+    if (upload.kind === "unsure") return setUpload({ file, kind: "unknown" });
+    if (upload.kind === "unknown" && yes) return study(typed);
     if (upload.kind === "verify" && yes) return verify(file);
     if (upload.kind !== "record" && upload.kind !== "schedule") return clear();
 
@@ -98,11 +121,16 @@ export function useChatUpload(onExchange: (user: string, bot: string, paths: str
 
   /** True when the typed text was only an answer to the card's question. */
   const answerTyped = async (text: string): Promise<boolean> => {
-    if (!upload || !["record", "schedule", "unsure", "verify"].includes(upload.kind)) return false;
-    const said = (await reader()).typedAnswer(text);
+    if (!upload || !["record", "schedule", "unsure", "unknown", "verify"].includes(upload.kind)) return false;
+    const { typedAnswer, asksToStudy } = await reader();
+    if ((upload.kind === "unsure" || upload.kind === "unknown") && asksToStudy(text)) {
+      study(text.trim());
+      return true;
+    }
+    const said = typedAnswer(text);
     if (said) void answer(said === "yes", text.trim());
     return said !== null;
   };
 
-  return { upload, receive, answer, answerTyped, clear };
+  return { upload, receive, answer, study, answerTyped, clear };
 }

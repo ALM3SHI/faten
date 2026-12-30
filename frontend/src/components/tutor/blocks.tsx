@@ -1,10 +1,11 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { SketchCheck, SketchCircle } from "@/components/sketch";
 import { Button } from "@/components/ds/button";
 import {
   AlertTriangle,
+  ChevronLeft,
   Flag,
   CheckCircle2,
   Clock,
@@ -22,11 +23,17 @@ import {
 import { BotMarkdown } from "@/components/bot-markdown";
 import { LessonVisual } from "@/components/tutor/lesson-visual";
 import { LessonParts } from "@/components/tutor/lesson-parts";
-import { LessonVideo } from "@/components/tutor/lesson-video";
+import { LessonVideo, VideoSearch } from "@/components/tutor/lesson-video";
+import { TeachingTool } from "@/components/tutor/tools/teaching-tool";
+import { useLessonTools } from "@/components/tutor/tools/use-lesson-tools";
 import { ConceptChips } from "@/components/tutor/concept-chips";
 import { cn } from "@/lib/utils";
-import { CONTEXT_LABEL, pct, type AnswerPayload, type Block, type Confidence, type QuestionBlock, type ReportReason } from "@/lib/tutor";
+import { count } from "@/lib/format-date";
+import { CONTEXT_LABEL, STATUS_LABEL, STATUS_TONE, pct, type AnswerPayload, type Block, type Confidence, type Lecture, type QuestionBlock, type ReportReason, type TutorState } from "@/lib/tutor";
 import { MatchInput, OrderInput } from "@/components/tutor/question-inputs";
+
+/** The course around the blocks, for the ones that show where the student is in it. */
+export const CourseContext = createContext<{ lecture: Lecture; state: TutorState; onGoto: (topicId: string) => void } | null>(null);
 
 interface Common {
   onSlide: (page: number) => void;
@@ -76,7 +83,7 @@ function Meter({ value, label }: { value: number | null; label: string }) {
 export function TutorBlock({ block, ...c }: { block: Block } & Common & QuestionProps) {
   switch (block.type) {
     case "text":
-      return <Card><BotMarkdown content={block.md} onSlide={c.onSlide} /></Card>;
+      return <BotMarkdown content={block.md} onSlide={c.onSlide} />;
     case "notice":
       return (
         <div className={cn("flex gap-2.5 rounded-card border px-4 py-3 text-small leading-7", block.tone === "warn" ? "border-warning-line bg-warning-soft" : "border-info-line bg-info-soft")} role="note">
@@ -89,24 +96,7 @@ export function TutorBlock({ block, ...c }: { block: Block } & Common & Question
     case "goal":
       return <GoalCard block={block} {...c} />;
     case "lesson":
-      return (
-        <Card className={cn(block.remedial && "border-warning-line", block.alternative && "border-info-line")}>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <h3 className="font-bold text-body">{block.title}</h3>
-            {typeof block.segment === "number" && block.total ? (
-              <span className="text-caption font-bold text-ink-muted whitespace-nowrap">الجزء {block.segment + 1} من {block.total}</span>
-            ) : null}
-          </div>
-          {Array.isArray(block.parts) && block.parts.length ? (
-            <LessonParts parts={block.parts} reviewed={block.reviewed} onSlide={c.onSlide} />
-          ) : (
-            <BotMarkdown content={block.md} onSlide={c.onSlide} />
-          )}
-          {block.visual && <LessonVisual visual={block.visual} topicId={block.topicId} segment={block.segment} onSlide={c.onSlide} />}
-          {block.video && <LessonVideo video={block.video} />}
-          <PageChips pages={block.pages} onSlide={c.onSlide} />
-        </Card>
-      );
+      return <LessonPage block={block} onSlide={c.onSlide} />;
     case "question":
       // A new attempt on the same question starts with a clean selection.
       return <QuestionCard key={`${block.question?.id}:${c.attempt ?? 0}`} block={block as QuestionBlock} {...c} />;
@@ -151,35 +141,101 @@ export function TutorBlock({ block, ...c }: { block: Block } & Common & Question
   }
 }
 
-function MapCard({ block, onSlide }: { block: Block } & Common) {
+/**
+ * One part of a lesson, as a page of a course: a title, the explanation in
+ * pieces, and between them what the student can see and play.
+ */
+function LessonPage({ block, onSlide }: { block: Block } & Common) {
+  // a re-explanation is its own text: the part's tools are already above it
+  const own = !block.remedial && !block.alternative;
+  const { status, tools, video, searches } = useLessonTools(own ? block.topicId : undefined, block.segment);
+  const visual = block.visual && <LessonVisual visual={block.visual} topicId={block.topicId} segment={block.segment} onSlide={onSlide} />;
+  const numbered = typeof block.segment === "number" && block.total;
   return (
-    <Card>
-      <div className="flex items-start gap-3 mb-3">
-        <Route className="w-5 h-5 text-info-ink mt-1 shrink-0" aria-hidden />
-        <div>
-          <h3 className="font-bold">خريطة المحاضرة: {block.title}</h3>
-          {block.overview && <p className="text-small text-ink-muted leading-7 mt-1">{block.overview}</p>}
-        </div>
-      </div>
-      <ol className="space-y-2">
-        {(block.topics as { id: string; title: string; pages: number[]; est_minutes: number; importance: number }[]).map((t, i) => (
-          <li key={t.id} className="flex items-center gap-3 rounded-control border border-line px-3 py-2">
-            <span className="w-6 h-6 rounded-full bg-info-soft text-info-ink text-small font-bold flex items-center justify-center shrink-0">{i + 1}</span>
-            <span className="flex-1 min-w-0 text-body font-bold truncate" dir="auto">{t.title}</span>
-            {t.importance >= 3 && <span className="text-caption font-bold px-1.5 py-0.5 rounded bg-info-soft text-info-ink shrink-0">محوري</span>}
-            <Button variant="bare" type="button" onClick={() => onSlide(t.pages[0])} className="text-caption text-ink-muted hover:text-info-ink shrink-0">
-              ص {t.pages[0]}–{t.pages[1]}
-            </Button>
-            <span className="text-caption text-ink-muted shrink-0 hidden sm:inline">~{t.est_minutes} د</span>
-          </li>
-        ))}
-      </ol>
-      {block.estMinutes ? (
-        <p className="flex items-center gap-1.5 text-small text-ink-muted mt-3">
-          <Clock className="w-3.5 h-3.5" aria-hidden /> الوقت التقديري للمحاضرة كاملة: نحو {Math.round(block.estMinutes / 5) * 5} دقيقة — يمكنك تقسيمها على أكثر من جلسة.
+    <article className={cn("space-y-6", !own && "rounded-card border p-4 sm:p-6", block.remedial && "border-warning-line", block.alternative && "border-info-line")}>
+      <header className="space-y-3">
+        {numbered ? (
+          <div className="flex items-center gap-3">
+            <span className="nums whitespace-nowrap text-small font-bold text-info-ink">الجزء {block.segment + 1} من {block.total}</span>
+            <span className="flex flex-1 gap-1" aria-hidden>
+              {Array.from({ length: block.total }, (_, i) => (
+                <span key={i} className={cn("h-1 flex-1 rounded-full", i <= block.segment ? "bg-brand" : "bg-surface-sunken")} />
+              ))}
+            </span>
+          </div>
+        ) : null}
+        <h2 className="text-title font-bold text-balance" dir="auto">{block.title}</h2>
+      </header>
+      {Array.isArray(block.parts) && block.parts.length ? (
+        <LessonParts parts={block.parts} reviewed={block.reviewed} visual={visual} tools={tools} onSlide={onSlide} />
+      ) : (
+        <>
+          <BotMarkdown content={block.md} onSlide={onSlide} />
+          {visual}
+          {tools.map((t) => (
+            <TeachingTool key={t.title} tool={t} onSlide={onSlide} />
+          ))}
+        </>
+      )}
+      {status === "pending" && (
+        <p className="flex items-center gap-2 rounded-control border border-dashed border-line px-3 py-2.5 text-small text-ink-muted" role="status">
+          <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
+          نجهّز لهذا الجزء أدوات تجربها بنفسك، وتطلع هنا أول ما تخلص. كمّل قراءة.
         </p>
-      ) : null}
-    </Card>
+      )}
+      {block.video || video ? <LessonVideo video={block.video ?? video} /> : <VideoSearch searches={searches ?? []} />}
+      <PageChips pages={block.pages} onSlide={onSlide} />
+    </article>
+  );
+}
+
+/** The lecture as a course: what it is about and its units, with where the student is in each. */
+function MapCard({ block, onSlide, busy }: { block: Block } & Common & QuestionProps) {
+  const course = useContext(CourseContext);
+  // the live list: its times and progress are the ones in the course menu
+  const topics = (course?.lecture.topics ?? block.topics) as { id: string; title: string; summary?: string; pages: number[]; est_minutes: number; importance: number }[];
+  const minutes = course?.lecture.estMinutes ?? block.estMinutes;
+  return (
+    <article className="space-y-6">
+      <header className="rounded-card bg-brand p-5 text-on-brand sm:p-8">
+        <h2 className="text-title font-bold text-balance">
+          <span className="mb-1 flex items-center gap-1.5 text-small text-white/85"><Route className="size-4" aria-hidden /> خريطة المحاضرة: </span>
+          <span dir="auto">{block.title}</span>
+        </h2>
+        {block.overview && <p className="mt-2 max-w-2xl text-body leading-7 text-white/90" dir="auto">{block.overview}</p>}
+        <p className="nums mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-white/90">
+          <span>{count(topics.length, "وحدة", "وحدات", "وحدتان")}</span>
+          {minutes ? <span className="flex items-center gap-1.5"><Clock className="size-3.5" aria-hidden /> نحو {Math.max(5, Math.round(minutes / 5) * 5)} دقيقة، قسّمها على أكثر من جلسة</span> : null}
+        </p>
+      </header>
+      <ol className="grid gap-3 @2xl:grid-cols-2">
+        {topics.map((t, i) => {
+          const status = course?.state.topics[t.id]?.status;
+          return (
+            <li key={t.id} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+              <div className="flex items-start gap-3">
+                <span className="nums flex size-8 shrink-0 items-center justify-center rounded-control bg-info-soft text-small font-bold text-info-ink">{i + 1}</span>
+                <h3 className="min-w-0 flex-1 pt-1 text-subheading font-bold" dir="auto">{t.title}</h3>
+                {t.importance >= 3 && <span className="mt-1 shrink-0 rounded-full bg-info-soft px-2 py-0.5 text-caption font-bold text-info-ink">محوري</span>}
+              </div>
+              {t.summary && <p className="line-clamp-2 text-small leading-6 text-ink-muted" dir="auto">{t.summary}</p>}
+              <div className="nums mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-caption text-ink-muted">
+                {status && status !== "not_started" && <span className={cn("rounded-full border px-2 py-0.5 font-bold", STATUS_TONE[status])}>{STATUS_LABEL[status]}</span>}
+                <span>~{t.est_minutes} د</span>
+                <Button variant="bare" type="button" onClick={() => onSlide(t.pages[0])} className="tap-area rounded-control font-bold hover:text-info-ink">
+                  ص {t.pages[0]}–{t.pages[1]}
+                </Button>
+                {course && (
+                  <Button variant="bare" type="button" disabled={busy} onClick={() => course.onGoto(t.id)} aria-label={`افتح ${t.title}`} className="tap-area ms-auto inline-flex items-center gap-0.5 rounded-control text-small font-bold text-info-ink hover:underline">
+                    افتح <ChevronLeft className="size-4" aria-hidden />
+                  </Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </article>
   );
 }
 
@@ -187,8 +243,8 @@ function GoalCard({ block, onSlide, onDeepDive, busy }: { block: Block } & Commo
   return (
     <Card className="border-info-line bg-info-soft">
       <div className="text-caption font-bold text-info-ink mb-1">الموضوع {block.index} من {block.total}</div>
-      <h3 className="text-subheading font-bold mb-2" dir="auto">{block.title}</h3>
-      {block.why && <p className="text-body leading-7 mb-3">{block.why}</p>}
+      <h2 className="text-title font-bold mb-2 text-balance" dir="auto">{block.title}</h2>
+      {block.why && <p className="text-body leading-7 mb-4">{block.why}</p>}
       {block.objectives?.length > 0 && (
         <div className="mb-3">
           <div className="flex items-center gap-1.5 text-small font-bold mb-1.5"><Target className="w-3.5 h-3.5 text-info-ink" aria-hidden /> بنهاية هذا الموضوع ستكون قادراً أن:</div>

@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from "lucide-react";
-import { Button } from "@/components/ds/button";
+import { PlayerControls, readingTime, usePlayer } from "@/components/tutor/tools/player";
 import { cn } from "@/lib/utils";
 import type { StepsVisual } from "@/lib/tutor";
 
@@ -15,17 +13,8 @@ import type { StepsVisual } from "@/lib/tutor";
  */
 export function StepsSim({ visual }: { visual: StepsVisual }) {
   const steps = visual.steps;
-  const [i, setI] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const last = steps.length - 1;
-
-  // playing stops by itself at the last step
-  const running = playing && i < last;
-  useEffect(() => {
-    if (!running) return;
-    const t = window.setTimeout(() => setI((k) => Math.min(last, k + 1)), 1400);
-    return () => window.clearTimeout(t);
-  }, [running, i, last]);
+  const player = usePlayer(steps.length, (k) => readingTime(steps[k]?.caption, 1400));
+  const i = player.at;
 
   const step = steps[i];
   const before = i > 0 ? steps[i - 1].items : [];
@@ -72,23 +61,7 @@ export function StepsSim({ visual }: { visual: StepsVisual }) {
         {visual.layout === "stack" && items.length > 0 && <span className="mt-1 h-0.5 w-36 rounded-full bg-line-strong" aria-hidden />}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" onClick={() => setI((k) => Math.max(0, k - 1))} disabled={i === 0} aria-label="الخطوة السابقة">
-          <ChevronRight aria-hidden /> السابقة
-        </Button>
-        <Button variant="secondary" size="sm" onClick={() => setI((k) => Math.min(last, k + 1))} disabled={i === last} aria-label="الخطوة التالية">
-          التالية <ChevronLeft aria-hidden />
-        </Button>
-        {i === last ? (
-          <Button variant="quiet" size="sm" onClick={() => { setPlaying(false); setI(0); }}>
-            <RotateCcw aria-hidden /> من البداية
-          </Button>
-        ) : (
-          <Button variant="quiet" size="sm" onClick={() => setPlaying(!running)} aria-pressed={running}>
-            {running ? <Pause aria-hidden /> : <Play aria-hidden />} {running ? "إيقاف" : "تشغيل"}
-          </Button>
-        )}
-      </div>
+      <PlayerControls player={player} />
     </div>
   );
 }
