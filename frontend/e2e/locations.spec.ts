@@ -21,14 +21,11 @@ test("search finds a room, and picking it draws a route from the main entrance",
   await expect(page.getByRole("button", { name: /تغيير نقطة البداية/ })).toBeVisible();
 
   // the drawn route, not its summary, is what fills a phone while walking
-  const map = page.locator("svg[viewBox]").filter({ has: page.locator("polygon, path") }).last();
+  const map = page.locator("svg[viewBox='0 0 100 100']").filter({ has: page.locator("polygon") });
   await expect.poll(async () => (await map.boundingBox())?.height ?? 0).toBeGreaterThan(280);
 });
 
-test("the map can be zoomed and reset", async ({ page, isMobile }) => {
-  // Known gap, tracked for the map redesign: on phones the room list is drawn
-  // over the map, so the zoom buttons cannot be tapped until a room is picked.
-  test.fixme(isMobile, "room list covers the zoom buttons on phones");
+test("the map can be zoomed and reset", async ({ page }) => {
   await page.goto("/locations/");
   await page.getByRole("button", { name: "تكبير" }).click();
   await page.getByRole("button", { name: "تصغير" }).click();

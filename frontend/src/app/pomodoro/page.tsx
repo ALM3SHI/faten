@@ -287,7 +287,7 @@ export default function PomodoroPage() {
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Button size="lg" onClick={toggleTimer} aria-label={isRunning ? "إيقاف مؤقت" : "تشغيل"} className="border-transparent px-7 text-brand">
+              <Button size="lg" onClick={toggleTimer} className="border-transparent px-7 text-brand">
                 {isRunning ? <Pause className="fill-current" aria-hidden /> : <Play className="fill-current" aria-hidden />}
                 {isRunning ? "وقّف" : "ابدأ"}
               </Button>
@@ -338,7 +338,7 @@ export default function PomodoroPage() {
           <Zap ref={sessionsBump} className="size-4 text-lamp" aria-hidden />
           <span>
             {completedSessions === 0 ? "ما بديت جلسات اليوم للحين." : `أكملت ${count(completedSessions, "جلسة تركيز", "جلسات تركيز", "جلستي تركيز")} اليوم`}
-            {completedSessions >= 4 && `، واستحقيت ${count(Math.floor(completedSessions / 4), "استراحة طويلة", "استراحات طويلة", "استراحتين طويلة")}`}
+            {completedSessions >= 4 && `، واستحقيت ${count(Math.floor(completedSessions / 4), "استراحة طويلة", "استراحات طويلة", "استراحتين طويلتين")}`}
           </span>
         </p>
 

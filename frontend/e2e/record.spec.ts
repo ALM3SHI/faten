@@ -64,13 +64,13 @@ test("finishing the setup between terms keeps the saved schedule", async ({ page
   });
   await signIn(page);
   await page.goto("/profile/");
-  await page.getByRole("button", { name: "عرض / تعديل" }).click();
+  await page.getByRole("button", { name: "عرض أو تعديل" }).click();
   const wizard = page.getByRole("dialog", { name: "معالج الإعداد الأكاديمي" });
   await wizard.getByRole("button", { name: "التالي", exact: true }).click();
   await wizard.getByRole("button", { name: "حفظ والذهاب للوحة القيادة" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
   await page.goto("/schedule/");
-  await expect(page.getByText(/2 محاضرة محفوظة/)).toBeVisible();
+  await expect(page.getByText(/محاضرتان محفوظتان/)).toBeVisible();
 });
 
 test("the advisor sends a student without a record to upload it and expects them back", async ({ page }) => {

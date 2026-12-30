@@ -61,9 +61,9 @@ def test_exam_reminders_on_the_right_days():
     exams = [_exam("a", "2026-12-23", time="09:00", location="قاعة 105"), _exam("b", "2026-12-25"), _exam("c", "2026-12-20")]
     items = {i["key"].split(":")[1]: i for i in push.exam_reminders(exams, today)}
     assert set(items) == {"a", "c"}  # 3 days and today; 5 days is skipped
-    assert items["a"]["title"] == "⏰ اختبارك في تعلم الآلة بعد 3 أيام"
+    assert items["a"]["title"] == "اختبارك في تعلم الآلة بعد 3 أيام"
     assert "الساعة 09:00" in items["a"]["body"] and "قاعة 105" in items["a"]["body"]
-    assert items["c"]["title"].startswith("📝 اليوم اختبار")
+    assert items["c"]["title"].startswith("اليوم اختبار")
 
 
 def test_attendance_reminders_count_in_arabic():
@@ -73,7 +73,7 @@ def test_attendance_reminders_count_in_arabic():
         {"code": "CS3", "name": "آمن", "level": "safe", "remaining_unexcused": 4, "total_lectures": 30},
     ]
     items = push.attendance_reminders(rows, dt.date(2026, 10, 12))
-    assert [i["title"] for i in items] == ["⚠️ باقي لك غيابين في الشبكات", "⚠️ وصلت آخر حد للغياب في الذكاء"]
+    assert [i["title"] for i in items] == ["باقي لك غيابين في الشبكات", "وصلت آخر حد للغياب في الذكاء"]
 
 
 def test_lecture_reminder_one_hour_before(monkeypatch):
@@ -87,7 +87,7 @@ def test_lecture_reminder_one_hour_before(monkeypatch):
     now = dt.datetime(2026, 10, 12, 9, 0, tzinfo=RIYADH)  # Monday
     items = push.lecture_reminders(slots, now)
     assert len(items) == 1
-    assert items[0]["title"] == "🔔 محاضرة تعلم الآلة بعد ساعة"
+    assert items[0]["title"] == "محاضرة تعلم الآلة بعد ساعة"
     assert items[0]["body"] == "تبدأ الساعة 10:00 في العابدية / 105."
     monkeypatch.setattr(st, "any_holiday", lambda d: "إجازة")
     assert push.lecture_reminders(slots, now) == []
@@ -120,7 +120,7 @@ def test_daily_job_sends_exam_reminder(db, fcm, monkeypatch):
     db.store[("users", UID, "exams", "e1")] = {"subject": "أمن الشبكات", "date": "2026-12-21", "done": False}
     monkeypatch.setattr(cron, "datetime", SimpleNamespace(now=lambda tz=None: dt.datetime(2026, 12, 20, 8, tzinfo=RIYADH)))
     assert asyncio.run(cron.push_daily_reminders(db)) == 1
-    assert fcm.sent[0].data["title"] == "⏰ اختبارك في أمن الشبكات غداً"
+    assert fcm.sent[0].data["title"] == "اختبارك في أمن الشبكات غداً"
 
 
 def test_lecture_job(db, fcm, monkeypatch):

@@ -54,7 +54,7 @@ test("deleting the schedule asks first", async ({ page }) => {
   await dialog.getByRole("button", { name: "إلغاء" }).click();
   // it fades out: until then its own «حذف» is on the page too
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText(/2 محاضرة محفوظة/)).toBeVisible();
+  await expect(page.getByText(/محاضرتان محفوظتان/)).toBeVisible();
   await page.getByRole("button", { name: "حذف" }).click();
   await dialog.getByRole("button", { name: "حذف" }).click();
   await expect(page.getByRole("heading", { name: "ارفع جدول المحاضرات (PDF)" })).toBeVisible();

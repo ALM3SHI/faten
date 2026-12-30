@@ -114,7 +114,7 @@ export default function AdvisorPage() {
             hold="telescope"
             text={
               run && planOk
-                ? `المسار المقترح: ${STRATEGY_LABEL[run.recommended_strategy]}. تخرّجك المحسوب ${run.scenarios[run.recommended_strategy].graduation_label ?? "غير محدد"}.`
+                ? `تخرّجك المحسوب ${run.scenarios[run.recommended_strategy].graduation_label ?? "غير محدد"}.`
                 : "وش تسجّل الفصل القادم، ومتى تتخرج، ووش المخاطر. محسوبة من خطتك الرسمية وسجلك."
             }
           >

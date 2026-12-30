@@ -8,17 +8,17 @@ test.beforeEach(async ({ page }) => {
 test("the focus timer starts, pauses and resets, and shows today's sessions", async ({ page }) => {
   await page.goto("/pomodoro/");
   await expect(page.getByRole("heading", { name: "جلسة تركيز", level: 1 })).toBeVisible();
-  await expect(page.getByText("أكملت 2 جلسات تركيز اليوم!")).toBeVisible();
+  await expect(page.getByText("أكملت جلستي تركيز اليوم")).toBeVisible();
   await expect(page.getByRole("spinbutton", { name: "المدة بالدقائق" })).toHaveValue("25");
 
-  await page.getByRole("button", { name: "تشغيل" }).click();
-  const pause = page.getByRole("button", { name: /إيقاف/ });
+  await page.getByRole("button", { name: "ابدأ", exact: true }).click();
+  const pause = page.getByRole("button", { name: "وقّف" });
   await expect(pause).toBeVisible();
   await pause.click();
-  await expect(page.getByRole("button", { name: /تشغيل|متابعة|استئناف/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ابدأ", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "إعادة الضبط" }).click();
-  await expect(page.getByRole("button", { name: "تشغيل" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ابدأ", exact: true })).toBeVisible();
 });
 
 test("break modes are one tap away, and the page links back to «وقتي»", async ({ page }) => {

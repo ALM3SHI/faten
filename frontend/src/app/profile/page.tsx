@@ -171,7 +171,7 @@ export default function ProfilePage() {
                 isReady={hasTranscript}
                 primaryLine={
                   hasTranscript
-                    ? `${count(transcriptCourses, "مادة منجزة", "مواد منجزة", "مادتين منجزة")}، و${transcriptCurrent} هذا الفصل`
+                    ? `${count(transcriptCourses, "مادة منجزة", "مواد منجزة", "مادتين منجزتين")}، و${transcriptCurrent} هذا الفصل`
                     : "ما رفعته للحين"
                 }
                 secondaryLine={
@@ -185,7 +185,7 @@ export default function ProfilePage() {
                 isReady={hasSchedule}
                 primaryLine={
                   hasSchedule
-                    ? `${count(scheduleSlots, "محاضرة موزعة", "محاضرات موزعة", "محاضرتين موزعة")} على الأسبوع`
+                    ? `${count(scheduleSlots, "محاضرة", "محاضرات", "محاضرتين")} في الأسبوع`
                     : "ما رفعته للحين"
                 }
                 secondaryLine={

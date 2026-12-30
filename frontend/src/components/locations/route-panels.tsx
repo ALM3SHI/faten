@@ -22,7 +22,6 @@ export function SelectedRoomCard({
   onChangeStart: () => void;
   onClear: () => void;
 }) {
-  const centroid = polygonCentroid(room.points);
   return (
     <div className="space-y-3">
       {/* Prominent back-to-list button. Sits ABOVE the card so the
@@ -51,16 +50,6 @@ export function SelectedRoomCard({
               {roomTypeAr(room.type)}
             </p>
           </div>
-        </div>
-
-        {/* Quick stats */}
-        <div className="grid grid-cols-2 gap-2">
-          <Tile
-            label="الموقع"
-            value={`(${centroid.x.toFixed(0)}, ${centroid.y.toFixed(0)})`}
-            mono
-          />
-          <Tile label="نقطة الدخول" value={`${room.doors?.length ?? 0} باب`} />
         </div>
 
         {/* Start point chip — matches Tile styling above */}

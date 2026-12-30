@@ -15,7 +15,7 @@ test("course reviews: browse, read a tip, then write and delete your own", async
   await expect(page.getByText("100% ينصحون بها")).toBeVisible();
 
   // a course from the student's own record can be reviewed
-  await page.getByRole("button", { name: /CS1101 مقدمة في البرمجة/ }).click();
+  await page.getByRole("button", { name: /CS1101 مقدمة في البرمجة/ }).first().click();
   await expect(page.getByText("ركّز على حل التمارين كل أسبوع.")).toBeVisible();
 
   const four = page.getByRole("button", { name: "4 من 5" });

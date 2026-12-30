@@ -76,7 +76,7 @@ test("command palette: opens with Ctrl+K, finds a room, and closes with Escape",
   await expect(page).toHaveURL(/\/locations\/\?target=/);
   // the link opens the map with the route from the main entrance already drawn
   await expect(page.getByRole("heading", { name: "المسار" })).toBeVisible();
-  await expect(page.getByText(/إلى:s*المكتبة/)).toBeVisible();
+  await expect(page.getByText(/إلى\s*المكتبة/)).toBeVisible();
 });
 
 test("command palette: arrow keys move, and any text can be sent to Faten", async ({ page }) => {

@@ -2,24 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  AlarmClock,
-  BookOpenCheck,
-  Calculator,
-  CalendarCheck,
-  CalendarDays,
-  ClipboardList,
-  Compass,
-  FileText,
-  GraduationCap,
-  Library,
-  MapPin,
-  MessageSquare,
-  MessagesSquare,
-  Search,
-  Timer,
-  type LucideIcon,
-} from "lucide-react";
+import { Search } from "lucide-react";
 import { useCommandPalette } from "@/components/command-palette-host";
 import { Button } from "@/components/ds/button";
 import { LogoMark } from "@/components/logo";
@@ -27,26 +10,12 @@ import { useSectionLinks } from "@/components/nav-sections";
 import { FORWARDS, sectionFor } from "@/lib/nav";
 import { isActivePath, normalizePath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-
-const PAGE_ICONS: Record<string, LucideIcon> = {
-  "/time": CalendarDays,
-  "/course": Library,
-  "/schedule": ClipboardList,
-  "/exams": AlarmClock,
-  "/attendance": CalendarCheck,
-  "/pomodoro": Timer,
-  "/chat": MessageSquare,
-  "/advisor": Compass,
-  "/study": BookOpenCheck,
-  "/record": GraduationCap,
-  "/gpa": Calculator,
-  "/transcript": FileText,
-};
+import { PageIcon, hasPageIcon } from "@/components/look/page-icon";
 
 /** Tools that belong to no single space; they used to be reachable only from the account menu. */
 const TOOLS = [
-  { href: "/locations", label: "الخريطة والقاعات", Icon: MapPin },
-  { href: "/community", label: "تقييمات المواد", Icon: MessagesSquare },
+  { href: "/locations", label: "الخريطة والقاعات" },
+  { href: "/community", label: "تقييمات المواد" },
 ];
 
 const ITEM =
@@ -104,12 +73,12 @@ export default function AppSidebar() {
           <p className="px-3 pb-1 text-caption font-semibold text-ink-muted" aria-hidden>في {section.label}</p>
           <ul className="space-y-0.5">
             {pages.map((page) => {
-              const Icon = PAGE_ICONS[page.href] ?? FileText;
+              const hub = sections.find((x) => x.id === section.id);
               const on = normalizePath(pathname) === page.href;
               return (
                 <li key={page.href}>
                   <Link href={page.href} prefetch={false} aria-current={on ? "page" : undefined} className={cn(ITEM, "min-h-10 text-small", on ? "text-ink font-semibold" : IDLE)}>
-                    <Icon className="size-4 shrink-0" aria-hidden />
+                    {hasPageIcon(page.href) ? <PageIcon href={page.href} /> : hub ? <hub.Icon className="size-7 shrink-0" /> : null}
                     {page.label}
                     {on && <span className="ms-auto size-1.5 rounded-full bg-brand" aria-hidden />}
                   </Link>
@@ -123,12 +92,12 @@ export default function AppSidebar() {
       <nav aria-label="أدوات">
         <p className="px-3 pb-1 text-caption font-semibold text-ink-muted" aria-hidden>أدوات</p>
         <ul className="space-y-0.5">
-          {TOOLS.map(({ href, label, Icon }) => {
+          {TOOLS.map(({ href, label }) => {
             const on = isActivePath(pathname, href);
             return (
               <li key={href}>
                 <Link href={href} prefetch={false} aria-current={on ? "page" : undefined} className={cn(ITEM, "min-h-10 text-small", on ? ACTIVE : IDLE)}>
-                  <Icon className="size-4 shrink-0" aria-hidden />
+                  <PageIcon href={href} />
                   {label}
                 </Link>
               </li>
