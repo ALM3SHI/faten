@@ -18,6 +18,7 @@ import logging
 import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
+from common.log_text import one_line
 from auth.bearer import verify_firebase_token
 from services.quota import COST_STT, require_ai_credits
 from config import get_settings
@@ -102,7 +103,7 @@ async def transcribe(
         raise HTTPException(status_code=502, detail="استجابة غير صالحة من مزود التحويل الصوتي.")
 
     text = (payload.get("text") or "").strip()
-    logger.info("[stt] uid=%s bytes=%d → %d chars", user_id, len(raw), len(text))
+    logger.info("[stt] uid=%s bytes=%d → %d chars", one_line(user_id), len(raw), len(text))
 
     return {
         "success": True,

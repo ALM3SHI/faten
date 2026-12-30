@@ -30,6 +30,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from common.log_text import one_line
 from db.firestore import get_db
 
 logger = logging.getLogger(__name__)
@@ -106,7 +107,7 @@ def verify(uid: str, data: bytes) -> dict[str, Any]:
         "fileHash": hashlib.sha256(data).hexdigest(),
         "verifiedAt": now,
     })
-    logger.info("[verify] uid=%s codes=%d id=%s", uid, len(found["codes"]), bool(id_hash))
+    logger.info("[verify] uid=%s codes=%d id=%s", one_line(uid), len(found["codes"]), bool(id_hash))
     return status(uid)
 
 

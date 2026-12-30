@@ -43,6 +43,7 @@ from fastapi import APIRouter, Depends, HTTPException
 import hashlib
 from datetime import date as _date, timedelta
 
+from common.log_text import one_line
 from auth.bearer import verify_firebase_token
 from schemas.analytics import (
     AdvisorRecommendation,
@@ -273,11 +274,8 @@ async def dashboard_analytics(
 ) -> AnalyticsResponse:
     """Return the three analytic blocks the dashboard renders."""
     logger.info(
-        "Analytics request: user=%s gpa=%.2f→%.2f earned=%d courses=%d",
-        user_id,
-        body.current_gpa,
-        body.target_gpa,
-        body.earned_hours,
+        "Analytics request: user=%s courses=%d",  # no grades in the log
+        one_line(user_id),
         len(body.completed_courses),
     )
 

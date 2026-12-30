@@ -19,6 +19,7 @@ import logging
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 
+from common.log_text import one_line
 from auth.dependencies import get_current_user
 from services.quota import COST_SCHEDULE_VISION, require_ai_credits
 from services.schedule_vision import (
@@ -60,7 +61,7 @@ async def analyze_schedule_vision_endpoint(
     require_ai_credits(user_id, COST_SCHEDULE_VISION)
     logger.info(
         "Schedule vision analyze: user=%s filename=%s content_type=%s",
-        user_id, file.filename, file.content_type,
+        one_line(user_id), one_line(file.filename), one_line(file.content_type),
     )
 
     if not file.filename or not file.filename.lower().endswith(".pdf"):

@@ -23,6 +23,7 @@ paths and legacy fallbacks.
 import asyncio
 import logging
 
+from common.log_text import one_line
 from services.exams import load_exams, upcoming
 from services.workspace import (
     load_workspace,
@@ -182,7 +183,7 @@ async def load_student_context(user_id: str, db, required_blocks: list[str] | No
 
     logger.debug(
         "[student_ctx] uid=%s profile=%s academic_record=%s transcript=%s semesters=%d exams=%d plan=%s",
-        user_id, bool(user_data), bool(academic_record), bool(transcript),
+        one_line(user_id), bool(user_data), bool(academic_record), bool(transcript),
         len(semesters), len(upcoming_exams), bool(active_plan),
     )
 

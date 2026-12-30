@@ -23,6 +23,8 @@ const ASSETS = "faten-assets";
 const KEEP = new Set([PAGES, STATIC, ASSETS]);
 const STATIC_LIMIT = 400;
 const PAGE_TIMEOUT_MS = 4000;
+// Screens kept for offline use once a student is signed in.
+const OFFLINE_PATHS = ["/dashboard/", "/time/", "/schedule/", "/locations/", "/record/"];
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -116,8 +118,9 @@ function withTimeout(promise, ms) {
 // The app asks for its core screens to be kept for offline use (signed-in
 // pages only): each page and the scripts and styles it loads.
 self.addEventListener("message", (event) => {
+  if (event.origin && event.origin !== self.location.origin) return;
   const data = event.data || {};
-  if (data.type === "warm" && Array.isArray(data.paths)) event.waitUntil(warm(data.paths));
+  if (data.type === "warm") event.waitUntil(warm());
   // Files the page loaded before this worker controlled it (lazy chunks such
   // as the sign-in code): keep them too, or the offline page cannot start.
   if (data.type === "keep" && Array.isArray(data.urls)) event.waitUntil(keep(data.urls));
@@ -134,10 +137,10 @@ async function keep(urls) {
   );
 }
 
-async function warm(paths) {
+async function warm() {
   const pages = await caches.open(PAGES);
   const statics = await caches.open(STATIC);
-  for (const path of paths) {
+  for (const path of OFFLINE_PATHS) {
     try {
       const res = await fetch(path, { credentials: "same-origin" });
       if (!res.ok) continue;

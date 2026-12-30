@@ -24,6 +24,10 @@ on:
     branches: [main]
   pull_request:
 
+# The jobs only read the code; anything more must be granted per job.
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-${{ github.event.pull_request.number || 'live' }}
   cancel-in-progress: true
@@ -31,7 +35,13 @@ concurrency:
 jobs:
   live:
     name: Live site
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    # `branches: [main]` above matches the branch NAME, so a pull request from a
+    # fork's own main would pass it. Only this repository's main may go live.
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
       - name: Check that deploy is configured
