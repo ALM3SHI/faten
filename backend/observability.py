@@ -60,6 +60,24 @@ def install_observability(app: FastAPI) -> None:
     _init_sentry()
 
 
+# What Sentry may collect. Its defaults send request bodies, AI prompts and
+# replies, users and local variables; ours hold students' messages, transcripts
+# and tokens. The stack trace and the route are enough to find a bug.
+SENTRY_DATA_COLLECTION = {
+    "user_info": False,
+    "http_bodies": [],
+    "http_headers": {"request": {"mode": "off"}},
+    "cookies": {"mode": "off"},
+    "url_query_params": {"mode": "off"},
+    "gen_ai": {"inputs": False, "outputs": False},
+    "mcp": {"inputs": False, "outputs": False},
+    "graphql": {"document": False, "variables": False},
+    "database_query_data": False,
+    "queues": False,
+    "stack_frame_variables": False,
+}
+
+
 def _init_sentry() -> None:
     """Enable Sentry only when SENTRY_DSN is set and sentry-sdk is installed."""
     dsn = os.getenv("SENTRY_DSN", "").strip()
@@ -67,16 +85,21 @@ def _init_sentry() -> None:
         return
     try:
         import sentry_sdk  # type: ignore[import-not-found]
+        from sentry_sdk.integrations.logging import LoggingIntegration
     except ImportError:
         logger.warning("SENTRY_DSN is set but sentry-sdk is not installed — skipping")
         return
     sentry_sdk.init(
         dsn=dsn,
         traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.05")),
-        send_default_pii=False,
-        # Never ship request bodies: they hold students' messages and lecture
-        # files. The stack trace and the URL are enough to find a bug.
+        data_collection=SENTRY_DATA_COLLECTION,
         max_request_body_size="never",
+        # logger.error() becomes a Sentry error; ordinary log lines are not sent
+        # as logs, only kept as the trail leading to an error.
+        integrations=[LoggingIntegration(event_level=logging.ERROR, level=None)],
+        # Browser reports are messages from one place in the code: with a stack
+        # trace attached, Sentry would group them all as a single issue.
+        attach_stacktrace=False,
         environment=os.getenv("APP_ENV", "production"),
     )
     logger.info("Sentry enabled")
