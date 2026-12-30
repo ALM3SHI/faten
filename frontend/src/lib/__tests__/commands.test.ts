@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { COMMANDS, normalize, roomCommands, searchCommands } from "@/lib/commands";
-import { ACCOUNT_LINKS, SECTIONS } from "@/lib/nav";
+import { ACCOUNT_LINKS, FORWARDS, SECTIONS } from "@/lib/nav";
 
 describe("command palette", () => {
   it("can reach every page of the app", () => {
     const hrefs = new Set(COMMANDS.map((c) => c.href));
     for (const section of SECTIONS) {
       for (const page of section.pages) {
-        if (page.href !== "/plan") expect(hrefs, page.href).toContain(page.href);
+        if (!FORWARDS.has(page.href)) expect(hrefs, page.href).toContain(page.href);
       }
     }
     for (const link of ACCOUNT_LINKS) expect(hrefs, link.href).toContain(link.href);

@@ -184,7 +184,7 @@ export default function GPAPage() {
             <div>
               <h1 className="text-title font-bold flex items-center gap-3">
                 <Calculator className="w-8 h-8 text-info-ink" />
-                حاسبة المعدل
+                محاكي المعدل
               </h1>
             </div>
           </div>
@@ -263,7 +263,7 @@ export default function GPAPage() {
                     className="w-full p-3 rounded-control border border-dashed border-line text-ink-muted hover:text-info-ink hover:border-info-line hover:bg-info-soft transition-all flex items-center justify-center gap-2 text-small font-bold"
                   >
                     <Plus className="w-4 h-4" />
-                    إضافة مادة افتراضية (Mock)
+                    إضافة مادة افتراضية
                   </Button>
                 </div>
               </SimulatorSection>

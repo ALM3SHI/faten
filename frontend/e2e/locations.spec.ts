@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // The map is public: no sign-in, so a visitor can find a room from a shared link.
 test("search finds a room, and picking it draws a route from the main entrance", async ({ page }) => {
   await page.goto("/locations/");
-  await expect(page.getByRole("heading", { name: "الخريطة", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "الخريطة والقاعات", level: 1 })).toBeVisible();
 
   await page.getByRole("textbox", { name: "بحث", exact: true }).fill("المكتبة");
   const library = page.getByRole("button", { name: /^المكتبة/ });
@@ -29,5 +29,5 @@ test("the map can be zoomed and reset", async ({ page, isMobile }) => {
   await page.getByRole("button", { name: "تكبير" }).click();
   await page.getByRole("button", { name: "تصغير" }).click();
   await page.getByRole("button", { name: "إعادة الضبط" }).click();
-  await expect(page.getByRole("heading", { name: "الخريطة", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "الخريطة والقاعات", level: 1 })).toBeVisible();
 });

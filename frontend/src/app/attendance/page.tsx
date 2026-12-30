@@ -4,10 +4,8 @@ import { useMemo, useState } from "react";
 import { Button as DsButton } from "@/components/ds/button";
 import { useHydrated } from "@/lib/use-hydrated";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowRight,
   CalendarX2,
   CheckCircle2,
   ChevronDown,
@@ -55,7 +53,6 @@ function formatIso(iso: string): string {
 }
 
 export default function AttendancePage() {
-  const router = useRouter();
   const mounted = useHydrated();
 
   const schedule = useScheduleStore((s) => s.schedule);
@@ -79,13 +76,10 @@ export default function AttendancePage() {
       <main className="container mx-auto pt-24 px-4 max-w-5xl">
         <SectionTabs className="mb-6" />
         <div className="flex items-center gap-4 mb-6">
-          <Button variant="ghost" size="icon" onClick={() => router.back()} className="rounded-control border border-line bg-surface shadow-card" aria-label="رجوع">
-            <ArrowRight className="w-5 h-5" />
-          </Button>
           <div>
             <h1 className="text-heading md:text-title font-bold flex items-center gap-3">
               <CalendarX2 className="w-7 h-7 text-info-ink" />
-              متابعة الغياب
+              الغياب
             </h1>
             <p className="text-ink-muted text-small">سجّل غيابك أولاً بأول، ونبّهك قبل ما توصل للحرمان.</p>
           </div>
@@ -232,7 +226,7 @@ function CourseCard({ course, estimated }: { course: TrackedCourse; estimated: n
             </span>
             <DsButton variant="bare"
               type="button"
-              className="inline-flex items-center gap-1 text-info-ink font-bold hover:underline"
+              className="tap-area inline-flex items-center gap-1 text-info-ink font-bold hover:underline"
               onClick={() => {
                 setTotalDraft(String(total));
                 setEditingTotal(true);

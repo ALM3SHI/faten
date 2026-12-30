@@ -41,6 +41,6 @@ test("the account menu holds the pages outside the spaces", async ({ page }) => 
   await page.getByRole("button", { name: "حسابي والقائمة" }).click();
   await expect(page.getByRole("menuitem", { name: "الملف الشخصي والأهداف" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "تقييمات المواد" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "القاعات والخريطة" }).click();
+  await page.getByRole("menuitem", { name: "الخريطة والقاعات" }).click();
   await expect(page).toHaveURL(/\/locations\/?$/);
 });

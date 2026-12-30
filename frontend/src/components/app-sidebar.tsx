@@ -16,7 +16,6 @@ import {
   MessageSquare,
   MessagesSquare,
   Search,
-  Sparkles,
   Timer,
   type LucideIcon,
 } from "lucide-react";
@@ -24,7 +23,7 @@ import { useCommandPalette } from "@/components/command-palette-host";
 import { Button } from "@/components/ds/button";
 import { LogoMark } from "@/components/logo";
 import { useSectionLinks } from "@/components/nav-sections";
-import { sectionFor } from "@/lib/nav";
+import { FORWARDS, sectionFor } from "@/lib/nav";
 import { isActivePath, normalizePath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +36,6 @@ const PAGE_ICONS: Record<string, LucideIcon> = {
   "/chat": MessageSquare,
   "/advisor": Compass,
   "/study": BookOpenCheck,
-  "/tutor": Sparkles,
   "/record": GraduationCap,
   "/gpa": Calculator,
   "/transcript": FileText,
@@ -68,8 +66,7 @@ export default function AppSidebar() {
   const sections = useSectionLinks();
   const openPalette = useCommandPalette((s) => s.setOpen);
   const section = sectionFor(pathname);
-  // /plan only forwards to /time, so it is not listed.
-  const pages = section && section.pages.length > 1 ? section.pages.filter((p) => p.href !== "/plan") : [];
+  const pages = section && section.pages.length > 1 ? section.pages.filter((p) => !FORWARDS.has(p.href)) : [];
 
   return (
     <aside className="ds-page fixed inset-y-0 start-0 z-40 hidden w-60 flex-col gap-5 overflow-y-auto border-e border-line bg-surface px-3 py-4 text-ink lg:flex">

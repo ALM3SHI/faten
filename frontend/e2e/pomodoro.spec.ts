@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 test("the focus timer starts, pauses and resets, and shows today's sessions", async ({ page }) => {
   await page.goto("/pomodoro/");
-  await expect(page.getByRole("heading", { name: "بومودورو", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "جلسة تركيز", level: 1 })).toBeVisible();
   await expect(page.getByText("أكملت 2 جلسات تركيز اليوم!")).toBeVisible();
   await expect(page.getByRole("spinbutton", { name: "المدة بالدقائق" })).toHaveValue("25");
 

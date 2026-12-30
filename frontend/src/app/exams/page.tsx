@@ -80,7 +80,7 @@ export default function ExamsPage() {
           <div>
             <h1 className="text-title font-bold flex items-center gap-3">
               <CalendarClock className="w-8 h-8 text-info-ink" aria-hidden />
-              جدول الاختبارات
+              الاختبارات
             </h1>
             <p className="text-ink-muted text-small mt-1">
               مواعيد اختباراتك، كم باقي لكل واحد، وخطة مذاكرة موزعة قبلها. تقدر تسأل فطن: «متى اختباري الجاي؟»

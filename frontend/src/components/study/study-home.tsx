@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/ds/states";
 import { BlankLectureArt } from "@/components/sketch/notebook-art";
 import { Button } from "@/components/ds/button";
 import { useRouter } from "next/navigation";
-import { BookOpenCheck, Brain, FileText, GraduationCap, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { BookOpenCheck, Brain, CalendarClock, FileText, GraduationCap, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { dueLabel } from "@/components/study/flashcards";
 import { fetchWithAuth } from "@/lib/api";
@@ -38,6 +38,8 @@ import {
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useStudyStore } from "@/store/studyStore";
+import { useExamsStore } from "@/store/examsStore";
+import { dayKey, daysBetween, upcomingExams, whenLabel } from "@/lib/exams";
 
 const TUTOR_STEPS = ["أرفع الملف…", "أقرأ الصفحات والجداول والصور…", "أرتّب المحاضرة في موضوعات…", "أجهّز خطة الدراسة…"];
 
@@ -209,9 +211,20 @@ export function StudyHome({ onOpenPack }: { onOpenPack: (id: string) => void }) 
 
   const dueToday = (lectures ?? []).filter((l) => l.reviewDue > 0);
   const nothingYet = lectures !== null && lectures.length === 0 && packs.length === 0;
+  const exams = useExamsStore((s) => s.exams);
+  const today = dayKey(new Date());
+  const nextExam = upcomingExams(exams, today)[0];
 
   return (
     <div className="space-y-6">
+      {nextExam && (
+        <p className="flex items-center gap-3 rounded-card border border-info-line bg-info-soft px-4 py-3 text-body">
+          <CalendarClock className="size-5 shrink-0 text-info-ink" aria-hidden />
+          <span>
+            أقرب اختبار عندك <b>{nextExam.subject}</b> {whenLabel(daysBetween(today, nextExam.date))}. ابدأ بمحاضراتها.
+          </span>
+        </p>
+      )}
       {dueToday.length > 0 && (
         <section className="rounded-card border border-info-line bg-info-soft p-5 space-y-3" aria-label="مراجعة اليوم">
           <div className="flex items-center gap-2 font-bold">
@@ -360,7 +373,7 @@ export function StudyHome({ onOpenPack }: { onOpenPack: (id: string) => void }) 
           </div>
         )}
         {nothingYet && (
-          <EmptyState art={<BlankLectureArt />} title="لم ترفع محاضرة بعد." text="ابدأ بأقرب محاضرة عندك اختبار فيها." className="py-8" />
+          <EmptyState art={<BlankLectureArt />} title="لم ترفع محاضرة بعد." text={nextExam ? "ارفع أول محاضرة، ونشرحها لك ونختبرك فيها." : "ابدأ بأقرب محاضرة عندك اختبار فيها."} className="py-8" />
         )}
 
         <ul className="space-y-2">

@@ -40,7 +40,7 @@ export function MigrationBoundary({ detail }: { detail: string }) {
               variant="outline"
               className="rounded-control border border-line bg-surface shadow-card border-line gap-2"
             >
-              المتابعة لحاسبة المعدل
+              المتابعة لمحاكي المعدل
             </Button>
           </Link>
         </div>

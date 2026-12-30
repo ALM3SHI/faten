@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   AlertCircle,
   CalendarDays,
-  ArrowRight,
   Eye,
   Trash2,
   Clock,
@@ -20,7 +19,8 @@ import {
   Moon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import { useLatch } from "@/lib/use-latch";
 import { useScheduleStore, WEEK_DAYS, type ScheduleSlot } from "@/store/scheduleStore";
 import { fetchWithAuth } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -38,12 +38,16 @@ type ParseState =
   | { kind: "success"; schedule: ScheduleSlot[] }
   | { kind: "error"; message: string };
 
+// Loaded only when the student asks to delete the schedule.
+const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
+
 export default function SchedulePage() {
-  const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [parseState, setParseState] = useState<ParseState>({ kind: "idle" });
 
   const [showPrayers, setShowPrayers] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const confirmMounted = useLatch(confirmDelete);
   useEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -121,16 +125,15 @@ export default function SchedulePage() {
 
         <SectionTabs className="mb-6" />
         <div className="flex items-center gap-4 mb-8">
-          <Button variant="ghost" size="icon" onClick={() => router.back()} aria-label="رجوع" className="rounded-control border border-line bg-surface shadow-card">
-            <ArrowRight className="w-5 h-5" />
-          </Button>
           <div>
             <h1 className="text-title font-bold flex items-center gap-3">
               <CalendarDays className="w-7 h-7 text-info-ink" />
-              محلّل الجدول الدراسي
+              الجدول
             </h1>
             <p className="text-ink-muted text-small">
-              ارفع جدول المحاضرات بصيغة PDF — يُحلَّل بصرياً بدقة عالية ويُحفظ تلقائياً.
+              {slotsToRender.length > 0
+                ? "محاضراتك المحفوظة. ارفع جدول جديد إذا تغيّرت."
+                : "ارفع جدول المحاضرات (PDF)، ونقراه ونحفظه لك."}
             </p>
           </div>
         </div>
@@ -157,14 +160,14 @@ export default function SchedulePage() {
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-x-2 gap-y-4 lg:gap-2">
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setShowPrayers((v) => !v)}
                   aria-pressed={showPrayers}
                   className={cn(
-                    "rounded-control border border-line bg-surface shadow-card gap-2",
+                    "tap-area rounded-control border border-line bg-surface shadow-card gap-2",
                     showPrayers && "border-success-line text-success-ink ",
                   )}
                 >
@@ -174,7 +177,7 @@ export default function SchedulePage() {
                 <Button
                   size="sm"
                   onClick={() => exportToCalendar(slotsToRender)}
-                  className="rounded-control gap-2 bg-brand hover:bg-brand-hover text-on-brand"
+                  className="tap-area rounded-control gap-2 bg-brand hover:bg-brand-hover text-on-brand"
                 >
                   <CalendarPlus className="w-4 h-4" />
                   أضف لتقويم جوالي
@@ -193,7 +196,7 @@ export default function SchedulePage() {
                   variant="outline"
                   size="sm"
                   onClick={() => document.getElementById("schedule-upload")?.click()}
-                  className="rounded-control border border-line bg-surface shadow-card gap-2"
+                  className="tap-area rounded-control border border-line bg-surface shadow-card gap-2"
                 >
                   <Upload className="w-4 h-4" />
                   رفع جدول جديد
@@ -201,11 +204,8 @@ export default function SchedulePage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    clearSchedule();
-                    setParseState({ kind: "idle" });
-                  }}
-                  className="rounded-control border border-line bg-surface shadow-card border-danger-line text-danger-ink gap-2"
+                  onClick={() => setConfirmDelete(true)}
+                  className="tap-area rounded-control border border-line bg-surface shadow-card border-danger-line text-danger-ink gap-2"
                 >
                   <Trash2 className="w-4 h-4" />
                   حذف
@@ -224,6 +224,19 @@ export default function SchedulePage() {
             )}
 
             <ScheduleGrid slots={slotsToRender} showPrayers={showPrayers} />
+            {confirmMounted && <ConfirmDialog
+              open={confirmDelete}
+              onOpenChange={setConfirmDelete}
+              title="حذف الجدول"
+              description="تحذف جدول محاضراتك المحفوظ؟ التذكيرات وحساب الغياب يعتمدون عليه."
+              confirmLabel="حذف"
+              destructive
+              onConfirm={() => {
+                setConfirmDelete(false);
+                clearSchedule();
+                setParseState({ kind: "idle" });
+              }}
+            />}
           </div>
         )}
       </main>

@@ -68,6 +68,12 @@ export const SECTIONS: NavSection[] = [
   },
 ];
 
+/**
+ * Addresses that only forward to another page of the same space: they keep
+ * working, but listing them would show one page under two names.
+ */
+export const FORWARDS = new Set(["/plan", "/tutor"]);
+
 export interface AccountLink {
   href: string;
   label: string;
@@ -78,7 +84,7 @@ export interface AccountLink {
 /** The account menu (avatar): everything that is not part of a space. */
 export const ACCOUNT_LINKS: AccountLink[] = [
   { href: "/profile", label: "الملف الشخصي والأهداف" },
-  { href: "/locations", label: "القاعات والخريطة" },
+  { href: "/locations", label: "الخريطة والقاعات" },
   { href: "/community", label: "تقييمات المواد" },
   { href: "/admin", label: "لوحة الإدارة", adminOnly: true },
 ];

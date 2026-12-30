@@ -64,14 +64,14 @@ export function ExamCard({
           {exam.done ? "تم ✔" : days < 0 ? "انتهى" : whenLabel(days)}
         </div>
       </div>
-      <div className="flex flex-col gap-1 shrink-0">
-        <Button variant="bare" type="button" onClick={onToggleDone} className="p-2 rounded-control text-ink-muted hover:text-success-ink" aria-label={exam.done ? `إلغاء إنهاء ${exam.subject}` : `إنهاء ${exam.subject}`}>
+      <div className="flex flex-col gap-3 lg:gap-1 shrink-0">
+        <Button variant="bare" type="button" onClick={onToggleDone} className="tap-area p-2 rounded-control text-ink-muted hover:text-success-ink" aria-label={exam.done ? `إلغاء إنهاء ${exam.subject}` : `إنهاء ${exam.subject}`}>
           <CheckCircle2 className="w-4 h-4" />
         </Button>
-        <Button variant="bare" type="button" onClick={onEdit} className="p-2 rounded-control text-ink-muted hover:text-ink" aria-label={`تعديل ${exam.subject}`}>
+        <Button variant="bare" type="button" onClick={onEdit} className="tap-area p-2 rounded-control text-ink-muted hover:text-ink" aria-label={`تعديل ${exam.subject}`}>
           <Pencil className="w-4 h-4" />
         </Button>
-        <Button variant="bare" type="button" onClick={onDelete} className="p-2 rounded-control text-ink-muted hover:text-danger-ink" aria-label={`حذف ${exam.subject}`}>
+        <Button variant="bare" type="button" onClick={onDelete} className="tap-area p-2 rounded-control text-ink-muted hover:text-danger-ink" aria-label={`حذف ${exam.subject}`}>
           <Trash2 className="w-4 h-4" />
         </Button>
       </div>
