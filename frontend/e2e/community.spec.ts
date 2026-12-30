@@ -33,7 +33,7 @@ test("course reviews: browse, read a tip, then write and delete your own", async
 
 test("a course outside the verified transcript asks for the transcript, not a review", async ({ page }) => {
   await page.goto("/community/");
-  await page.getByRole("button", { name: /MATH1101/ }).click();
+  await page.getByRole("button", { name: /MATH1101/ }).first().click();
   await expect(page.getByText("المادة مو موجودة في سجلك الموثّق")).toBeVisible();
   await expect(page.getByText("اختر ملف السجل الأكاديمي (PDF)")).toBeVisible();
   await expect(page.getByRole("button", { name: "4 من 5" })).toHaveCount(0);

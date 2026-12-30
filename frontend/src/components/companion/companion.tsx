@@ -181,7 +181,7 @@ export default function Companion({ ready }: { ready: boolean }) {
     const tick = setInterval(() => {
       const w = walker.current;
       const now = performance.now();
-      if (!w || document.hidden || speaking.current || going.current || w.flying || busyElsewhere()) return;
+      if (!w || document.hidden || speaking.current || going.current || (w.here && !w.settled) || busyElsewhere()) return;
       const s = situation(pathname, ready);
       w.napping = s.focusing;
       const night = s.hour >= 23 || s.hour < 5;

@@ -1,28 +1,28 @@
 /**
- * Where فطن is on the screen, and how he gets about: he walks along edges
- * (the bottom of the window, a page's painting, the top of a card), leaps
- * between them, points at things, and can be picked up and thrown. It knows
+ * Where فطن is on the screen, and how he gets about. He only ever stands on
+ * something: the top of a box on the page, its side while he climbs, the ground
+ * of a painting. The ways between them are worked out in lib/terrain.ts; here
+ * they are walked, climbed and hopped. He can be picked up and thrown. It knows
  * nothing about the student: companion.tsx tells him what to do.
  */
 import { Actor } from "@/components/fennec/actor";
 import { coatOf, type Coat } from "@/components/fennec/draw";
 import type { Face, GaitName, PoseName } from "@/lib/fennec-pose";
+import { INSET, route, under, type Box, type Side, type Step } from "@/lib/terrain";
 
 const GRAVITY = 2600;
 const HEADER = 64;
 /** The canvas, in his units: room to turn over in the air. */
 const BOX = { w: 210, h: 210, x: 105, y: 160 };
 
-/** An edge he can stand on; no element is the bottom of the window. */
-export interface Edge {
-  el: Element | null;
-  /** Its top, or the ground inside its bottom. */
-  side: "top" | "inside";
-  /** The part of it he keeps to. */
-  from: number;
-  to: number;
+/** What he is on: the top of an element, or one of its sides (−1 left, 1 right). */
+interface Place {
+  el: Element;
+  side: 0 | Side;
 }
-const FLOOR: Edge = { el: null, side: "top", from: 0.03, to: 0.42 };
+/** Boxes solid enough to stand on. */
+const SOLID = "main .rounded-card, main .rounded-dialog, main [data-slot=card], main [data-ledge], main .key, main [data-fennec], [data-fennec-home], [data-bottom-nav], main .border.rounded-control";
+const isLine = (el: Element) => el.hasAttribute("data-fennec-home") || el.hasAttribute("data-bottom-nav");
 
 export interface WalkerEvents {
   /** Thrown off the page. */
@@ -30,7 +30,7 @@ export interface WalkerEvents {
   onLand: (hard: boolean) => void;
 }
 
-type State = "away" | "ground" | "crouch" | "air" | "held" | "thrown";
+type State = "away" | "ground" | "crouch" | "air" | "held" | "thrown" | "fall";
 
 export class Walker {
   readonly actor = new Actor();
@@ -48,11 +48,21 @@ export class Walker {
   private spinSpeed = 0;
   /** Thrown hard enough to mean it: nothing stops him before the edge of the page. */
   private flung = false;
-  private edge: Edge = FLOOR;
-  /** Along the edge, from its element's left. */
+  private dazed = false;
+  private on: Place | null = null;
+  /** Along what he is on: from its left, or down from its top. */
   private along = 0;
+  /** Turned with the wall he is on, radians. */
+  private lean = 0;
+  private steps: Step[] = [];
+  private arrive: (() => void) | null = null;
+  private hurry = false;
+  private checked = 0;
+  private ids = new WeakMap<Element, number>();
+  private known = new Map<number, Element>();
+  private lastId = 0;
   private walk: { to: number; gait: GaitName; done?: () => void } | null = null;
-  private leap: { edge: Edge; to: number; left: number; done?: () => void } | null = null;
+  private leap: { place: Place; to: number; left: number; done?: () => void } | null = null;
   private wait = 0;
   private after: (() => void) | null = null;
   private grip: { dx: number; dy: number; id: number; moved: boolean; sx: number; sy: number } | null = null;
@@ -61,6 +71,9 @@ export class Walker {
   private strokeWay = 0;
   private idle = 0;
   private quiet = 0;
+  private scrolled = 0;
+  /** Since when he has been out of sight on his way, seconds. */
+  private unseen = 0;
   private next = 6;
   private look: { x: number; y: number; until: number } | null = null;
   private moods: { face: Face; until: number } | null = null;
@@ -91,7 +104,10 @@ export class Walker {
     };
     on("pointermove", (e) => this.track(e));
     on("keydown", () => (this.quiet = 0));
-    on("scroll", () => (this.quiet = 0));
+    on("scroll", () => {
+      this.quiet = 0;
+      this.scrolled = performance.now();
+    });
     on("resize", () => this.fit());
     on("focusin", (e) => {
       const el = e.target as Element;
@@ -109,8 +125,9 @@ export class Walker {
     });
     const tick = (now: number) => {
       this.frame = requestAnimationFrame(tick);
-      const still = this.state === "ground" && !this.walk && !this.wait;
-      if (document.hidden || (still && now - this.last < 30)) return;
+      const still = this.state === "away" || (this.state === "ground" && !this.walk && !this.wait);
+      // sitting still needs few frames, but on a page that moves he moves with every one
+      if (document.hidden || (still && now - this.last < 30 && now - this.scrolled > 250)) return;
       const dt = Math.min(0.045, (now - (this.last || now)) / 1000);
       this.last = now;
       this.step(dt, now / 1000);
@@ -140,164 +157,315 @@ export class Walker {
     this.canvas.style.height = `${h}px`;
   }
 
-  // ── ground ─────────────────────────────────────────────────────────
-  private floorY() {
-    const nav = document.querySelector("[data-bottom-nav]")?.getBoundingClientRect();
-    return nav && nav.height && nav.top < window.innerHeight ? nav.top : window.innerHeight;
-  }
-
-  /** The window's own strip: clear of the sidebar. */
-  private span(edge: Edge): { left: number; width: number; y: number } {
-    if (!edge.el) {
-      const side = document.documentElement.hasAttribute("data-app-sidebar") && window.innerWidth >= 1024 ? 240 : 0;
-      return { left: 0, width: window.innerWidth - side, y: this.floorY() };
+  // ── the page as boxes ──────────────────────────────────────────────
+  private idOf(el: Element) {
+    let id = this.ids.get(el);
+    if (!id) {
+      id = ++this.lastId;
+      this.ids.set(el, id);
     }
-    const r = edge.el.getBoundingClientRect();
-    return { left: r.left, width: r.width, y: edge.side === "top" ? r.top : r.bottom - (Number((edge.el as HTMLElement).dataset?.ground) || 0) };
+    this.known.set(id, el);
+    return id;
   }
 
-  private spot(edge: Edge, k: number) {
-    const s = this.span(edge);
-    // all of him on it, however narrow it is
-    const half = Math.min(s.width / 2, this.size * 0.5);
-    return Math.max(half, Math.min(s.width - half, s.width * (edge.from + (edge.to - edge.from) * k)));
-  }
-
-  private inView(edge: Edge) {
-    if (!edge.el) return true;
-    if (!edge.el.isConnected) return false;
-    const { y, width } = this.span(edge);
-    return width > 0 && y > HEADER + this.size * 0.85 && y <= this.floorY() + 2;
-  }
-
-  /** The page's own place for him, when it is on the screen. */
-  home(): Edge {
-    for (const el of document.querySelectorAll<HTMLElement>("[data-fennec-home]")) {
-      const edge: Edge = { el, side: el.dataset.fennecHome === "top" ? "top" : "inside", from: Number(el.dataset.from ?? 0.1), to: Number(el.dataset.to ?? 0.9) };
-      if (this.inView(edge)) return edge;
-    }
-    return FLOOR;
-  }
-
-  /** The tops of the cards on the screen. */
-  private shelves(): Edge[] {
-    const out: Edge[] = [];
-    for (const el of document.querySelectorAll("main .rounded-card, main .rounded-dialog")) {
+  /** Every box within a screen of the window that one can see to be a box. */
+  private boxes(extra?: Element): Box[] {
+    const H = window.innerHeight;
+    const out: Box[] = [];
+    this.known.clear();
+    const all = new Set<Element>(document.querySelectorAll(SOLID));
+    if (this.on) all.add(this.on.el);
+    if (extra) all.add(extra);
+    for (const el of all) {
       const r = el.getBoundingClientRect();
-      if (r.width > 170 && r.top > HEADER + this.size && r.top < this.floorY() - 30) out.push({ el, side: "top", from: 0.06, to: 0.94 });
+      const line = isLine(el);
+      if (r.width < 54 || (!line && r.height < 26) || r.bottom < -H || r.top > H * 2) continue;
+      if (!line && el !== extra && !this.solid(el)) continue;
+      // one box in another's place counts once
+      if (out.some((b) => Math.abs(b.left - r.left) < 6 && Math.abs(b.top - r.top) < 6 && Math.abs(b.right - r.right) < 6 && Math.abs(b.bottom - r.bottom) < 6)) continue;
+      out.push({ id: this.idOf(el), left: r.left, right: r.right, top: r.top, bottom: line ? r.top : r.bottom, line });
+      if (out.length > 70) break;
     }
     return out;
   }
 
-  /** Nothing there to press or read. */
-  private clear(x: number, y: number) {
+  /** It has an edge to stand on: a border, a shadow, or a colour of its own. */
+  private seen = new WeakMap<Element, boolean>();
+  private solid(el: Element) {
+    let yes = this.seen.get(el);
+    if (yes === undefined) {
+      const c = getComputedStyle(el);
+      const clear = (v: string) => v === "transparent" || /^rgba\(.*, 0\)$|\/ ?0\)$/.test(v);
+      yes = c.visibility !== "hidden" && Number(c.opacity) > 0.3 && ((parseFloat(c.borderTopWidth) > 0 && !clear(c.borderTopColor)) || !clear(c.backgroundColor) || c.backgroundImage !== "none" || el.hasAttribute("data-stage"));
+      this.seen.set(el, yes);
+    }
+    return yes;
+  }
+
+  /** Tops he can be seen on: under the header, over the bottom of the window. */
+  private high() {
+    return HEADER + this.size * 1.02;
+  }
+  private low() {
+    const nav = document.querySelector("[data-bottom-nav]")?.getBoundingClientRect();
+    return (nav && nav.height && nav.top < window.innerHeight ? nav.top : window.innerHeight) + 1;
+  }
+  private inView(b: Box) {
+    return b.top >= this.high() && b.top <= this.low() && b.right > this.size * 0.4 && b.left < window.innerWidth - this.size * 0.4;
+  }
+
+  /** Where on a box: the part of it a home asks for, or all of it. */
+  private spot(el: Element, k: number) {
+    const w = el.getBoundingClientRect().width;
+    const d = (el as HTMLElement).dataset;
+    const [from, to] = d?.fennecHome ? [Number(d.from ?? 0.1), Number(d.to ?? 0.9)] : [0.04, 0.96];
+    const half = Math.min(w / 2, this.size * 0.42);
+    return Math.max(half, Math.min(w - half, w * (from + (to - from) * k)));
+  }
+
+  /** The page's own place for him, when it is on the screen. */
+  private home(boxes: Box[]): Box | null {
+    return boxes.find((b) => b.line && this.known.get(b.id)?.hasAttribute("data-fennec-home") && this.inView(b)) ?? null;
+  }
+
+  /** How much of what is there to press or read he would stand in front of, 0 to 7. */
+  private hides(x: number, y: number) {
     const s = this.size;
+    let n = 0;
     for (const [dx, dy] of [[-0.3, 0.12], [0.3, 0.12], [0, 0.3], [-0.12, 0.6], [0.2, 0.6]]) {
       for (const el of document.elementsFromPoint(x + dx * s, y - dy * s)) {
         if (el === this.canvas || this.hit.parentElement?.contains(el)) continue;
-        if (el.closest("a,button,input,select,textarea,label,[role=button],[role=tab]") && !el.matches("[type=range]")) return false;
-        if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())) return false;
+        if (el.closest("a,button,input,select,textarea,label,[role=button],[role=tab]") && !el.matches("[type=range]")) n += 1.4;
+        else if ([...el.childNodes].some((c) => c.nodeType === 3 && c.textContent?.trim())) n += 1;
         break;
       }
     }
-    return true;
+    return n;
+  }
+  private clear(x: number, y: number) {
+    return this.hides(x, y) === 0;
+  }
+
+  /** The best place to be now: home, else a clear top not far, nearer the middle of the window. */
+  private rest(boxes: Box[]): { box: Box; x: number } | null {
+    const home = this.home(boxes);
+    if (home) return { box: home, x: home.left + this.spot(this.known.get(home.id)!, 0.2 + Math.random() * 0.6) };
+    let best: { box: Box; x: number; cost: number } | null = null;
+    for (const box of boxes) {
+      if (!this.inView(box) || box.right - box.left < this.size * 0.8) continue;
+      for (const k of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+        const x = box.left + this.spot(this.known.get(box.id)!, k);
+        const cost = this.hides(x, box.top - 2) * 260 + Math.abs(box.top - window.innerHeight * 0.6) + Math.abs(x - this.x) * 0.25;
+        if (!best || cost < best.cost) best = { box, x, cost };
+      }
+    }
+    return best;
   }
 
   // ── orders ─────────────────────────────────────────────────────────
   get here() {
     return this.state !== "away";
   }
+  /** On a top, doing nothing that cannot be left. */
+  get settled() {
+    return this.state === "ground" && !this.walk && !this.wait && !this.steps.length && this.on?.side === 0;
+  }
   get flying() {
-    return this.state === "held" || this.state === "thrown";
+    return this.state === "held" || this.state === "thrown" || this.state === "fall";
   }
 
-  /** Come in from the side, or appear when nothing may move. */
+  /** Come in: down from over the window onto something, or simply be there when nothing may move. */
   enter(done?: () => void) {
-    const edge = this.home();
     if (this.state !== "away") return done?.();
+    const at = this.rest(this.boxes());
+    if (!at) {
+      // nothing on the page to stand on yet
+      this.waiting = done ?? (() => {});
+      return;
+    }
+    this.waiting = null;
     this.canvas.hidden = this.hit.hidden = false;
-    this.spin = 0;
+    this.spin = this.lean = 0;
+    const place: Place = { el: this.known.get(at.box.id)!, side: 0 };
     if (!this.motion) {
-      this.place(edge, this.spot(edge, 0.5));
+      this.place(place, at.x - at.box.left);
       return done?.();
     }
-    this.place(edge, -this.size * 0.6);
-    this.actor.dir = 1;
-    this.go(edge, this.spot(edge, 0.45 + Math.random() * 0.2), done, "trot");
+    this.x = at.x;
+    this.y = -10;
+    this.actor.dir = Math.random() < 0.5 ? 1 : -1;
+    this.dropTo(place, at.x - at.box.left, done);
   }
+  /** Asked in while there was no ground. */
+  waiting: (() => void) | null = null;
 
-  /** Walk off to the side he is nearer to. */
+  /** Off the end of what he is on, and out by the bottom of the window. */
   leave(done?: () => void) {
     this.target = null;
     this.pose = null;
     this.hold = false;
+    this.steps = [];
     const end = () => {
       this.vanish();
       done?.();
     };
-    if (!this.motion || this.state !== "ground") return end();
-    const { left } = this.span(this.edge);
-    this.walkTo(-left - this.size, "trot", end);
+    if (!this.motion || this.state !== "ground" || !this.on) return end();
+    const r = this.on.el.getBoundingClientRect();
+    this.walkTo(this.along < r.width / 2 ? INSET : r.width - INSET, "trot", () => {
+      this.gone = end;
+      this.state = "fall";
+      this.actor.posture = "leap";
+      this.vx = this.actor.dir * 260;
+      this.vy = -520;
+    });
   }
+  private gone: (() => void) | null = null;
 
   vanish() {
     this.state = "away";
-    this.walk = this.leap = null;
+    this.walk = this.leap = this.after = null;
+    this.steps = [];
+    this.on = null;
+    this.gone = null;
+    this.waiting = null;
+    this.wait = 0;
     this.canvas.hidden = this.hit.hidden = this.ring.hidden = true;
-    this.x = -200;
+    this.x = -300;
   }
 
-  private place(edge: Edge, along: number) {
-    this.edge = edge;
+  private place(on: Place, along: number) {
+    // onto the inner face of a box he turns with the corner, not edge-on in the middle of it
+    if (on.side && Math.abs(this.leanOf(on) - this.lean) > 1) this.actor.turnNow = true;
+    this.on = on;
     this.along = along;
     this.state = "ground";
     this.actor.gait = null;
     this.vx = this.vy = this.spin = 0;
-    const s = this.span(edge);
-    this.x = s.left + along;
-    this.y = s.y;
+    [this.x, this.y] = this.point(on, along);
+  }
+
+  private point({ el, side }: Place, along: number): [number, number] {
+    const r = el.getBoundingClientRect();
+    return side ? [side < 0 ? r.left : r.right, r.top + along] : [r.left + along, r.top];
+  }
+
+  /** Outside the box when there is room beside it, else on its inner face. */
+  private leanOf({ el, side }: Place) {
+    if (!side) return 0;
+    const r = el.getBoundingClientRect();
+    const room = side < 0 ? r.left : window.innerWidth - r.right;
+    return (room > this.size * 0.55 ? side : -side) * (Math.PI / 2);
   }
 
   private walkTo(to: number, gait: GaitName, done?: () => void) {
     this.pose = null;
-    if (Math.abs(to - this.along) < 6) {
+    if (Math.abs(to - this.along) < 5) {
       this.walk = null;
       return done?.();
     }
     this.walk = { to, gait, done };
-    this.actor.dir = to > this.along ? 1 : -1;
+    const ahead = to > this.along ? 1 : -1;
+    // up a wall his head is up: which way he faces depends on the wall he leans on
+    const lean = this.on ? this.leanOf(this.on) : 0;
+    this.actor.dir = (lean ? (lean < 0 ? -ahead : ahead) : ahead) as 1 | -1;
     this.idle = 0;
   }
 
-  /** Get to a place on an edge, on foot and by a leap where the edges part. */
-  go(edge: Edge, to: number, done?: () => void, gait: GaitName = "trot") {
-    if (this.state === "away") return;
+  private dropTo(place: Place, to: number, done?: () => void) {
+    const [, y] = this.point(place, to);
+    this.on = null;
+    this.state = "air";
+    this.actor.gait = null;
+    this.actor.posture = "leap";
+    this.leap = { place, to, left: Math.max(0.3, Math.min(0.75, Math.sqrt(Math.max(1, y - this.y) / 1300))), done };
+  }
+
+  private jump(place: Place, to: number, done?: () => void) {
+    this.state = "crouch";
+    this.actor.gait = null;
+    this.actor.posture = "crouch";
+    const [x, y] = this.point(place, to);
+    if (Math.abs(x - this.x) > 8 && !this.lean) this.actor.dir = x > this.x ? 1 : -1;
+    this.pause(this.hurry ? 0.07 : 0.14, () => {
+      const far = Math.hypot(x - this.x, y - this.y);
+      this.state = "air";
+      this.actor.posture = "leap";
+      this.actor.nudge("stretch", 1.4);
+      this.leap = { place, to, left: Math.min(0.6, 0.27 + far / 900), done };
+    });
+  }
+
+  /** Get to `x` on a box by the ways the page has. False when it has none. */
+  private travel(box: Box, x: number, boxes: Box[], done?: () => void, hurry = false): boolean {
+    if (this.state !== "ground" && this.state !== "crouch") return false;
     if (!this.motion) {
-      this.place(edge, to);
-      return done?.();
+      this.place({ el: this.known.get(box.id)!, side: 0 }, x - box.left);
+      done?.();
+      return true;
     }
-    if (edge.el === this.edge.el && edge.side === this.edge.side) return this.walkTo(to, Math.abs(to - this.along) > 260 ? "run" : gait, done);
-    const target = this.span(edge);
-    const mine = this.span(this.edge);
-    const dx = target.left + to - this.x;
-    const reach = 150 + Math.min(240, Math.abs(target.y - this.y) * 0.5);
-    const jump = () => {
-      this.walk = null;
-      this.state = "crouch";
-      this.actor.gait = null;
-      this.actor.posture = "crouch";
-      if (Math.abs(target.left + to - this.x) > 8) this.actor.dir = target.left + to > this.x ? 1 : -1;
-      this.pause(0.17, () => {
-        const far = Math.hypot(target.left + to - this.x, target.y - this.y);
-        this.state = "air";
-        this.actor.posture = "leap";
-        this.actor.nudge("stretch", 1.6);
-        this.leap = { edge, to, left: Math.min(0.95, 0.42 + far / 1700), done };
+    if (!this.on || this.on.side) return false;
+    const steps = route(boxes, this.idOf(this.on.el), this.x, box.id, x, { size: this.size, width: window.innerWidth });
+    if (!steps) return false;
+    this.steps = steps;
+    this.ways = new Map(steps.map((s) => [s.on, this.known.get(s.on)!]));
+    this.arrive = done ?? null;
+    this.hurry = hurry;
+    this.idle = 0;
+    this.next1();
+    return true;
+  }
+  private ways = new Map<number, Element>();
+
+  /** The next step of the way. Boxes move with the page, so each is measured as it comes. */
+  private next1() {
+    const step = this.steps.shift();
+    if (!step) {
+      const f = this.arrive;
+      this.arrive = null;
+      this.hurry = false;
+      return f?.();
+    }
+    const el = this.ways.get(step.on);
+    if (!el?.isConnected) return this.lost();
+    const r = el.getBoundingClientRect();
+    const go = () => this.next1();
+    const pace = (d: number): GaitName => (this.hurry || d > 300 ? "run" : "trot");
+    if (step.move === "walk") {
+      // «to» was in the window's pixels when the way was found; the box may have moved since
+      const to = Math.max(INSET, Math.min(r.width - INSET, step.to - r.left));
+      return this.walkTo(to, pace(Math.abs(to - this.along)), go);
+    }
+    if (step.move === "hop") return this.jump({ el, side: 0 }, Math.max(INSET, Math.min(r.width - INSET, step.to - r.left)), go);
+    const place: Place = { el, side: step.side };
+    if (step.move === "down") {
+      this.place(place, 6);
+      this.y = r.top;
+      return this.walkTo(Math.max(12, r.height - 10), this.hurry ? "run" : "trot", go);
+    }
+    const up = () =>
+      this.walkTo(8, this.hurry ? "run" : "trot", () => {
+        this.place({ el, side: 0 }, step.side < 0 ? INSET : el.getBoundingClientRect().width - INSET);
+        go();
       });
-    };
-    if (Math.abs(dx) <= reach) return jump();
-    const near = Math.max(8, Math.min(mine.width - 8, this.along + dx - Math.sign(dx) * reach * 0.8));
-    this.walkTo(near, Math.abs(near - this.along) > 220 ? "run" : "trot", jump);
+    if (this.on?.el === el && this.on.side === step.side) return up();
+    return this.jump(place, Math.max(12, r.height - this.size * 0.3), up);
+  }
+
+  /** The way is gone (the page changed under him): fall to what is there. */
+  private lost() {
+    this.steps = [];
+    this.walk = null;
+    this.arrive = null;
+    this.hurry = false;
+    this.actor.gait = null;
+    if (this.state === "ground" || this.state === "crouch") {
+      this.wait = 0;
+      this.after = null;
+      this.vx = 0;
+      this.vy = 0;
+      this.state = "fall";
+      this.actor.posture = "tumble";
+    }
   }
 
   private pause(s: number, then: () => void) {
@@ -330,30 +498,24 @@ export class Walker {
     this.quiet = 0;
     const r = el.getBoundingClientRect();
     const mid = r.left + r.width / 2;
-    const options: { edge: Edge; to: number; cost: number; down: boolean }[] = [];
-    const add = (edge: Edge, to: number, down: boolean, extra: number) => {
-      const s = this.span(edge);
-      const x = s.left + to;
-      if (to < 20 || to > s.width - 12 || x < 30 || x > window.innerWidth - 30) return;
-      options.push({ edge, to, down, cost: this.covers(x, s.y, el) + extra });
-    };
-    if (r.top > HEADER + this.size * 1.1 && r.top < this.floorY()) {
-      const on: Edge = { el, side: "top", from: 0, to: 1 };
-      for (const k of r.width > this.size * 2.4 ? [0.12, 0.3, 0.5, 0.7, 0.88] : [0.5]) add(on, r.width * k, true, 0);
+    const boxes = this.boxes(el);
+    const mine = this.idOf(el);
+    const options: { box: Box; x: number; cost: number; down: boolean }[] = [];
+    for (const box of boxes) {
+      const on = box.id === mine;
+      if (!this.inView(box) || (!on && box.top < r.top - 10)) continue; // from above he cannot show it
+      const at = this.known.get(box.id)!;
+      for (const k of box.right - box.left > this.size * 2.4 ? [0.08, 0.3, 0.5, 0.7, 0.92] : [0.5]) {
+        const x = box.left + this.spot(at, k);
+        const near = Math.hypot(x - mid, box.top - r.bottom) / 170;
+        options.push({ box, x, down: on, cost: this.covers(x, box.top, el) + (on ? 0 : near) + (box.line ? 0 : 0.6) });
+      }
     }
-    const home = this.home();
-    for (const edge of home.el ? [home, FLOOR] : [FLOOR]) {
-      const s = this.span(edge);
-      if (s.y < r.top - 10) continue; // from above he cannot show it
-      // on the page's own ground he belongs, near or far
-      if (edge.el) for (const k of [0.1, 0.3, 0.5, 0.7, 0.9]) add(edge, s.width * k, false, 1 + Math.abs(s.left + s.width * k - mid) / 500);
-      for (const side of [-1, 1]) for (const far of [0.75, 1.5, 2.6]) add(edge, mid + side * (r.width / 2 + this.size * far) - s.left, false, (edge.el ? 1.5 : 3.5) + far * 0.8 + Math.abs(s.y - r.bottom) / 260);
-    }
-    const best = options.sort((a, b) => a.cost - b.cost)[0] ?? { edge: FLOOR, to: this.spot(FLOOR, 0.5), down: false };
-    this.go(best.edge, best.to, () => {
+    options.sort((a, b) => a.cost - b.cost);
+    this.reachFirst(options, boxes, (o) => {
       this.actor.dir = mid >= this.x ? 1 : -1;
       this.target = el;
-      this.pose = best.down ? "pointDown" : "point";
+      this.pose = o?.down ? "pointDown" : "point";
       this.look = null;
       done();
     });
@@ -364,17 +526,40 @@ export class Walker {
     this.hold = true;
     this.pose = null;
     this.quiet = 0;
-    const home = this.home();
     const nothing = document.createElement("i");
-    const spots = (home.el ? [home, FLOOR] : [FLOOR]).flatMap((edge) =>
-      [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95].map((k) => {
-        const s = this.span(edge);
-        const to = Math.max(this.size * 0.5, Math.min(s.width - this.size * 0.5, s.width * k));
-        return { edge, to, cost: this.covers(s.left + to, s.y, nothing) + (edge.el ? 0 : 2) + Math.abs(s.left + to - this.x) / 700 };
-      }),
-    );
-    const best = spots.sort((a, b) => a.cost - b.cost)[0];
-    this.go(best.edge, best.to, done);
+    const boxes = this.boxes();
+    const options = boxes
+      .filter((b) => this.inView(b))
+      .flatMap((box) =>
+        [0.05, 0.3, 0.5, 0.7, 0.95].map((k) => {
+          const x = box.left + this.spot(this.known.get(box.id)!, k);
+          return { box, x, down: false, cost: this.covers(x, box.top, nothing) + (box.line ? 0 : 1) + Math.hypot(x - this.x, box.top - this.y) / 500 };
+        }),
+      )
+      .sort((a, b) => a.cost - b.cost);
+    this.reachFirst(options, boxes, done);
+  }
+
+  /** The best of the places there is a way to; when there is none, he comes down onto the best. */
+  private reachFirst<T extends { box: Box; x: number }>(options: T[], boxes: Box[], done: (o?: T) => void) {
+    this.steps = [];
+    this.walk = null;
+    for (const o of options.slice(0, 14)) if (this.travel(o.box, o.x, boxes, () => done(o))) return;
+    const [first] = options;
+    if (!first) return done();
+    this.fresh({ el: this.known.get(first.box.id)!, side: 0 }, first.x - first.box.left, () => done(first));
+  }
+
+  /** Off the bottom and in again from the top: how he gets where no way leads. */
+  private fresh(place: Place, to: number, done?: () => void) {
+    if (!this.motion) {
+      this.place(place, to);
+      return done?.();
+    }
+    this.x = this.point(place, to)[0];
+    this.y = -10;
+    this.lean = this.spin = 0;
+    this.dropTo(place, to, done);
   }
 
   /** Done showing: back to his own business. */
@@ -392,11 +577,11 @@ export class Walker {
   }
 
   hop() {
-    if (this.state !== "ground" || this.walk || !this.motion) return;
+    if (this.state !== "ground" || this.walk || !this.motion || !this.on || this.on.side) return;
     this.state = "air";
     this.actor.posture = "leap";
     this.actor.nudge("stretch", 2);
-    this.leap = { edge: this.edge, to: this.along, left: 0.44 };
+    this.leap = { place: this.on!, to: this.along, left: 0.44 };
   }
 
   say(pose: PoseName | null) {
@@ -421,6 +606,10 @@ export class Walker {
       if (!grip.moved && Math.hypot(e.clientX - grip.sx, e.clientY - grip.sy) > 6) {
         grip.moved = true;
         this.walk = this.leap = this.after = null;
+        this.steps = [];
+        this.arrive = null;
+        this.on = null;
+        this.lean = 0;
         this.wait = 0;
         this.target = null;
         this.pose = null;
@@ -464,9 +653,10 @@ export class Walker {
     this.vy = fresh ? Math.max(-2600, Math.min(2600, p.vy)) : 0;
     // hard, or let go at the edge on the way out: on a phone there is no room to throw
     const W = window.innerWidth;
-    const out = (e.clientX > W * 0.88 && this.vx > 120) || (e.clientX < W * 0.12 && this.vx < -120);
-    this.flung = Math.abs(this.vx) > 950 || out;
-    if (out) this.vx = Math.sign(this.vx) * Math.max(700, Math.abs(this.vx));
+    const right = (e.clientX > W * 0.88 && this.vx > 120) || e.clientX > W - 26;
+    const left = (e.clientX < W * 0.12 && this.vx < -120) || e.clientX < 26;
+    this.flung = Math.abs(this.vx) > 950 || right || left;
+    if (right || left) this.vx = (right ? 1 : -1) * Math.max(700, Math.abs(this.vx));
     this.spinSpeed = Math.abs(this.vx) > 420 ? this.vx * 0.0075 : 0;
     this.state = "thrown";
     this.actor.posture = "tumble";
@@ -479,14 +669,21 @@ export class Walker {
 
   /** Straight down to whatever is under him. */
   private drop() {
-    const under = [this.home(), ...this.shelves(), FLOOR].map((edge) => ({ edge, s: this.span(edge) })).filter(({ s }) => this.x > s.left && this.x < s.left + s.width && s.y >= this.y - 4);
-    const best = under.sort((a, b) => a.s.y - b.s.y)[0] ?? { edge: FLOOR, s: this.span(FLOOR) };
-    this.place(best.edge, Math.max(10, Math.min(best.s.width - 10, this.x - best.s.left)));
+    const boxes = this.boxes();
+    const box = under(boxes, this.x, this.y) ?? this.rest(boxes)?.box;
+    if (box) this.place({ el: this.known.get(box.id)!, side: 0 }, Math.max(INSET, Math.min(box.right - box.left - INSET, this.x - box.left)));
   }
 
   // ── every frame ────────────────────────────────────────────────────
   private step(dt: number, now: number) {
-    if (this.state === "away") return;
+    if (this.state === "away") {
+      // asked in while the page had nothing to stand on
+      if (this.waiting && now - this.checked > 0.5) {
+        this.checked = now;
+        this.enter(this.waiting);
+      }
+      return;
+    }
     const { actor } = this;
     let speed = 0;
     if (this.wait > 0) {
@@ -510,87 +707,127 @@ export class Walker {
       this.spin += (Math.max(-0.9, Math.min(0.9, vx * -0.0009)) - this.spin) * Math.min(1, dt * 9);
       actor.wind = { x: vx / this.scale, y: vy / this.scale };
       actor.face = Math.hypot(vx, vy) > 900 ? "surprised" : "worried";
-    } else if (this.state === "thrown") {
+    } else if (this.state === "thrown" || this.state === "fall") {
       this.vy += GRAVITY * dt;
       const before = this.y;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
       this.spin += this.spinSpeed * dt;
       actor.wind = { x: this.vx / this.scale, y: this.vy / this.scale };
-      actor.face = "surprised";
-      const right = this.span(FLOOR).width;
-      const gentle = Math.abs(this.vx) < 420 && Math.abs(this.spin % (Math.PI * 2)) < 0.9;
-      for (const edge of gentle ? [this.home(), ...this.shelves(), FLOOR] : [FLOOR]) {
-        const s = this.span(edge);
-        if (this.vy > 0 && before <= s.y + 1 && this.y >= s.y && this.x > s.left && this.x < s.left + s.width) {
-          this.y = s.y;
-          if (gentle || (Math.abs(this.vy) < 420 && Math.abs(this.vx) < 420)) {
-            const hard = !gentle;
-            this.place(edge, this.x - s.left);
-            this.touch(hard);
-          } else {
-            this.vy *= -0.42;
-            this.vx *= this.flung ? 0.97 : 0.66;
+      actor.face = this.gone ? "happy" : "surprised";
+      const W = window.innerWidth;
+      if (!this.gone && !this.flung && this.vy > 0) {
+        // onto the first top he passes
+        const box = this.boxes().find((b) => before <= b.top + 1 && this.y >= b.top && this.x > b.left && this.x < b.right && b.top > HEADER);
+        if (box) {
+          this.y = box.top;
+          const hard = Math.abs(this.vx) > 420 || this.vy > 1500;
+          if (hard && this.vy > 520) {
+            this.vy *= -0.38;
+            this.vx *= 0.6;
             this.spinSpeed = this.vx * 0.009;
+            this.dazed = true;
             actor.nudge("stretch", -2.4);
+          } else {
+            this.place({ el: this.known.get(box.id)!, side: 0 }, this.x - box.left);
+            this.touch(this.dazed);
+            this.dazed = false;
           }
-          break;
         }
       }
-      if (this.state === "thrown") {
-        const out = this.x < 0 || this.x > right;
-        if (out && !this.flung) {
-          this.x = Math.max(1, Math.min(right - 1, this.x));
+      if (this.state === "thrown" || this.state === "fall") {
+        if (!this.flung && !this.gone && (this.x < 0 || this.x > W)) {
+          this.x = Math.max(1, Math.min(W - 1, this.x));
           this.vx *= -0.5;
           this.spinSpeed *= -0.6;
-        } else if (this.x < -this.size || this.x > window.innerWidth + this.size) {
+        }
+        const aside = this.x < -this.size || this.x > W + this.size;
+        if (this.flung && (aside || this.y > window.innerHeight + this.size * 1.4)) {
+          this.flung = false;
           this.vanish();
           this.events.onGone();
           return;
+        }
+        if (this.y > window.innerHeight + this.size * 1.4) {
+          const { gone } = this;
+          if (gone) return gone();
+          // he missed everything: in again from the top
+          const at = this.rest(this.boxes());
+          this.spin = this.spinSpeed = 0;
+          this.dazed = false;
+          if (at) this.fresh({ el: this.known.get(at.box.id)!, side: 0 }, at.x - at.box.left);
+          else return this.vanish();
         }
       }
     } else if (this.state === "air" && this.leap) {
       // aimed anew every frame, so a page that scrolls does not leave him in the air
       const { leap } = this;
-      const s = this.span(leap.edge);
+      if (!leap.place.el.isConnected) {
+        this.leap = null;
+        this.state = "fall";
+        return;
+      }
+      const [tx, ty] = this.point(leap.place, leap.to);
       leap.left -= dt;
       const left = Math.max(0.001, leap.left);
-      this.vx = (s.left + leap.to - this.x) / left;
-      this.vy = (s.y - this.y) / left - (GRAVITY * left) / 2;
+      this.vx = (tx - this.x) / left;
+      this.vy = (ty - this.y) / left - (GRAVITY * left) / 2;
       this.x += this.vx * Math.min(dt, left);
       this.y += this.vy * dt + (GRAVITY * dt * dt) / 2;
       actor.wind = { x: this.vx / this.scale, y: this.vy / this.scale };
-      this.spin = Math.max(-0.5, Math.min(0.5, (Math.abs(this.vx) > 30 ? this.vy : 0) * 0.0004)) * actor.dir;
+      this.spin = Math.max(-0.4, Math.min(0.4, (Math.abs(this.vx) > 30 ? this.vy : 0) * 0.0004)) * actor.dir;
+      this.lean += (this.leanOf(leap.place) - this.lean) * Math.min(1, dt * 11);
       if (this.vy > 200) actor.posture = "crouch";
       if (leap.left <= 0) {
         this.leap = null;
-        this.place(leap.edge, leap.to);
-        this.touch(false);
-        if (leap.done) this.pause(0.2, leap.done);
+        this.place(leap.place, leap.to);
+        if (leap.place.side || this.steps.length) {
+          actor.posture = "crouch";
+          this.events.onLand(false);
+        } else this.touch(false);
+        if (leap.done) this.pause(this.steps.length ? 0.05 : 0.18, leap.done);
       }
-    } else if (this.state === "ground" || this.state === "crouch") {
-      const s = this.span(this.edge);
-      if (this.walk) {
-        const { to, gait } = this.walk;
-        const pace = { sneak: 45, walk: 62, trot: 135, run: 330 }[gait];
-        const left = Math.abs(to - this.along);
-        speed = Math.min(pace, 40 + left * 3.2);
-        actor.gait = gait === "run" && left < 90 ? "trot" : gait;
-        const d = speed * this.scale * dt;
-        if (left <= d) {
-          this.along = to;
-          const { done } = this.walk;
-          this.walk = null;
-          actor.gait = null;
-          actor.posture = "stand";
-          done?.();
-        } else this.along += Math.sign(to - this.along) * d;
-      } else actor.gait = null;
-      this.x = s.left + this.along;
-      this.y = s.y;
-      this.spin *= 1 - Math.min(1, dt * 12);
-      actor.wind = { x: speed, y: 0 };
-      if (this.state === "ground") this.live(dt, now);
+    } else if ((this.state === "ground" || this.state === "crouch") && this.on) {
+      if (!this.on.el.isConnected || this.on.el.getClientRects().length === 0) this.lost();
+      else {
+        if (this.walk) {
+          const { to, gait } = this.walk;
+          const pace = { sneak: 45, walk: 62, trot: 150, run: 360 }[gait] * (this.hurry ? (this.y < 0 || this.y > window.innerHeight + this.size ? 6 : 2) : 1);
+          const left = Math.abs(to - this.along);
+          // through a corner he does not slow down
+          speed = this.steps.length ? pace : Math.min(pace, 40 + left * 3.2);
+          actor.gait = gait === "run" && left < 90 && !this.steps.length ? "trot" : gait;
+          const d = speed * this.scale * dt;
+          if (left <= d) {
+            this.along = to;
+            const { done } = this.walk;
+            this.walk = null;
+            if (!this.steps.length) {
+              actor.gait = null;
+              actor.posture = "stand";
+            }
+            done?.();
+          } else this.along += Math.sign(to - this.along) * d;
+        } else actor.gait = null;
+        if (this.on && (this.state as State) !== "fall") {
+          [this.x, this.y] = this.point(this.on, this.along);
+          this.lean += (this.leanOf(this.on) - this.lean) * Math.min(1, dt * 15);
+          this.spin *= 1 - Math.min(1, dt * 12);
+          actor.wind = { x: speed, y: 0 };
+          if (this.state === "ground") this.live(dt, now);
+        }
+      }
+    }
+
+    // a long way round, all of it out of sight, is no way to keep up
+    const out = this.y < HEADER || this.y > window.innerHeight + this.size * 0.5;
+    this.unseen = out && this.steps.length ? this.unseen + dt : 0;
+    if (this.unseen > 0.35) {
+      this.unseen = 0;
+      const { arrive } = this;
+      const at = this.rest(this.boxes());
+      if (at && !this.hold) this.turnUp(at, this.y < HEADER);
+      else if (arrive) this.hurry = true;
     }
 
     actor.wag = Math.max(0, actor.wag - dt * 0.4);
@@ -636,20 +873,17 @@ export class Walker {
       if (this.target && !this.target.isConnected) this.relax();
       return;
     }
-    // the edge he was on has gone: scrolled away, or the page changed
-    if (!this.inView(this.edge)) {
-      const edge = this.home();
-      const s = this.span(edge);
-      if (this.y < -this.size || this.y > window.innerHeight + this.size * 1.5) {
-        // out of sight: come in again from the side
-        this.place(edge, -s.left - this.size * 0.6);
-      }
-      return this.go(edge, this.spot(edge, 0.2 + Math.random() * 0.5));
+    if (!this.on) return;
+    if (this.on.side) {
+      // left on a wall: up it he goes
+      const { el, side } = this.on;
+      return this.walkTo(8, "trot", () => this.place({ el, side: 0 }, side < 0 ? INSET : el.getBoundingClientRect().width - INSET));
     }
+    if (this.keepUp(now)) return;
     const wanted = this.chase?.() ?? null;
-    if (wanted !== null && this.edge.el) {
-      const s = this.span(this.edge);
-      const to = Math.max(this.size * 0.4, Math.min(s.width - this.size * 0.4, wanted * s.width));
+    if (wanted !== null && isLine(this.on.el)) {
+      const w = this.on.el.getBoundingClientRect().width;
+      const to = Math.max(this.size * 0.4, Math.min(w - this.size * 0.4, wanted * w));
       if (Math.abs(to - this.along) > 26) return this.walkTo(to, Math.abs(to - this.along) > 130 ? "run" : "trot");
       actor.posture = "sit";
       return;
@@ -672,21 +906,27 @@ export class Walker {
     this.next -= dt;
     if (this.next > 0 || !this.motion) return;
     this.next = 7 + Math.random() * 11;
+    const { el } = this.on;
     // in the way of something? he moves over
-    if (!this.edge.el && !this.clear(this.x, this.y)) {
-      for (let i = 0; i < 12; i++) {
-        const to = this.spot(this.edge, i / 11);
-        if (this.clear(to, this.y)) return this.walkTo(to, "trot");
+    if (!this.clear(this.x, this.y - 2)) {
+      const r = el.getBoundingClientRect();
+      for (let i = 0; i < 9; i++) {
+        const to = this.spot(el, i / 8);
+        if (this.clear(r.left + to, r.top - 2)) return this.walkTo(to, "trot");
       }
+      const boxes = this.boxes();
+      const at = this.rest(boxes);
+      if (at && this.travel(at.box, at.x, boxes)) return;
     }
-    const home = this.home();
-    if (home.el !== this.edge.el && Math.random() < 0.5) return this.go(home, this.spot(home, Math.random()));
     const roll = Math.random();
-    if (roll < 0.34) this.walkTo(this.spot(this.edge, Math.random()), Math.random() < 0.2 ? "trot" : "walk");
-    else if (roll < 0.5 && window.innerWidth >= 768) {
-      const s = this.shelves().map((edge) => ({ edge, k: 0.1 + Math.random() * 0.8 })).filter(({ edge, k }) => { const r = this.span(edge); return Math.abs(r.left + r.width * k - this.x) < 700 && this.clear(r.left + r.width * k, r.y - 3); });
-      const pick = s[Math.floor(Math.random() * s.length)];
-      if (pick) this.go(pick.edge, this.span(pick.edge).width * pick.k);
+    if (roll < 0.3) this.walkTo(this.spot(el, Math.random()), Math.random() < 0.2 ? "trot" : "walk");
+    else if (roll < 0.55) {
+      // somewhere else on the page, by the ways it has
+      const boxes = this.boxes();
+      const home = this.home(boxes);
+      const near = boxes.filter((b) => this.inView(b) && b.id !== this.idOf(el) && b.right - b.left > this.size).map((box) => ({ box, x: box.left + this.spot(this.known.get(box.id)!, Math.random()) })).filter(({ box, x }) => this.clear(x, box.top - 2));
+      const pick = home && home.id !== this.idOf(el) && Math.random() < 0.6 ? { box: home, x: home.left + this.spot(this.known.get(home.id)!, Math.random()) } : near[Math.floor(Math.random() * near.length)];
+      if (pick) this.travel(pick.box, pick.x, boxes);
     } else if (roll < 0.62) {
       actor.posture = "bow";
       this.pause(1.1, () => (actor.posture = "sit"));
@@ -695,6 +935,50 @@ export class Walker {
       this.look = { x: this.x + (Math.random() - 0.5) * 900, y: this.y - Math.random() * 420, until: now + 1.8 };
       if (Math.sign(this.look.x - this.x) !== actor.dir) actor.dir = actor.dir === 1 ? -1 : 1;
     } else actor.wag = 0.8;
+  }
+
+  /**
+   * The page scrolls and he keeps up with it on foot: when what he stands on is
+   * leaving by the top he makes his way down to something lower, and up when it
+   * leaves by the bottom.
+   */
+  private keepUp(now: number): boolean {
+    if (now - this.checked < 0.12 || !this.on) return false;
+    this.checked = now;
+    const top = this.y;
+    if (top >= this.high() && top <= this.low()) return false;
+    const above = top < this.high();
+    const boxes = this.boxes();
+    const at = this.rest(boxes);
+    if (!at) return false;
+    // near enough to be seen going there, he goes; far behind, he turns up
+    const far = above ? top < -this.size * 0.4 : top > window.innerHeight + this.size * 1.6;
+    if (!far && this.travel(at.box, at.x, boxes, undefined, true)) return true;
+    this.turnUp(at, above);
+    return true;
+  }
+
+  /** Into the window from the side he was last seen: down from the top, or up a box from the bottom. */
+  private turnUp(at: { box: Box; x: number }, above: boolean) {
+    this.steps = [];
+    this.walk = this.leap = this.after = null;
+    this.arrive = null;
+    this.wait = 0;
+    this.hurry = false;
+    const el = this.known.get(at.box.id)!;
+    if (above || at.box.line || at.box.bottom < window.innerHeight * 0.8) {
+      return this.fresh({ el, side: 0 }, at.x - at.box.left);
+    }
+    // from under the window, up the side of the box
+    const side: Side = at.x - at.box.left < (at.box.right - at.box.left) / 2 ? -1 : 1;
+    this.place({ el, side }, Math.min(at.box.bottom, window.innerHeight + this.size) - at.box.top);
+    this.lean = this.leanOf({ el, side });
+    this.hurry = true;
+    this.walkTo(8, "run", () => {
+      this.hurry = false;
+      this.place({ el, side: 0 }, side < 0 ? INSET : el.getBoundingClientRect().width - INSET);
+      this.walkTo(at.x - el.getBoundingClientRect().left, "trot");
+    });
   }
 
   private centre(el: Element) {
@@ -706,14 +990,15 @@ export class Walker {
     const { g, dpr, scale } = this;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, BOX.w * scale, BOX.h * scale);
-    const flying = this.state === "held" || this.state === "thrown" || this.state === "air";
-    if (!flying) {
+    const flying = this.flying || this.state === "air";
+    if (!flying && Math.abs(this.lean) < 0.2) {
       g.fillStyle = "rgb(12 8 40 / 0.16)";
       g.beginPath();
       g.ellipse(BOX.x * scale, BOX.y * scale - 1, 27 * scale, 3 * scale, 0, 0, Math.PI * 2);
       g.fill();
     }
-    this.actor.draw(g, BOX.x * scale, BOX.y * scale, scale, this.coat, flying ? 0.001 : 0, this.spin);
+    this.actor.draw(g, BOX.x * scale, BOX.y * scale, scale, this.coat, flying ? 0.001 : 0, this.spin, this.lean);
+    this.canvas.dataset.on = this.state === "ground" || this.state === "crouch" ? (this.on?.side ? "side" : "top") : "air";
     this.canvas.style.transform = `translate3d(${(this.x - BOX.x * scale).toFixed(1)}px, ${(this.y - BOX.y * scale).toFixed(1)}px, 0)`;
     this.hit.style.transform = `translate3d(${(this.x - this.size * 0.36).toFixed(1)}px, ${(this.y - this.size * 0.92).toFixed(1)}px, 0)`;
   }
@@ -737,7 +1022,7 @@ export class Walker {
     const above = this.y - this.size * 1.04 - h - 10;
     const fits = above > HEADER + 4;
     const left = Math.max(10, Math.min(W - w - 10, fits ? this.x - w * 0.5 : this.x + this.size * 0.5));
-    const top = fits ? above : Math.max(HEADER + 6, Math.min(this.floorY() - h - 10, this.y - this.size * 0.9 - h * 0.3));
+    const top = fits ? above : Math.max(HEADER + 6, Math.min(this.low() - h - 10, this.y - this.size * 0.9 - h * 0.3));
     bubble.style.transform = `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0)`;
     bubble.style.setProperty("--tail", `${Math.max(18, Math.min(w - 18, this.x - left))}px`);
     bubble.dataset.beside = fits ? "" : "true";

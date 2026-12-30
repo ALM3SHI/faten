@@ -60,7 +60,14 @@ test("thrown off the page he is gone, on the next page too", async ({ page }) =>
   await signIn(page, undefined, { fennec: true });
   await page.goto("/profile/");
   await expect(fox(page)).toBeVisible();
-  await page.waitForTimeout(1500);
+  // he comes in on his feet: catch him once he stands still
+  let before = "";
+  await expect(async () => {
+    const now = JSON.stringify(await fox(page).boundingBox());
+    const same = now === before;
+    before = now;
+    expect(same).toBe(true);
+  }).toPass({ intervals: [250], timeout: 12_000 });
   const at = (await fox(page).boundingBox())!;
   await pull(page, page.viewportSize()!.width - 12 - (at.x + at.width / 2), -160, 7, 9);
   await expect(page.getByRole("button", { name: "ناد فطن" })).toBeVisible({ timeout: 10_000 });
@@ -91,4 +98,39 @@ test("with reduced motion he does not walk, and still speaks", async ({ page }) 
   expect((await fox(page).boundingBox())!.x).toBe(first!.x);
   await fox(page).click();
   await expect(page.locator("[data-companion]").getByRole("button", { name: "أبي أسألك" })).toBeVisible();
+});
+
+test("he is never on thin air: whenever he is not mid-hop, his feet are on a box of the page", async ({ page }) => {
+  test.slow();
+  await signIn(page, undefined, { fennec: true });
+  /** How far his feet are from the nearest edge he could be on; null while he hops. */
+  const gap = () =>
+    page.evaluate(() => {
+      const body = document.querySelector<HTMLCanvasElement>("[data-companion] canvas")!;
+      if (body.hidden || body.dataset.on === "air") return null;
+      const m = new DOMMatrix(getComputedStyle(body).transform);
+      const unit = body.offsetWidth / 210;
+      const [x, y] = [m.e + 105 * unit, m.f + 160 * unit];
+      let best = Infinity;
+      for (const el of document.querySelectorAll("main *, [data-bottom-nav]")) {
+        const r = el.getBoundingClientRect();
+        if (!r.width) continue;
+        if (body.dataset.on === "top" && x >= r.left - 2 && x <= r.right + 2) best = Math.min(best, Math.abs(r.top - y));
+        if (body.dataset.on === "side" && y >= r.top - 6 && y <= r.bottom + 6) best = Math.min(best, Math.abs(r.left - x), Math.abs(r.right - x));
+      }
+      return best;
+    });
+  for (const path of ["/time/", "/transcript/"]) {
+    await page.goto(path);
+    await expect(fox(page)).toBeVisible();
+    for (const dy of [0, 500, 500, -700]) {
+      await page.evaluate((d) => scrollBy(0, d), dy);
+      await page.waitForTimeout(400);
+      for (let i = 0; i < 8; i++) {
+        const g = await gap();
+        if (g !== null) expect(g).toBeLessThan(4);
+        await page.waitForTimeout(120);
+      }
+    }
+  }
 });

@@ -1,5 +1,6 @@
 /* فطن over the page. The layer takes no clicks; only he and his words do. */
-.layer { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: clip; }
+/* It ends where the phone's bar begins: he comes up from behind it. */
+.layer { position: fixed; inset: 0 0 var(--bottom-nav-h); z-index: 40; pointer-events: none; overflow: clip; }
 .layer > * { position: absolute; left: 0; top: 0; }
 /* a thin light edge, so he stands out from a page of any colour */
 .body { will-change: transform; filter: var(--fox-rim); }
@@ -12,7 +13,7 @@
 .close { position: absolute; top: 0.35rem; left: 0.35rem; padding: 0.4rem; border-radius: 0.6rem; color: var(--ds-ink-muted); }
 .bubble:has(.close) > p { padding-inline-end: 1.4rem; }
 /* gone for the day: his ears at the edge, to call him back */
-.tab { top: auto; left: 0.25rem; bottom: calc(var(--bottom-nav-h) + 0.25rem); width: 2.9rem; height: 1.9rem; overflow: hidden; border-radius: 0.7rem 0.7rem 0 0; pointer-events: auto; opacity: 0.75; transition: height 0.2s, opacity 0.2s; }
+.tab { top: auto; left: 0.25rem; bottom: 0; width: 2.9rem; height: 1.9rem; overflow: hidden; border-radius: 0.7rem 0.7rem 0 0; pointer-events: auto; opacity: 0.75; transition: height 0.2s, opacity 0.2s; }
 .tab > * { margin: 0 auto; }
 .tab:hover, .tab:focus-visible { height: 2.6rem; opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {

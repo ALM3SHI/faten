@@ -66,7 +66,7 @@ export const FACES: Record<Face, Partial<Pose>> = {
   think: { earN: 0.05, earF: 0.75, tilt: -0.13, gx: 0.6, gy: -0.8, smile: 0.05, lid: 0.8, brow: 0.25 },
   happy: { low: 0.75, smile: 1, earN: 0.12, earF: 0.12 },
   proud: { low: 0.55, smile: 1, open: 0.8, earN: -0.12, earF: -0.12, nod: -0.12 },
-  sleepy: { lid: 0.42, earN: 0.45, earF: 0.4, smile: 0.3 },
+  sleepy: { lid: 0.66, low: 0.12, earN: 0.4, earF: 0.35, smile: 0.6 },
   worried: { brow: -1, earN: 0.62, earF: 0.55, smile: -0.55, pupil: 1.05 },
   surprised: { pupil: 0.62, earN: -0.25, earF: -0.25, open: 0.55, smile: 0 },
   firm: { brow: 0.9, lid: 0.86, smile: 0.1, earN: -0.05, earF: -0.05 },

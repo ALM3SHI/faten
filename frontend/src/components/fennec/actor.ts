@@ -32,6 +32,8 @@ export class Actor {
   /** How he is being flung about, units a second: his ears and tail feel it. */
   wind = { x: 0, y: 0 };
   wag = 0;
+  /** Face the new way at once, the next time he turns. */
+  turnNow = false;
   private t = Math.random() * 10;
   private blinkAt = 1.5;
   private flickAt = 4;
@@ -58,6 +60,10 @@ export class Actor {
     const goal = withFace(this.gait ? stride(this.phase, this.gait) : POSES[this.posture], this.face);
 
     // turning round: his head goes first, then he passes edge-on
+    if (this.turnNow && this.dir !== Math.sign(this.facing)) {
+      this.facing = this.dir;
+      this.turnNow = false;
+    }
     this.facing += (this.dir - this.facing) * Math.min(1, dt * 13);
     if (Math.abs(this.dir - this.facing) < 0.02) this.facing = this.dir;
     const turning = 1 - Math.abs(this.facing);
@@ -121,9 +127,11 @@ export class Actor {
     this.speedOf[joint] += speed;
   }
 
-  draw(g: CanvasRenderingContext2D, x: number, y: number, scale: number, coat: Coat, lift = 0, spin = 0) {
+  draw(g: CanvasRenderingContext2D, x: number, y: number, scale: number, coat: Coat, lift = 0, spin = 0, lean = 0) {
     g.save();
     g.translate(x, y);
+    // on the side of a box: the whole of him turns about his feet
+    if (lean) g.rotate(lean);
     const f = Math.abs(this.facing) < 0.14 ? 0.14 * (Math.sign(this.facing) || this.dir) : this.facing;
     g.scale(scale * f, scale);
     const p = this.now;
