@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { DEFAULT_START_ROOM_ID, polygonCentroid, type Room, type RoomGroup } from "@/data/mapData";
+import { DEFAULT_START_ROOM_ID, type Room, type RoomGroup } from "@/data/mapData";
 import { GroupedList, SearchResults, roomTypeAr } from "@/components/locations/room-list";
 
 export function SelectedRoomCard({

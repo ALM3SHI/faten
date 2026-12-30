@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronLeft, Compass } from "lucide-react";
+import { AlertTriangle, ChevronLeft } from "lucide-react";
 import { advisorApi, type AdvisorRun } from "@/lib/advisor";
+import { PageIcon } from "@/components/look/page-icon";
 
 type State = { status: "loading" } | { status: "ready"; run: AdvisorRun | null };
 
@@ -39,9 +40,7 @@ export function AdvisorTeaser() {
         prefetch={false}
         className="group flex items-center gap-4 rounded-card border border-line p-5 hover:bg-surface-sunken transition-colors"
       >
-        <span className="w-11 h-11 rounded-card bg-info-soft text-info-ink flex items-center justify-center shrink-0">
-          <Compass className="w-5 h-5" aria-hidden />
-        </span>
+        <PageIcon href="/advisor" className="size-11" />
         <span className="flex-1 min-w-0">
           <span className="block font-bold">وش أسجّل الفصل القادم؟</span>
           <span className="block text-small text-ink-muted leading-6">

@@ -373,7 +373,7 @@ function SummaryView({
           icon={<TrendingDown className="w-4 h-4" />}
           title="نقاط تحتاج تركيز"
           accent="rose"
-          empty="رائع — لا توجد مواد بدرجات منخفضة. حافظ على المستوى."
+          empty="ما شاء الله، ما عندك مواد بدرجات منخفضة."
           items={weaknesses.map((c) => ({
             label: c.nameAr || c.nameEn || c.code,
             sub: `${c.code} · ${c.grade}`,
@@ -641,7 +641,7 @@ function InsightCard({
   }[accent];
 
   return (
-    <Card className={cn("rounded-card p-5 space-y-3 border", tone.ring)}>
+    <Card className={cn("rounded-card p-5 space-y-3 border", items.length ? tone.ring : "border-line bg-surface")}>
       <div className="flex items-center gap-2">
         <div className={cn("w-7 h-7 rounded-control flex items-center justify-center", tone.icon)}>
           {icon}

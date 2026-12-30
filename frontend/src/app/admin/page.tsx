@@ -28,7 +28,7 @@ async function fetchState(): Promise<State> {
   try {
     return { kind: "ready", data: await fetchAdminOverview(), at: new Date() };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "تعذّر تحميل البيانات.";
+    const message = err instanceof Error ? err.message : "ما قدرنا نجيب البيانات.";
     return err instanceof ApiError && err.status === 403 ? { kind: "forbidden", message } : { kind: "error", message };
   }
 }

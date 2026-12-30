@@ -51,6 +51,8 @@ function snapshot(ref: DocumentReference, data: Data | undefined) {
 }
 
 export async function getDoc(ref: DocumentReference) {
+  // a test can take Firestore away: the student's record then cannot be read from anywhere
+  if (localStorage.getItem("e2e:firestore-down")) throw new Error("Failed to get document because the client is offline.");
   return snapshot(ref, load()[ref.path]);
 }
 

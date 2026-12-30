@@ -146,16 +146,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           // Phase 1: prefer backend workspace loader; fall back to direct
           // Firestore pull if the API is unreachable.
           const hydratedFromApi = await hydrateWorkspaceFromApi();
+          let known = hydratedFromApi;
           if (!hydratedFromApi) {
             try {
               await hydrateUserWorkspace(user.uid);
+              // Firestore answered: an account with nothing in it is a new student
+              known = true;
             } catch (err) {
               console.error("[auth] hydrateUserWorkspace failed:", err);
             }
           }
           useWorkspaceMissing.setState({
             missing:
-              !hydratedFromApi && useTranscriptStore.getState().completedCourses.length === 0 && useTranscriptStore.getState().currentCourses.length === 0 && useScheduleStore.getState().schedule.length === 0,
+              !known && useTranscriptStore.getState().completedCourses.length === 0 && useTranscriptStore.getState().currentCourses.length === 0 && useScheduleStore.getState().schedule.length === 0,
           });
 
           // Study packs, exams and attendance live outside /api/workspace — merge them on every sign-in.

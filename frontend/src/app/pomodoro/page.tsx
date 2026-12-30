@@ -287,7 +287,7 @@ export default function PomodoroPage() {
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Button size="lg" onClick={toggleTimer} className="border-transparent px-7 text-brand">
+              <Button size="lg" onClick={toggleTimer} variant="picture" className="px-7">
                 {isRunning ? <Pause className="fill-current" aria-hidden /> : <Play className="fill-current" aria-hidden />}
                 {isRunning ? "وقّف" : "ابدأ"}
               </Button>
@@ -404,7 +404,7 @@ function ModeBtn({ label, active, onClick }: { label: string; active: boolean; o
       variant="bare"
       onClick={onClick}
       aria-pressed={active}
-      className={cn("h-9 rounded-sm px-3 text-small font-bold whitespace-nowrap transition-colors sm:px-4", active ? "bg-white text-brand" : "text-white hover:bg-white/15")}
+      className={cn("h-9 rounded-sm px-3 text-small font-bold whitespace-nowrap transition-colors sm:px-4", active ? "bg-white text-[#2a2466]" : "text-white hover:bg-white/15")}
     >
       {label}
     </Button>

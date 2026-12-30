@@ -75,7 +75,7 @@ export default function ExamsPage() {
           <SectionTabs />
           <Stage art="exams" title="الاختبارات" hold="hourglass" text={upcoming.length === 0 && mounted ? "أضف مواعيدك، وأنا أحسب لك كم باقي وأوزّع مراجعتك قبلها." : undefined}>
             {mounted && upcoming.length > 0 && <NextExam exam={upcoming[0]} />}
-            <DsButton onClick={openNew} className="mt-5 border-transparent text-brand">
+            <DsButton onClick={openNew} variant="picture" className="mt-5">
               <Plus aria-hidden /> إضافة اختبار
             </DsButton>
           </Stage>

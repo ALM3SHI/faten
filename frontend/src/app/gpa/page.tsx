@@ -42,6 +42,7 @@ import { EmptyTranscriptState } from "@/components/gpa/empty-state";
 import { GpaClimb } from "@/components/look/gpa-climb";
 import { feel } from "@/store/fennecStore";
 import { PAGE } from "@/components/ds/layout";
+import { count } from "@/lib/format-date";
 
 // ──────────────────────────────────────────────────────────────────
 // Page
@@ -226,8 +227,8 @@ export default function GPAPage() {
               <SimulatorSection
                 subtitle={
                   simulatorRows.length === 0
-                    ? "لا توجد مواد مسجّلة — أضف مادة افتراضية لتجربة الأثر"
-                    : `${simulatorRows.length} مادة • ${projection.termHours} ساعة • معدل الفصل ${projection.termGpa.toFixed(2)}`
+                    ? "ما عندك مواد مسجّلة. أضف مادة افتراضية وشوف أثرها."
+                    : `${count(simulatorRows.length, "مادة", "مواد", "مادتين")}، ${count(projection.termHours, "ساعة", "ساعات", "ساعتين")}، ومعدل الفصل ${projection.termGpa.toFixed(2)}`
                 }
               >
                 <div className="space-y-2.5">

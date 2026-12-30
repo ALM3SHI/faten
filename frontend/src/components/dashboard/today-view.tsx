@@ -77,7 +77,7 @@ export function NextUpBody({
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
           {input.schedule.length === 0 && (
-            <Link href="/schedule" prefetch={false} className={buttonClass({ className: "border-transparent bg-white text-brand hover:bg-white/90" })}>
+            <Link href="/schedule" prefetch={false} className={buttonClass({ variant: "picture" })}>
               ارفع جدولك
             </Link>
           )}
@@ -124,7 +124,7 @@ export function NextUpBody({
       <div className="flex flex-wrap items-center gap-2">
         {item.kind === "lecture" && (
           <>
-            <Link href={roomHref(item.slot.room)} prefetch={false} className={buttonClass({ className: "border-transparent bg-white text-brand hover:bg-white/90" })}>
+            <Link href={roomHref(item.slot.room)} prefetch={false} className={buttonClass({ variant: "picture" })}>
               <MapPin aria-hidden /> وين القاعة؟
             </Link>
             {next.dayOffset === 0 && (
@@ -136,7 +136,7 @@ export function NextUpBody({
         )}
         {item.kind === "task" && !item.task.targetDate && (
           <>
-            <StartButton task={item.task} sessionKey={item.key} className="border-transparent bg-white text-brand hover:bg-white/90">
+            <StartButton task={item.task} sessionKey={item.key} variant="picture">
               ابدأ الجلسة
             </StartButton>
             <Button onClick={() => toggleSession(item.key)} className="border-white/40 bg-transparent text-white hover:bg-white/10">
@@ -145,7 +145,7 @@ export function NextUpBody({
           </>
         )}
         {item.kind === "exam" && (
-          <Link href="/exams" prefetch={false} className={buttonClass({ className: "border-transparent bg-white text-brand hover:bg-white/90" })}>
+          <Link href="/exams" prefetch={false} className={buttonClass({ variant: "picture" })}>
             خطة المراجعة
           </Link>
         )}

@@ -38,7 +38,7 @@ export function Flashcards({ pack }: { pack: StudyPack }) {
     setReviewed((n) => n + 1);
   };
 
-  if (cards.length === 0) return <p className="text-small text-ink-muted">لا توجد مصطلحات لعمل بطاقات منها.</p>;
+  if (cards.length === 0) return <p className="text-small text-ink-muted">ما فيه مصطلحات نسوي منها بطاقات.</p>;
 
   return (
     <div className="space-y-4">

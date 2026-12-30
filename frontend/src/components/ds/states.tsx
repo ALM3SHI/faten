@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CloudOff, RotateCw, ServerCrash } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ds/button";
 import { FennecFigure } from "@/components/fennec/figure";
@@ -58,11 +58,11 @@ export function EmptyState({
 
 const ERRORS = {
   /** The device has no connection. */
-  offline: { Icon: CloudOff, title: "لا يوجد اتصال بالإنترنت", text: "تحقق من الشبكة ثم حاول مرة ثانية." },
+  offline: { title: "ما فيه نت", text: "شوف الشبكة وحاول مرة ثانية." },
   /** The free server sleeps when idle and takes a moment to start. */
-  waking: { Icon: ServerCrash, title: "الخادم يستيقظ", text: "أول طلب بعد فترة خمول يأخذ نحو دقيقة. حاول بعد قليل." },
+  waking: { title: "فطن يصحى", text: "أول طلب بعد فترة هدوء ياخذ لين دقيقة. حاول بعد شوي." },
   /** Anything else. */
-  failed: { Icon: ServerCrash, title: "تعذّر تحميل البيانات", text: "صار خطأ من جهتنا، وبياناتك المحفوظة ما تأثرت." },
+  failed: { title: "ما قدرنا نجيب البيانات", text: "صار خطأ من جهتنا، وبياناتك المحفوظة ما تأثرت." },
 } as const;
 
 /** Something failed: say what, in the student's words, and offer a retry. */
@@ -83,10 +83,10 @@ export function ErrorState({
 }) {
   const preset = ERRORS[kind];
   return (
-    <div role="alert" className={cn("flex flex-col items-center gap-3 rounded-card border border-danger-line bg-danger-soft px-6 py-8 text-center", className)}>
-      <preset.Icon className="size-8 text-danger-ink" aria-hidden />
-      <p className="text-subheading font-semibold text-danger-ink">{title ?? preset.title}</p>
-      <p className="max-w-sm text-small text-ink">{text ?? preset.text}</p>
+    <div role="alert" className={cn("flex flex-col items-center gap-3 rounded-card border border-line bg-surface px-6 py-8 text-center", className)}>
+      <FennecFigure mood="worried" />
+      <p className="text-subheading font-bold text-ink">{title ?? preset.title}</p>
+      <p className="max-w-sm text-small text-ink-muted">{text ?? preset.text}</p>
       {onRetry && (
         <Button onClick={onRetry} loading={retrying} className="mt-2">
           {!retrying && <RotateCw aria-hidden />}

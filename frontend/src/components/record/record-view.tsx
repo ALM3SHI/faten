@@ -17,7 +17,7 @@ import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ChevronLeft, Compass, FileText, Calculator, Upload } from "lucide-react";
+import { AlertCircle, ChevronLeft, Calculator, Upload } from "lucide-react";
 import { PanelTabs } from "@/components/ui/panel-tabs";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { useProfileStore } from "@/store/profileStore";
@@ -35,6 +35,7 @@ import { CumulativeGpaCard, GpaTrendInsight } from "@/components/dashboard/cumul
 import { AdvisorTeaser } from "@/components/record/advisor-teaser";
 import { GpaClimb } from "@/components/look/gpa-climb";
 import { buttonClass } from "@/components/ds/button";
+import { PageIcon } from "@/components/look/page-icon";
 
 const MigrationBoundary = dynamic(() => import("@/components/dashboard/migration-boundary").then((m) => m.MigrationBoundary), { ssr: false });
 const TaskRolloverDialog = dynamic(() => import("@/components/dashboard/task-rollover-dialog").then((m) => m.TaskRolloverDialog), { ssr: false });
@@ -55,9 +56,9 @@ const CARD_TRIGGER = (
 );
 
 const MORE = [
-  { href: "/transcript", label: "السجل الأكاديمي", detail: "كل المواد · نقاط القوة والضعف · تحديث السجل", Icon: FileText },
-  { href: "/gpa", label: "محاكي المعدل", detail: "جرّب درجات الفصل الحالي وشوف أثرها", Icon: Calculator },
-  { href: "/advisor", label: "المرشد الأكاديمي", detail: "الفصل القادم · المسارات · المخاطر · المحاضرون", Icon: Compass },
+  { href: "/transcript", label: "السجل الأكاديمي", detail: "كل المواد · نقاط القوة والضعف · تحديث السجل" },
+  { href: "/gpa", label: "محاكي المعدل", detail: "جرّب درجات الفصل الحالي وشوف أثرها" },
+  { href: "/advisor", label: "المرشد الأكاديمي", detail: "الفصل القادم · المسارات · المخاطر · المحاضرون" },
 ];
 
 export function RecordView() {
@@ -161,14 +162,14 @@ export function RecordView() {
           </span>
           <span className="flex-1">
             <span className="block font-bold">ارفع سجلك الأكاديمي</span>
-            <span className="block text-small text-ink-muted">PDF من البوابة — نحسب معدلك وساعاتك وكم تحتاج لهدفك.</span>
+            <span className="block text-small text-ink-muted">ملف PDF من البوابة، ونحسب منه معدلك وساعاتك وكم تحتاج لهدفك.</span>
           </span>
           <ChevronLeft className="w-4 h-4 text-info-ink" aria-hidden />
         </Link>
       ) : (
         <>
           <GpaClimb gpa={currentGpa} target={targetGpa}>
-            <Link href="/gpa" prefetch={false} className={buttonClass({ className: "border-transparent bg-white text-brand hover:bg-white/90" })}>
+            <Link href="/gpa" prefetch={false} className={buttonClass({ variant: "picture" })}>
               <Calculator aria-hidden /> جرّب سيناريو لدرجات هذا الفصل
             </Link>
           </GpaClimb>
@@ -273,10 +274,10 @@ export function RecordView() {
       <section aria-labelledby="record-more" className="pt-2">
         <h2 id="record-more" className="text-small font-bold text-ink-muted px-1 mb-2">المزيد</h2>
         <ul className="rounded-card border border-line divide-y divide-line overflow-hidden">
-          {MORE.map(({ href, label, detail, Icon }) => (
+          {MORE.map(({ href, label, detail }) => (
             <li key={href}>
               <Link href={href} prefetch={false} className="group flex items-center gap-3 px-4 py-3 hover:bg-surface-sunken transition-colors">
-                <Icon className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
+                <PageIcon href={href} className="size-9" />
                 <span className="flex-1 min-w-0">
                   <span className="block text-small font-bold">{label}</span>
                   <span className="block text-caption text-ink-muted truncate">{detail}</span>
@@ -293,7 +294,7 @@ export function RecordView() {
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
           <span>
             {analyticsError.kind === "network"
-              ? "تعذّر الاتصال بخادم التحليلات. الأرقام أعلاه قد لا تكون محدّثة — تحقق من اتصال السيرفر."
+              ? "ما قدرنا نحدّث التحليل. ممكن الأرقام اللي فوق قديمة شوي."
               : `تعطّل التحليل: ${analyticsError.detail.slice(0, 200)}`}
           </span>
         </div>

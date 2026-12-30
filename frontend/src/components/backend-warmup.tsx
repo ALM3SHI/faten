@@ -50,7 +50,7 @@ export function BackendWarmup() {
         ) : status === "waking" ? (
           <>
             <Loader2 className="size-4 shrink-0 text-brand motion-safe:animate-spin" aria-hidden />
-            <span>الخادم يستيقظ، قد يأخذ ذلك دقيقة. بياناتك المحفوظة تعمل الآن.</span>
+            <span>فطن يصحى، قد يأخذ ذلك دقيقة. بياناتك المحفوظة تعمل الآن.</span>
           </>
         ) : (
           <>

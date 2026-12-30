@@ -8,12 +8,12 @@ export function EmptyTranscriptState() {
   return (
     <EmptyState
       mood="think"
-      title="لم نجد سجلاً أكاديمياً بعد"
+      title="ما عندنا سجلك للحين"
       text="ارفع سجلك الأكاديمي (PDF) من معالج الإعداد لاستيراد المواد المكتملة والمسجّلة تلقائياً، ثم ابدأ المحاكاة هنا."
       className="bg-surface py-12"
       action={
         <Link href="/profile" className={buttonClass({ variant: "primary" })}>
-          ابدأ الإعداد الأكاديمي
+          ارفع بياناتك
         </Link>
       }
     />

@@ -66,7 +66,7 @@ export function AdherenceCard({
   const headline = !hasPlan
     ? "لم تُولَّد خطة بعد"
     : total === 0
-      ? "لا توجد مهام في الخطة"
+      ? "ما فيه جلسات في الخطة"
       : pct >= 70
         ? "انضباط ممتاز"
         : pct >= 40

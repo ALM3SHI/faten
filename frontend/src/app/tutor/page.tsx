@@ -288,7 +288,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
       if (!session) return;
       const lec = session.lecture;
       const terms = lectureTerms(lec, topicId);
-      if (!terms.length) return toast.info("لا توجد مصطلحات لهذا الموضوع.");
+      if (!terms.length) return toast.info("ما فيه مصطلحات لهذا الموضوع.");
       const existing = packs.find((p) => p.lectureId === lec.id);
       if (existing) {
         const { added } = mergeTerms(existing.key_terms, terms);

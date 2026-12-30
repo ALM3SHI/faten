@@ -242,7 +242,7 @@ function UploadCard({
       <div>
         <h2 className="text-heading font-bold mb-2">ارفع جدول المحاضرات (PDF)</h2>
         <p className="text-ink-muted max-w-sm mx-auto">
-          الذكاء البصري سيقرأ شبكة الأيام والأوقات تلقائياً ويستخرج كل محاضرة بدقة.
+          نقرأ منه أيامك وأوقاتك وقاعاتك، وتراجعها قبل الحفظ.
         </p>
       </div>
       <input type="file" id="schedule-upload" className="hidden" accept=".pdf" onChange={onFileChange} />

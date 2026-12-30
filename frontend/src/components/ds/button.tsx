@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  * secondary or quiet. The default size is a 44px touch target. Primary and
  * secondary ones are keys: they stand on an edge and go down when pressed.
  */
-export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "bare";
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "picture" | "pictureQuiet" | "bare";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
@@ -18,6 +18,9 @@ const VARIANT: Record<ButtonVariant, string> = {
   secondary: "key border-line-strong bg-surface text-ink hover:bg-surface-sunken",
   quiet: "border-transparent bg-transparent text-ink hover:bg-surface-sunken",
   danger: "border-danger-line bg-danger-soft text-danger-ink hover:border-danger-ink",
+  // over a painting, which is the same by day and by night: so are they
+  picture: "key border-transparent bg-white text-[#2a2466] hover:bg-white/90",
+  pictureQuiet: "border-white/40 bg-transparent text-white hover:bg-white/15",
   bare: "",
 };
 

@@ -440,7 +440,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
         open={toDelete !== null}
         onOpenChange={(o) => !o && setToDelete(null)}
         title="حذف المحاضرة"
-        description="سيُحذف تقدّمك وسجل المذاكرة لهذه المحاضرة. لا يمكن التراجع."
+        description="ينحذف تقدّمك في هذي المحاضرة، وما يرجع."
         confirmLabel="حذف"
         destructive
         onConfirm={() => toDelete && void remove(toDelete)}

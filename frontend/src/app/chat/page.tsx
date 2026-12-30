@@ -617,7 +617,7 @@ function ChatPageContent() {
             {!isLoading && !upload && !messages.some((m) => m.role === "user") && (
               <div className="mt-auto pt-6">
                 {/* he waits, and his ears go up when the question starts */}
-                <FennecFigure size={132} className="mx-auto mb-4 [@media(max-height:760px)]:hidden" />
+                <FennecFigure size={116} className="mx-auto mb-3 [@media(max-height:760px)]:hidden" />
                 <p className="mb-3 text-center text-small font-semibold text-ink-muted">جرّب تسأل:</p>
                 <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
                   {mounted && (!hasRecord || !hasSchedule) && (
@@ -627,7 +627,7 @@ function ChatPageContent() {
                     </Button>
                   )}
                   {STARTER_PROMPTS.map((q) => (
-                    <Button key={q} size="sm" onClick={() => handleSend(q)} className="h-auto min-h-11 whitespace-normal rounded-full py-2 text-start font-medium">
+                    <Button key={q} size="sm" onClick={() => handleSend(q)} className="h-auto min-h-11 whitespace-normal rounded-full py-2 text-start font-medium max-sm:nth-[n+4]:hidden">
                       {q}
                     </Button>
                   ))}
@@ -668,7 +668,7 @@ function ChatPageContent() {
         open={clearHistoryOpen}
         onOpenChange={setClearHistoryOpen}
         title="مسح سجل المحادثة"
-        description="هل تريد مسح سجل المحادثة بالكامل؟ لا يمكن التراجع."
+        description="تبغى تمسح المحادثة كلها؟ ما ترجع بعدها."
         confirmLabel="مسح الكل"
         destructive
         onConfirm={() => {

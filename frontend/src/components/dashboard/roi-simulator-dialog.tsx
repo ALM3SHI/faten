@@ -189,7 +189,7 @@ export function RoiSimulatorDialog({
           <div className="h-[180px] flex flex-col items-center justify-center border-2 border-dashed border-line rounded-card text-center gap-2 p-6">
             <Zap className="w-8 h-8 text-ink-muted" />
             <p className="text-small text-ink-muted">
-              لا توجد مواد مسجّلة في الفصل الحالي. أكمل الإعداد من الملف الشخصي.
+              ما عندك مواد مسجّلة هذا الفصل. ارفع سجلك من ملفك الشخصي.
             </p>
           </div>
         ) : (

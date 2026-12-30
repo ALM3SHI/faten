@@ -120,12 +120,12 @@ export default function AdvisorPage() {
           >
             {status === "ready" && (
               <div className="flex flex-wrap gap-2">
-                <DsButton onClick={analyze} loading={busy} className="border-transparent text-brand">
+                <DsButton onClick={analyze} loading={busy} variant="picture">
                   {!busy && <RefreshCw aria-hidden />}
                   {run ? "أعد التحليل" : "حلّل وضعي"}
                 </DsButton>
                 {run && (
-                  <DsButton variant="quiet" onClick={() => setEditing((v) => !v)} className="border-white/40 text-white hover:bg-white/15">
+                  <DsButton variant="pictureQuiet" onClick={() => setEditing((v) => !v)}>
                     {editing ? "إخفاء الإعدادات" : "بياناتك وأهدافك"}
                   </DsButton>
                 )}

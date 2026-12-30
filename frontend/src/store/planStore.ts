@@ -218,7 +218,7 @@ export const usePlanStore = create<PlanState>()(
         if (!payload.courses || payload.courses.length === 0) {
           set({
             error:
-              "لا توجد مواد مسجّلة. ارفع سجلك الأكاديمي من صفحة الملف الشخصي أولاً.",
+              "ما عندك مواد مسجّلة. ارفع سجلك من ملفك الشخصي أول.",
           });
           return;
         }

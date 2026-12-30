@@ -51,3 +51,17 @@ test("the profile page can replay the tour", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "تخطي الجولة" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("a silent server is not mistaken for a new student, and a new student is not told there is a fault", async ({ page }) => {
+  await page.route("**/api/workspace", (route) => route.abort());
+  await signIn(page, { ...STUDENT, uid: "e2e-new" });
+  await page.goto("/dashboard/");
+  // Firestore answered and holds nothing: she is new
+  await expect(page.getByRole("heading", { name: /^أهلاً/ })).toBeVisible();
+  await expect(page.getByText("ما قدرنا نجيب بياناتك")).toHaveCount(0);
+
+  // neither answered: say so, and do not ask for the transcript again
+  await page.evaluate(() => localStorage.setItem("e2e:firestore-down", "1"));
+  await page.reload();
+  await expect(page.getByRole("alert").filter({ hasText: "ما قدرنا نجيب بياناتك" })).toBeVisible();
+});

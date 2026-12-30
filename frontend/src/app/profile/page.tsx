@@ -115,7 +115,7 @@ export default function ProfilePage() {
     setGoals({ ...draft.goals });
     setPreferences({ ...draft.preferences });
     setDirty(false);
-    toast.success("تم حفظ الملف الشخصي بنجاح");
+    toast.success("حفظنا ملفك");
   };
 
   const handlePreferencesChange = (patch: Partial<ProfilePreferences>) => {
@@ -138,7 +138,7 @@ export default function ProfilePage() {
           {/* logoutAndPurge wipes every saved slot and the browser's own storage
               before a hard navigation to /login, so the next user on this
               browser starts clean (lib/auth-utils.ts). */}
-          <DsButton variant="quiet" onClick={() => void logoutAndPurge("/login")} className="border-white/40 text-white hover:bg-white/15">
+          <DsButton variant="pictureQuiet" onClick={() => void logoutAndPurge("/login")}>
             <LogOut aria-hidden /> خروج
           </DsButton>
         </Stage>

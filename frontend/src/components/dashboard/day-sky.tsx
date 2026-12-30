@@ -62,7 +62,7 @@ export function DaySky({ now }: { now: Date }) {
   const [turn, setTurn] = useState(0);
 
   return (
-    <section aria-labelledby="next-title" className={cn(css.sky, "rounded-dialog shadow-card")} style={skyAt(Math.min(TO, Math.max(FROM, minute)), look)}>
+    <section data-stage aria-labelledby="next-title" className={cn(css.sky, "rounded-dialog shadow-card")} style={skyAt(Math.min(TO, Math.max(FROM, minute)), look)}>
       <svg className={css.stars} viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden>
         {STARS.map((s, i) => (
           <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#fff" opacity={s.o} />

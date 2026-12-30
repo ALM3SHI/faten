@@ -64,6 +64,7 @@ export default function CommunityPage() {
   const current = useTranscriptStore((s) => s.currentCourses);
 
   const [query, setQuery] = useState("");
+  const [allMine, setAllMine] = useState(false);
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [selected, setSelected] = useState<CourseDetail | null>(null);
   const [loadingCourse, setLoadingCourse] = useState<string | null>(null);
@@ -143,7 +144,7 @@ export default function CommunityPage() {
             <section className="space-y-3">
               <h2 className="text-small font-bold text-ink-muted">قيّم موادك وفيد زملاءك</h2>
               <div className="flex flex-wrap gap-2">
-                {myCourses.map((c) => (
+                {(allMine ? myCourses : myCourses.slice(0, 6)).map((c) => (
                   <DsButton variant="bare"
                     key={c.code}
                     onClick={() => openCourse(c.code)}
@@ -154,6 +155,11 @@ export default function CommunityPage() {
                     <span>{c.name}</span>
                   </DsButton>
                 ))}
+                {!allMine && myCourses.length > 6 && (
+                  <DsButton variant="quiet" size="sm" onClick={() => setAllMine(true)} className="text-info-ink">
+                    كل موادك ({myCourses.length})
+                  </DsButton>
+                )}
               </div>
             </section>
           )}
@@ -174,7 +180,7 @@ export default function CommunityPage() {
             </div>
           ) : courses.length === 0 ? (
             <Card className="border border-line bg-surface shadow-card border-dashed rounded-card p-10 text-center text-ink-muted">
-              {query ? "ما فيه تقييمات لهذي المادة للحين." : "لا توجد تقييمات بعد — كن أول من يقيّم مادة من موادك."}
+              {query ? "ما فيه تقييمات لهذي المادة للحين." : "ما فيه تقييمات للحين. كن أول واحد يقيّم مادة من موادك."}
             </Card>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
@@ -224,9 +230,9 @@ function Shell({ children, onBack }: { children: React.ReactNode; onBack: () => 
       <Navbar />
       <main className={cn(PAGE, "space-y-8")}>
         <Stage art="reviews" title="تقييمات المواد" text="وش قالوا عنها اللي درسوها قبلك." hold="telescope">
-          <Button onClick={onBack} className="border-transparent bg-white text-brand">
+          <DsButton variant="picture" onClick={onBack}>
             <ArrowRight className="size-4" aria-hidden /> رجوع
-          </Button>
+          </DsButton>
         </Stage>
         {children}
       </main>
@@ -288,7 +294,7 @@ function CourseView({
             )}
           </>
         ) : (
-          <p className="text-small text-ink-muted">لا توجد تقييمات بعد.</p>
+          <p className="text-small text-ink-muted">ما فيه تقييمات للحين.</p>
         )}
       </Card>
 
@@ -313,7 +319,7 @@ function CourseView({
           نصائح الطلاب
         </h3>
         {others.filter((r) => r.tip).length === 0 && (
-          <p className="text-small text-ink-muted">لا توجد نصائح مكتوبة بعد.</p>
+          <p className="text-small text-ink-muted">ما فيه نصايح مكتوبة للحين.</p>
         )}
         {others
           .filter((r) => r.tip)

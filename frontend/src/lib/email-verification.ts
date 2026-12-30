@@ -3,11 +3,11 @@ import type { User } from "firebase/auth";
 export const EMAIL_VERIFICATION_MESSAGES = {
   signupSuccess:
     "تم إنشاء الحساب وإرسال رابط التحقق إلى بريدك الإلكتروني.",
-  dashboardReminder: "يرجى تفعيل بريدك الإلكتروني لضمان أمان حسابك.",
+  dashboardReminder: "فعّل بريدك عشان حسابك يكون بأمان.",
   resendSuccess: "تم إرسال رابط التحقق إلى بريدك الإلكتروني.",
-  verifiedSuccess: "تم تفعيل بريدك الإلكتروني بنجاح.",
+  verifiedSuccess: "تفعّل بريدك.",
   stillNotVerified:
-    "لم يتم تفعيل البريد بعد. تحقق من صندوق الوارد أو البريد المزعج.",
+    "بريدك ما تفعّل للحين. شوف الوارد أو البريد المزعج.",
   resendFailed: "تعذّر إرسال رابط التحقق. حاول مرة أخرى.",
   refreshFailed: "تعذّر تحديث حالة التحقق. حاول مرة أخرى.",
   tooManyRequests: "محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.",

@@ -37,7 +37,8 @@
   .land { aspect-ratio: auto; height: 14.5rem; background-image: var(--land-small); background-position: 66% bottom; }
   .lamps { display: none; }
   .arc { inset: auto 0 11.5rem; height: 8rem; }
-  .words { padding: 1.25rem 1.25rem 0; }
+  /* a longer text makes the sky taller instead of running into the sun */
+  .words { padding: 1.25rem 1.25rem 18.75rem; }
   .say { bottom: 8.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { .mark, .sun, .say { transition: none; } }

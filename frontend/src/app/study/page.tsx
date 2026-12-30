@@ -120,7 +120,7 @@ function PackView({ pack }: { pack: StudyPack }) {
               <div className="text-small leading-7 text-ink" dir="auto">{t.definition}</div>
             </Card>
           ))}
-          {pack.key_terms.length === 0 && <p className="text-small text-ink-muted">لا توجد مصطلحات.</p>}
+          {pack.key_terms.length === 0 && <p className="text-small text-ink-muted">ما فيه مصطلحات.</p>}
         </div>
       )}
       {tab === "cards" && <Flashcards key={pack.id} pack={pack} />}
