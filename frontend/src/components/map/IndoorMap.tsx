@@ -442,8 +442,8 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
               </feMerge>
             </filter>
             <linearGradient id="routeStroke" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="hsl(245, 78%, 62%)" />
-              <stop offset="100%" stopColor="hsl(187, 80%, 48%)" />
+              <stop offset="0%" stopColor="var(--chart-1)" />
+              <stop offset="100%" stopColor="var(--chart-2)" />
             </linearGradient>
           </defs>
 
@@ -480,7 +480,7 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
                   strokeWidth={selected ? 0.35 : 0.18}
                   style={
                     selected
-                      ? { filter: "drop-shadow(0 0 0.8px hsl(245, 78%, 62%))" }
+                      ? { filter: "drop-shadow(0 0 0.8px var(--chart-1))" }
                       : undefined
                   }
                 />
@@ -524,7 +524,7 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
                 cx={routeStart.x}
                 cy={routeStart.y}
                 r={1.1}
-                fill="hsl(187, 80%, 48%)"
+                fill="var(--chart-2)"
                 opacity={0.95}
               />
               <circle
@@ -532,7 +532,7 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
                 cy={routeStart.y}
                 r={1.2}
                 fill="none"
-                stroke="hsl(187, 80%, 48%)"
+                stroke="var(--chart-2)"
                 strokeWidth={0.18}
               >
                 <animate
@@ -558,7 +558,7 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
                 cx={routeEnd.x}
                 cy={routeEnd.y}
                 r={1.4}
-                fill="hsl(245, 78%, 62%)"
+                fill="var(--chart-1)"
               />
               <circle cx={routeEnd.x} cy={routeEnd.y} r={0.55} fill="white" />
             </g>

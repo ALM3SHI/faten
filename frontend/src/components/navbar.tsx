@@ -84,7 +84,7 @@ export function Navbar() {
                           : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                       )}
                     >
-                      <item.Icon className="w-4 h-4" aria-hidden />
+                      <item.Icon className="size-6" />
                       {item.label}
                     </Link>
                   </li>
@@ -156,7 +156,7 @@ export function Navbar() {
                     onClick={() => setMobileOpen(false)}
                     className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-muted-foreground hover:text-foreground hover:bg-foreground/5 transition-colors"
                   >
-                    <item.Icon className="w-5 h-5" aria-hidden />
+                    <item.Icon className="size-6" />
                     {item.label}
                   </Link>
                 </li>

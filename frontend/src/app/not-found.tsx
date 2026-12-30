@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { LogoMark } from "@/components/logo";
+import { Fennec } from "@/components/fennec/fennec";
 
 export default function NotFound() {
   return (
     <main className="min-h-screen bg-background text-foreground flex items-center justify-center px-4" dir="rtl">
       <div className="max-w-md text-center space-y-5">
-        <LogoMark className="w-14 h-14 mx-auto" iconClassName="w-7 h-7" />
+        <Fennec mood="think" className="mx-auto size-32" />
         <h1 className="text-3xl font-black">الصفحة غير موجودة</h1>
         <p className="text-muted-foreground leading-relaxed">
           الرابط غير صحيح أو أن الصفحة نُقلت. ارجع لصفحة «اليوم» أو اسأل فطن عن اللي تبحث عنه.

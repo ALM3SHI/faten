@@ -41,6 +41,7 @@ import { summarizePreferences } from "@/components/profile/preferenceOptions";
 import { cn } from "@/lib/utils";
 import { count, formatDay } from "@/lib/format-date";
 import { profileWithRecord } from "@/lib/record";
+import { LookCard } from "@/components/profile/look-card";
 
 type ProfileDraft = {
   basic: ProfileBasic;
@@ -416,6 +417,7 @@ export default function ProfilePage() {
               label: "الإعدادات",
               content: (
                 <div className="grid gap-6">
+          <LookCard />
           {/* Smart Preferences — compact summary; opens full hub in a modal */}
           <Card className="border border-line bg-surface shadow-card p-6 md:p-7 rounded-card relative overflow-hidden">
             <div className="absolute -top-16 -left-16 w-48 h-48 rounded-full bg-info-soft blur-3xl pointer-events-none" />

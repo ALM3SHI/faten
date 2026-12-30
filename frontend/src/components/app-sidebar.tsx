@@ -50,9 +50,9 @@ const TOOLS = [
 ];
 
 const ITEM =
-  "flex min-h-11 items-center gap-3 rounded-control px-3 text-body font-medium motion-fast transition-colors focus-ring";
+  "flex min-h-11 items-center gap-3 rounded-card px-3 text-body font-medium motion-fast transition-colors focus-ring";
 const IDLE = "text-ink-muted hover:bg-surface-sunken hover:text-ink";
-const ACTIVE = "bg-info-soft text-info-ink font-semibold";
+const ACTIVE = "bg-info-soft text-info-ink font-bold";
 
 /**
  * Desktop navigation (lg and up) for signed-in students: the four spaces,
@@ -71,13 +71,13 @@ export default function AppSidebar() {
   const pages = section && section.pages.length > 1 ? section.pages.filter((p) => !FORWARDS.has(p.href)) : [];
 
   return (
-    <aside className="ds-page fixed inset-y-0 start-0 z-40 hidden w-60 flex-col gap-5 overflow-y-auto border-e border-line bg-surface px-3 py-4 text-ink lg:flex">
+    <aside className="sadu-top ds-page fixed inset-y-0 start-0 z-40 hidden w-60 flex-col gap-5 overflow-y-auto border-e border-line bg-surface px-3 py-4 text-ink lg:flex">
       <Link href="/" prefetch={false} aria-label="فطن — الصفحة الرئيسية" className="flex items-center gap-2 rounded-control px-2 py-1 focus-ring">
         <LogoMark />
         <span className="font-heading text-heading font-bold">فطن</span>
       </Link>
 
-      <Button onClick={() => openPalette(true)} className="justify-start bg-canvas px-3 text-small font-normal text-ink-muted hover:text-ink">
+      <Button onClick={() => openPalette(true)} variant="bare" className="flex h-11 items-center gap-2 rounded-control border border-line bg-surface-sunken px-3 text-small text-ink-muted hover:border-line-strong hover:text-ink">
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="flex-1 text-start">ابحث أو انتقل…</span>
         <kbd className="rounded border border-line px-1.5 text-caption" dir="ltr" aria-hidden>Ctrl K</kbd>
@@ -90,7 +90,7 @@ export default function AppSidebar() {
             return (
               <li key={item.id}>
                 <Link href={item.href} prefetch={false} aria-current={on ? "page" : undefined} className={cn(ITEM, on ? ACTIVE : IDLE)}>
-                  <item.Icon className="size-5 shrink-0" aria-hidden />
+                  <item.Icon className="size-7 shrink-0" />
                   {item.label}
                 </Link>
               </li>

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { Button } from "@/components/ds/button";
 import Link from "next/link";
-import { LogoMark } from "@/components/logo";
+import { Fennec } from "@/components/fennec/fennec";
 import { reportError } from "@/lib/error-reporter";
 
 /** Shown instead of a blank screen when a page crashes while rendering. */
@@ -16,7 +16,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
   return (
     <main className="min-h-screen bg-surface text-ink flex items-center justify-center px-4" dir="rtl">
       <div className="max-w-md text-center space-y-5">
-        <LogoMark className="w-14 h-14 mx-auto" iconClassName="w-7 h-7" />
+        <Fennec mood="worried" className="mx-auto size-32" />
         <h1 className="text-title font-bold">صار خطأ غير متوقع</h1>
         <p className="text-ink-muted leading-relaxed">
           ما قدرنا نعرض هذه الصفحة. بياناتك محفوظة — جرّب مرة ثانية، وإذا تكرر الخطأ ارجع لصفحة «اليوم».

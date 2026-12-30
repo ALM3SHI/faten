@@ -14,7 +14,6 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { EmptyState } from "@/components/ds/states";
-import { BlankLectureArt } from "@/components/sketch/notebook-art";
 import { Button } from "@/components/ds/button";
 import { useRouter } from "next/navigation";
 import { BookOpenCheck, Brain, CalendarClock, FileText, GraduationCap, Loader2, RefreshCw, Upload, X } from "lucide-react";
@@ -416,7 +415,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
           </div>
         )}
         {nothingYet && (
-          <EmptyState art={<BlankLectureArt />} title="لم ترفع محاضرة بعد." text={nextExam ? "ارفع أول محاضرة، ونشرحها لك ونختبرك فيها." : "ابدأ بأقرب محاضرة عندك اختبار فيها."} className="py-8" />
+          <EmptyState mood="listen" title="لم ترفع محاضرة بعد." text={nextExam ? "ارفع أول محاضرة، ونشرحها لك ونختبرك فيها." : "ابدأ بأقرب محاضرة عندك اختبار فيها."} className="py-8" />
         )}
 
         <ul className="space-y-2">

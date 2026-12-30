@@ -1,13 +1,14 @@
 "use client";
 
-import { CalendarDays, GraduationCap, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
+import { FatenIcon, RecordIcon, TimeIcon, TodayIcon } from "@/components/nav-icons";
 import { SECTIONS, sectionHref, type SectionId } from "@/lib/nav";
 
-export const SECTION_ICONS: Record<SectionId, LucideIcon> = {
-  today: Sun,
-  time: CalendarDays,
-  faten: Sparkles,
-  record: GraduationCap,
+export const SECTION_ICONS: Record<SectionId, ComponentType<{ className?: string }>> = {
+  today: TodayIcon,
+  time: TimeIcon,
+  faten: FatenIcon,
+  record: RecordIcon,
 };
 
 const LINKS = SECTIONS.map((s) => ({ ...s, href: sectionHref(s), Icon: SECTION_ICONS[s.id] }));

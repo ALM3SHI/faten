@@ -1,0 +1,45 @@
+/* «سماء يومك»: the day as a sky. The sun's place is the time (--k, 0 at the
+   start of the day and 1 at its end; time runs right to left), so the arc, the
+   marks on it and the sun need no measuring. */
+.sky { position: relative; isolation: isolate; overflow: hidden; min-height: 27rem; color: #fff; background: linear-gradient(var(--sky-1), var(--sky-2) 62%, var(--sky-3)); }
+.stars { position: absolute; inset: 0; z-index: -1; width: 100%; height: 80%; opacity: var(--night); }
+.words { position: relative; z-index: 3; max-width: 34rem; padding: 1.5rem 1.5rem 0; pointer-events: none; }
+.words > * > * { pointer-events: auto; }
+.arc { position: absolute; inset: auto 0 6.5rem; height: 9.5rem; }
+.path { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.path path { fill: none; stroke: #fff; stroke-opacity: 0.4; stroke-width: 3; stroke-dasharray: 1 11; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.mark, .sun { position: absolute; right: calc(3% + 94% * var(--k)); top: calc(100% - 400% * var(--k) * (1 - var(--k))); translate: 50% -50%; border-radius: 50%; pointer-events: none; }
+.mark { width: 1.125rem; height: 1.125rem; background: #fff; border: 4px solid color-mix(in srgb, var(--ds-brand) 60%, #fff); transition: scale 0.25s cubic-bezier(0.3, 1.8, 0.5, 1), background-color 0.2s, opacity 0.2s; }
+.mark[data-kind="prayer"] { width: 0.5rem; height: 0.5rem; border: 0; opacity: 0.65; }
+.mark[data-past] { opacity: 0.45; }
+.mark[data-near] { scale: 1.5; background: #ffd166; opacity: 1; }
+.sun { width: 4.25rem; height: 4.25rem; background: radial-gradient(circle at 40% 35%, #fff6cf, #ffc94d 60%, #ffae2b); box-shadow: 0 0 0 11px rgb(255 224 138 / 0.2), 0 0 60px 14px rgb(255 217 112 / 0.35); transition: background 0.4s, box-shadow 0.4s; }
+.sun[data-moon] { background: radial-gradient(circle at 70% 32%, transparent 0 44%, #f7f3ff 46%); box-shadow: none; filter: drop-shadow(0 0 12px rgb(255 255 255 / 0.5)); }
+.scrub { position: absolute; z-index: 2; inset: auto 0 5rem; width: 100%; height: 13rem; margin: 0; opacity: 0; cursor: grab; touch-action: pan-y; }
+.scrub:active { cursor: grabbing; }
+.sky:has(.scrub:focus-visible) { outline: 3px solid var(--ds-accent); outline-offset: 3px; }
+.land { position: absolute; inset: auto 0 0; width: 100%; height: 8.5rem; filter: brightness(var(--light)); }
+.fox { position: absolute; z-index: 4; bottom: 0; inset-inline-end: 6%; width: 10.5rem; height: 8.5rem; cursor: pointer; border-radius: 3rem; }
+.fox svg { position: absolute; width: 12.5rem; height: 12.5rem; left: -1rem; bottom: -1.1rem; }
+.paw { position: absolute; bottom: -0.3rem; width: 2.3rem; height: 1.7rem; border-radius: 1.1rem 1.1rem 0.7rem 0.7rem; background: var(--fox-muzzle); box-shadow: inset 0 -5px 0 color-mix(in srgb, var(--fox-fur-deep) 25%, transparent); }
+.paw:nth-of-type(1) { left: 2rem; }
+.paw:nth-of-type(2) { right: 2rem; }
+.say { position: absolute; z-index: 5; bottom: calc(100% + 2.4rem); left: 50%; width: max-content; max-width: 14rem; padding: 0.4rem 0.9rem; border-radius: 0.9rem; background: #fff; color: #17152b; opacity: 0; translate: -50% 8px; scale: 0.9; transition: 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); pointer-events: none; }
+.say::after { content: ""; position: absolute; left: 50%; top: 100%; translate: -50%; border: 7px solid transparent; border-top-color: #fff; }
+.say[data-on] { opacity: 1; translate: -50% 0; scale: 1; }
+:global([data-look="desert"]) .sky { padding-bottom: 26px; }
+:global([data-look="desert"]) .fox { bottom: 26px; }
+:global([data-look="desert"]) .land { bottom: 20px; }
+@media (max-width: 640px) {
+  .sky { min-height: 30rem; }
+  .words { padding: 1.25rem 1.25rem 0; }
+  .fox { width: 7.75rem; height: 6.4rem; inset-inline-end: 4%; }
+  .fox svg { width: 9.25rem; height: 9.25rem; left: -0.75rem; bottom: -0.8rem; }
+  .paw { width: 1.7rem; height: 1.3rem; }
+  .paw:nth-of-type(1) { left: 1.5rem; }
+  .paw:nth-of-type(2) { right: 1.5rem; }
+  .say { left: 0; translate: 0 8px; max-width: 11rem; }
+  .say[data-on] { translate: 0 0; }
+  .say::after { left: 3.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { .mark, .sun, .say { transition: none; } }

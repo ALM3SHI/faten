@@ -38,11 +38,11 @@ export function BottomNav() {
                   prefetch={false}
                   aria-current={on ? "page" : undefined}
                   className={cn(
-                    "h-full flex flex-col items-center justify-center gap-1 text-xs font-bold transition-colors",
+                    "h-full flex flex-col items-center justify-center gap-0.5 text-xs font-bold transition-colors",
                     on ? "text-uqu-accent" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <Icon className="w-5 h-5" strokeWidth={on ? 2.4 : 2} aria-hidden />
+                  <Icon className="size-7" />
                   {label}
                 </Link>
               </li>

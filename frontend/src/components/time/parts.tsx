@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useAttendanceStore } from "@/store/attendanceStore";
 import { useExamsStore } from "@/store/examsStore";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
+import { feel } from "@/store/fennecStore";
 
 const LEVEL_TONE: Record<AbsenceLevel, string> = {
   safe: "text-success-ink",
@@ -89,7 +90,15 @@ export function LectureAbsence({ code, date, today, compact = false }: { code: s
       {canMark && (
         <Button variant="bare"
           type="button"
-          onClick={() => (marked ? removeAbsence(code, marked.id) : addAbsence(code, date, false))}
+          onClick={() => {
+            if (marked) {
+              removeAbsence(code, marked.id);
+              feel("happy", { ms: 1500, words: "تمام، شلتها." });
+            } else {
+              addAbsence(code, date, false);
+              feel("worried", { ms: 2000, words: "سجّلتها عليك." });
+            }
+          }}
           aria-pressed={!!marked}
           className={cn(
  "h-8 px-3 rounded-full border text-caption font-bold transition-colors shrink-0",

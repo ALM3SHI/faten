@@ -1,0 +1,25 @@
+/* The four spaces' own icons: two tones, and one small movement each when the
+   link around them is hovered or focused. */
+.icon { overflow: visible; }
+.icon * { transform-box: fill-box; }
+.tone { fill: color-mix(in srgb, currentColor 26%, transparent); transition: fill 0.2s; }
+.line { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.solid { fill: currentColor; }
+.eyeDot { fill: var(--ds-surface); }
+.sun { transform: translateY(5px); }
+.sun, .cell, .earA, .earB, .flag { transition: transform 0.4s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.cell { transform-origin: center; }
+.earA { transform-origin: 80% 100%; }
+.earB { transform-origin: 20% 100%; }
+.flag { transform-origin: 0 0; }
+
+a[aria-current="page"] > .icon .tone { fill: var(--ds-accent); }
+a[aria-current="page"] > .icon .sun { transform: none; }
+a:is(:hover, :focus-visible) > .icon .sun { transform: translateY(-1px); }
+a:is(:hover, :focus-visible) > .icon .cell { transform: scale(1.28); }
+a:is(:hover, :focus-visible) > .icon .cell:nth-child(2) { transition-delay: 0.06s; }
+a:is(:hover, :focus-visible) > .icon .cell:nth-child(3) { transition-delay: 0.12s; }
+a:is(:hover, :focus-visible) > .icon .earA { transform: rotate(14deg); }
+a:is(:hover, :focus-visible) > .icon .earB { transform: rotate(-14deg); }
+a:is(:hover, :focus-visible) > .icon .flag { transform: translateY(-3px) skewY(-6deg); }
+@media (prefers-reduced-motion: reduce) { .sun, .cell, .earA, .earB, .flag { transition: none; } }

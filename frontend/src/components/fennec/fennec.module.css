@@ -1,0 +1,46 @@
+/* فطن. Colours come from the theme (globals.css, --fox-*); every part that
+   moves is its own group, so a mood is only a set of transforms. */
+.fox { overflow: visible; display: block; }
+.fox * { transform-box: view-box; }
+.ear { transition: transform 0.45s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.start { transform-origin: 80px 136px; transform: rotate(-4deg); }
+.end { transform-origin: 160px 136px; transform: rotate(4deg); }
+.head { transform-origin: 120px 200px; transition: transform 0.25s cubic-bezier(0.3, 1.2, 0.5, 1); }
+.pupil { transform: translate(var(--look-x, 0), var(--look-y, 0)); transition: transform 0.12s linear; }
+.lid { transform-box: fill-box; transform-origin: center; transition: transform 0.22s cubic-bezier(0.3, 1.2, 0.5, 1); }
+.closed, .open { display: none; }
+
+.fox[data-mood="listen"] .start { transform: rotate(16deg) scaleY(1.04); }
+.fox[data-mood="listen"] .end { transform: rotate(-16deg) scaleY(1.04); }
+.fox[data-mood="think"] .start { transform: rotate(6deg); }
+.fox[data-mood="think"] .end { transform: rotate(48deg) scaleY(0.8); }
+.fox[data-mood="think"] .head { transform: rotate(-5deg); }
+.fox[data-mood="think"] .pupil { transform: translate(-4px, -6px); }
+.fox[data-mood="happy"] .start { transform: rotate(3deg); }
+.fox[data-mood="happy"] .end { transform: rotate(-3deg); }
+.fox[data-mood="happy"] .eye { display: none; }
+.fox[data-mood="happy"] .closed { display: inline; }
+.fox[data-mood="proud"] .start { transform: rotate(-14deg) scaleY(1.05); }
+.fox[data-mood="proud"] .end { transform: rotate(14deg) scaleY(1.05); }
+.fox[data-mood="proud"] .smile { display: none; }
+.fox[data-mood="proud"] .open { display: inline; }
+.fox[data-mood="sleepy"] .start { transform: rotate(-56deg) scaleY(0.74); }
+.fox[data-mood="sleepy"] .end { transform: rotate(56deg) scaleY(0.74); }
+.fox[data-mood="sleepy"] .lid { transform: translateY(19px); }
+.fox[data-mood="worried"] .start { transform: rotate(-34deg) scaleY(0.92); }
+.fox[data-mood="worried"] .end { transform: rotate(34deg) scaleY(0.92); }
+.fox[data-mood="worried"] .lidStart { transform: translateY(5px) rotate(-16deg); }
+.fox[data-mood="worried"] .lidEnd { transform: translateY(5px) rotate(16deg); }
+.fox[data-blink] .lid { transform: translateY(38px); transition-duration: 0.07s; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fox[data-mood="proud"] .head { animation: hop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 2; }
+  .fox[data-mood="sleepy"] .head { animation: breathe 3.4s ease-in-out infinite; }
+  .fox[data-flick] .start { animation: flick 0.4s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ear, .head, .pupil, .lid { transition: none; }
+}
+@keyframes hop { 40% { transform: translateY(-12px); } }
+@keyframes breathe { 50% { transform: translateY(5px); } }
+@keyframes flick { 40% { transform: rotate(18deg); } }

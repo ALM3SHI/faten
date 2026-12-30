@@ -35,6 +35,8 @@ import {
 } from "@/lib/advisor";
 import { toast } from "@/lib/toast";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { EmptyState } from "@/components/ds/states";
+import { buttonClass } from "@/components/ds/button";
 
 type Status = "loading" | "ready" | "error";
 
@@ -140,26 +142,22 @@ export default function AdvisorPage() {
         )}
 
         {status === "ready" && !run && !editing && (
-          <Card className="border border-line bg-surface shadow-card rounded-card p-8 text-center space-y-4">
-            <GraduationCap className="w-12 h-12 mx-auto text-info-ink" aria-hidden />
-            {hasTranscript ? (
-              <p className="text-small text-ink-muted leading-7 max-w-md mx-auto">
-                سجلك جاهز. اضغط «حلّل وضعي» ونحسب لك وش تسجّل الفصل القادم ومتى تتخرج.
-              </p>
-            ) : (
-              <>
-                <p className="text-small text-ink-muted leading-7 max-w-md mx-auto">
-                  نحتاج سجلك الأكاديمي أولاً لنعرف المقررات اللي اجتزتها. ارفعه مرة وحدة، ونرجعك هنا.
-                </p>
-                <Link
-                  href="/transcript?next=/advisor"
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-brand px-5 font-bold text-on-brand hover:bg-brand-hover"
-                >
+          <EmptyState
+            mood={hasTranscript ? "happy" : "listen"}
+            title={hasTranscript ? "سجلك جاهز" : "نحتاج سجلك الأكاديمي أولاً"}
+            text={
+              hasTranscript
+                ? "اضغط «حلّل وضعي» ونحسب لك وش تسجّل الفصل القادم ومتى تتخرج."
+                : "نعرف منه المقررات اللي اجتزتها. ارفعه مرة وحدة، ونرجعك هنا."
+            }
+            action={
+              hasTranscript ? undefined : (
+                <Link href="/transcript?next=/advisor" className={buttonClass({ variant: "primary" })}>
                   ارفع سجلك الأكاديمي
                 </Link>
-              </>
-            )}
-          </Card>
+              )
+            }
+          />
         )}
 
         {status === "ready" && run && (

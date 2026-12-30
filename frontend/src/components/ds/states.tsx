@@ -2,6 +2,8 @@ import * as React from "react";
 import { CloudOff, RotateCw, ServerCrash } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ds/button";
+import { Fennec } from "@/components/fennec/fennec";
+import type { Mood } from "@/store/fennecStore";
 
 /**
  * The four states every data screen has — loading, empty, error, success —
@@ -33,20 +35,20 @@ export function Loading({ label = "جارٍ التحميل", className, children
 export function EmptyState({
   title,
   text,
-  art,
+  mood = "neutral",
   action,
   className,
 }: {
   title: string;
   text?: string;
-  /** A small illustration or icon. Decorative. */
-  art?: React.ReactNode;
+  /** How فطن takes it: waiting for a file, resting on a free day… */
+  mood?: Mood;
   action?: React.ReactNode;
   className?: string;
 }) {
   return (
     <div className={cn("flex flex-col items-center gap-3 rounded-card border border-dashed border-line-strong px-6 py-10 text-center", className)}>
-      {art && <div className="text-ink-muted [&_svg:not(.illustration)]:size-10" aria-hidden>{art}</div>}
+      <Fennec mood={mood} className="size-28" />
       <p className="text-subheading font-semibold text-ink">{title}</p>
       {text && <p className="max-w-sm text-small text-ink-muted">{text}</p>}
       {action && <div className="mt-2">{action}</div>}

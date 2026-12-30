@@ -10,7 +10,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpenCheck, Library, MessageSquare, Plus, Star } from "lucide-react";
+import { BookOpenCheck, MessageSquare, Plus, Star } from "lucide-react";
 import { AttendanceCard } from "@/components/attendance/attendance-card";
 import { CourseLectures } from "@/components/course/course-lectures";
 import { Button, buttonClass } from "@/components/ds/button";
@@ -55,7 +55,7 @@ export function CourseView({ code }: { code: string }) {
       <div className="space-y-6">
         <SectionTabs />
         <EmptyState
-          art={<Library />}
+          mood="think"
           title="ما لقينا هذه المادة"
           text="ممكن تغيّر جدولك أو سجلك من آخر مرة."
           action={<Link href="/course" prefetch={false} className={buttonClass({ variant: "primary" })}>كل موادي</Link>}

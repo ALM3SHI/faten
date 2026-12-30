@@ -164,10 +164,10 @@ export function AdherenceDialogContent({
                   <Line
                     type="monotone"
                     dataKey="pct"
-                    stroke="hsl(245, 78%, 62%)"
+                    stroke="var(--chart-1)"
                     strokeWidth={3}
-                    dot={{ r: 4, fill: "hsl(245, 78%, 62%)", strokeWidth: 0 }}
-                    activeDot={{ r: 6, fill: "var(--card)", stroke: "hsl(245, 78%, 62%)", strokeWidth: 2 }}
+                    dot={{ r: 4, fill: "var(--chart-1)", strokeWidth: 0 }}
+                    activeDot={{ r: 6, fill: "var(--card)", stroke: "var(--chart-1)", strokeWidth: 2 }}
                   />
                 </LineChart>
               </ResponsiveContainer>

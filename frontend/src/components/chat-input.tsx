@@ -5,6 +5,7 @@ import { Mic, Paperclip, Send, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ds/button";
 import { AIService } from "@/lib/ai";
+import { feel } from "@/store/fennecStore";
 
 // Minimal typings for the browser Web Speech API (not in lib.dom for all browsers).
 interface SpeechResultEvent {
@@ -253,6 +254,8 @@ export function ChatInput({ value, onChange, onSend, isLoading, onAttach }: Chat
       </IconButton>
 
       <input
+        onFocus={() => feel("listen")}
+        onBlur={() => feel("neutral")}
         placeholder={placeholder}
         aria-label="اسأل فطن"
         value={value}

@@ -327,7 +327,7 @@ export function LandingPage() {
         <div className="container mx-auto max-w-6xl px-4 py-12 grid gap-10 md:grid-cols-[1.6fr_1fr_1fr]">
           <div>
             <div className="flex items-center gap-2">
-              <LogoMark className="w-8 h-8" iconClassName="w-[18px] h-[18px]" />
+              <LogoMark className="w-8 h-8" />
               <span className="font-bold text-subheading">فطن</span>
             </div>
             <p className="mt-4 text-small text-ink-muted leading-relaxed max-w-sm">

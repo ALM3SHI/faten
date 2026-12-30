@@ -2,7 +2,7 @@
 
 import { Navbar } from "@/components/navbar";
 import { useHydrated } from "@/lib/use-hydrated";
-import { Sparkles, User as UserIcon, History, Settings, Paperclip, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
+import { User as UserIcon, History, Settings, Paperclip, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
 import { useState, useRef, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -47,6 +47,7 @@ import { toast } from "@/lib/toast";
 import { handoffFor } from "@/lib/faten-handoff";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { Fennec } from "@/components/fennec/fennec";
 
 export default function ChatPage() {
   return (
@@ -501,9 +502,8 @@ function ChatPageContent() {
                           <AlertTriangle className="size-4" />
                         </div>
                       ) : (
-                        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand" aria-hidden>
-                          <Sparkles className="size-4" />
-                        </div>
+                        /* the latest answer's فطن is awake; the ones above it are still */
+                        <Fennec still={idx !== messages.length - 1} className="-mt-1 size-11 shrink-0" />
                       )
                     ) : (
                       <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-info-line bg-info-soft text-info-ink" aria-hidden>
@@ -585,9 +585,7 @@ function ChatPageContent() {
                   animate={{ opacity: 1, y: 0 }}
                   className="flex gap-3 items-start w-full flex-row"
                 >
-                  <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand motion-safe:animate-pulse" aria-hidden>
-                    <Sparkles className="size-4" />
-                  </div>
+                  <Fennec mood={streamText ? "neutral" : "think"} className="-mt-1 size-11 shrink-0" />
                   {streamText ? (
                     <div className="max-w-[85%] rounded-card rounded-tl-sm border border-line bg-surface px-4 py-3 text-start text-body text-ink shadow-card sm:max-w-[75%]">
                       <BotMarkdown content={streamText} />

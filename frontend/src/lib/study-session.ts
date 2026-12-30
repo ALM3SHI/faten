@@ -8,6 +8,7 @@ import { courseKey } from "@/lib/courses";
 import { parseReviewKey } from "@/lib/review-key";
 import type { LectureSummary } from "@/lib/tutor";
 import { useExamsStore } from "@/store/examsStore";
+import { feel } from "@/store/fennecStore";
 import { isKeyDone, usePlanStore, type PlanTask } from "@/store/planStore";
 import { usePomodoroStore } from "@/store/pomodoroStore";
 
@@ -16,15 +17,19 @@ export function toggleSession(key: string): void {
   const review = parseReviewKey(key);
   if (review) useExamsStore.getState().toggleReview(review.examId, review.date, review.minutes);
   else usePlanStore.getState().toggleTaskDone(key);
+  if (isSessionDone(key)) feel("proud", { ms: 1900, words: "كفو عليك!" });
+}
+
+function isSessionDone(key: string): boolean {
+  const review = parseReviewKey(key);
+  return review
+    ? !!useExamsStore.getState().exams.find((e) => e.id === review.examId)?.studied?.[review.date]
+    : isKeyDone(usePlanStore.getState().completed, key);
 }
 
 /** Finished by the timer or from the lesson: done stays done. */
 export function finishSession(key: string): void {
-  const review = parseReviewKey(key);
-  const done = review
-    ? !!useExamsStore.getState().exams.find((e) => e.id === review.examId)?.studied?.[review.date]
-    : isKeyDone(usePlanStore.getState().completed, key);
-  if (!done) toggleSession(key);
+  if (!isSessionDone(key)) toggleSession(key);
 }
 
 /**

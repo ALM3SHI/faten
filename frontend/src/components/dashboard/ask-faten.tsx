@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ds/button";
+import { Fennec } from "@/components/fennec/fennec";
 import { cn } from "@/lib/utils";
+import { feel } from "@/store/fennecStore";
 
 const SUGGESTIONS = ["متى اختباري الجاي؟", "كم أغيب قبل الحرمان؟", "كيف أرفع معدلي؟"];
 
@@ -25,9 +27,9 @@ export function AskFaten({ className }: { className?: string }) {
           e.preventDefault();
           ask(q);
         }}
-        className="flex items-center gap-2 rounded-card border border-line-strong bg-surface py-1.5 ps-4 pe-1.5 shadow-card motion-fast transition-colors focus-within:border-brand"
+        className="flex items-center gap-2 rounded-card border border-line-strong bg-surface py-1.5 ps-3 pe-1.5 shadow-card motion-fast transition-colors focus-within:border-brand"
       >
-        <Sparkles className="size-4 shrink-0 text-info-ink" aria-hidden />
+        <Fennec className="-my-1 size-9 shrink-0" />
         <label htmlFor="ask-faten" className="sr-only">
           اسأل فطن
         </label>
@@ -35,6 +37,8 @@ export function AskFaten({ className }: { className?: string }) {
           id="ask-faten"
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          onFocus={() => feel("listen")}
+          onBlur={() => feel("neutral")}
           placeholder="اسأل فطن عن لوائحك، معدلك، أو جدولك…"
           className="min-w-0 flex-1 bg-transparent py-2 text-body text-ink outline-none placeholder:text-ink-muted"
           autoComplete="off"

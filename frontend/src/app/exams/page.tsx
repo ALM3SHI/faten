@@ -12,7 +12,6 @@ import { AlertTriangle, CalendarClock, Plus } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ExamCard, formatExamDate } from "@/components/exams/exam-card";
 import { NextExamHero } from "@/components/exams/next-exam";
 import { ExamStudyPlanCard } from "@/components/exams/study-plan";
@@ -24,6 +23,8 @@ import { toggleSession } from "@/lib/study-session";
 import { useDailyMinutes, useStudyPlan } from "@/lib/use-study-plan";
 import { useExamsStore } from "@/store/examsStore";
 import { useProfileStore } from "@/store/profileStore";
+import { EmptyState } from "@/components/ds/states";
+import { Button as DsButton } from "@/components/ds/button";
 
 const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
 const ExamFormDialog = dynamic(() => import("@/components/exams/exam-form").then((m) => m.ExamFormDialog), { ssr: false });
@@ -89,17 +90,16 @@ export default function ExamsPage() {
         {!mounted ? (
           <div className="h-48 rounded-card bg-surface-sunken animate-pulse" />
         ) : upcoming.length === 0 ? (
-          <Card className="border border-line bg-surface shadow-card rounded-card p-10 text-center space-y-4">
-            <CalendarClock className="w-12 h-12 mx-auto text-info-ink" aria-hidden />
-            <h2 className="text-heading font-bold">ما في اختبارات قادمة</h2>
-            <p className="text-small text-ink-muted max-w-md mx-auto leading-7">
-              أضف مواعيد اختباراتك من جدول الاختبارات الرسمي — أو قلها لفطن في الدردشة وبيسجّلها لك.
-            </p>
-            <Button onClick={openNew} className="rounded-control bg-brand hover:bg-brand-hover text-on-brand gap-2">
-              <Plus className="w-4 h-4" aria-hidden />
-              أضف أول اختبار
-            </Button>
-          </Card>
+          <EmptyState
+            mood="happy"
+            title="ما في اختبارات قادمة"
+            text="أضف مواعيد اختباراتك من جدول الاختبارات الرسمي — أو قلها لفطن في الدردشة وبيسجّلها لك."
+            action={
+              <DsButton variant="primary" onClick={openNew}>
+                <Plus aria-hidden /> أضف أول اختبار
+              </DsButton>
+            }
+          />
         ) : (
           <>
             <NextExamHero exam={upcoming[0]} />

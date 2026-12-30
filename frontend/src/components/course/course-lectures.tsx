@@ -79,6 +79,7 @@ export function CourseLectures({ course }: { course: Course }) {
       {error && <ErrorState text={error} onRetry={() => void load()} />}
       {none && (
         <EmptyState
+          mood="listen"
           title="ما رفعت محاضرات لهذه المادة"
           text="ارفع ملف المحاضرة، ونشرحه لك ونختبرك فيه."
           action={

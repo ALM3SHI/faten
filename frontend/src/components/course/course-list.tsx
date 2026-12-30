@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { Library } from "lucide-react";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
 import { buttonClass } from "@/components/ds/button";
 import { PageHeader } from "@/components/ds/layout";
@@ -30,7 +29,7 @@ export function CourseList() {
       <PageHeader title="موادي" text="كل مادة ومحاضراتها واختباراتها وغيابها في صفحة وحدة." />
       {current.length === 0 ? (
         <EmptyState
-          art={<Library />}
+          mood="listen"
           title="ما عندنا مواد لهذا الفصل"
           text="ارفع جدولك أو سجلك الأكاديمي مرة وحدة، وتطلع موادك هنا."
           action={

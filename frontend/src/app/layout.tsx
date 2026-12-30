@@ -83,6 +83,7 @@ export default function RootLayout({
         var isDark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
         if (isDark) document.documentElement.classList.add('dark');
         else document.documentElement.classList.remove('dark');
+        if (localStorage.getItem('uqu-look') === 'desert') document.documentElement.dataset.look = 'desert';
       } catch (e) {
         document.documentElement.classList.add('dark');
       }

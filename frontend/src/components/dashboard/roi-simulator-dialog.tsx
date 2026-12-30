@@ -108,7 +108,7 @@ export function RoiSimulatorDialog({
       ? { glow: "hsl(160, 95%, 55%)", text: "text-success-ink " }
       : delta <= -0.05
         ? { glow: "hsl(0, 80%, 60%)", text: "text-danger-ink " }
-        : { glow: "hsl(245, 78%, 62%)", text: "text-info-ink" };
+        : { glow: "var(--chart-1)", text: "text-info-ink" };
 
   const resetAll = () =>
     setPicks(Object.fromEntries(roster.map((c) => [c.code, "A+"])));

@@ -3,7 +3,7 @@
 /**
  * The heart of «اليوم»:
  *
- *   • NextUpCard    — the one thing in progress or next, with its action
+ *   • NextUpBody    — what the day's sky (day-sky.tsx) says: the one thing in progress or next, with its action
  *                     (the room / «غبت» for a lecture, «ابدأ» / «تم» for a
  *                     study session, the review plan for an exam).
  *   • TodayTimeline — today in time order; past items fade, every row can
@@ -18,7 +18,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, MapPin } from "lucide-react";
-import { buildAgenda, formatClock, formatMinutes, nextUp, nextUpWhen, roomHref, weekDates, type AgendaItem } from "@/lib/agenda";
+import { buildAgenda, formatClock, formatMinutes, nextUpWhen, roomHref, weekDates, type AgendaInput, type AgendaItem, type NextUp } from "@/lib/agenda";
 import { EXAM_TYPE_LABELS, dayKey } from "@/lib/exams";
 import { courseColors, weekPlan } from "@/lib/plan-week";
 import { prayerTimesFor } from "@/lib/prayer-times";
@@ -27,8 +27,8 @@ import { DAY_OFF_INDEX, useAgendaInput } from "@/lib/use-study-plan";
 import { cn } from "@/lib/utils";
 import { Button, IconButton, buttonClass } from "@/components/ds/button";
 import { EmptyState } from "@/components/ds/states";
-import { RestDayArt } from "@/components/sketch/notebook-art";
 import { useProfileStore } from "@/store/profileStore";
+import { useDayFocus } from "@/store/dayFocusStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { CourseLink } from "@/components/course/course-link";
 import { StartButton } from "@/components/plan/start-button";
@@ -38,16 +38,37 @@ import { WeekStrip } from "@/components/time/week-view";
 const TYPE_LABEL: Record<string, string> = { study: "مذاكرة", exam: "اختبار", quiz: "كويز", assignment: "تسليم", project: "مشروع", other: "موعد" };
 // ── «التالي» ────────────────────────────────────────────────────────────
 
-export function NextUpCard({ now }: { now: Date }) {
-  const input = useAgendaInput();
-  const next = useMemo(() => nextUp(now, input), [now, input]);
-  const today = dayKey(now);
+/** What the sky says: the thing `next` is, when, and what to do about it. */
+export function NextUpBody({
+  next,
+  now,
+  today: todayDate,
+  input,
+  picked,
+}: {
+  next: NextUp | null;
+  /** The moment being shown: the clock, or the hour the sun was pulled to. */
+  now: Date;
+  today: Date;
+  input: AgendaInput;
+  picked: boolean;
+}) {
+  const today = dayKey(todayDate);
 
   if (!next) {
     const nothingAtAll = input.schedule.length === 0 && input.tasks.length === 0 && input.exams.length === 0;
+    if (picked && !nothingAtAll) {
+      return (
+        <div className="space-y-1">
+          <h2 id="next-title" className="text-small font-semibold text-white/90">التالي</h2>
+          <p className="font-heading text-title font-bold">ما بقى شي بعد هالوقت</p>
+          <p className="text-body text-white/90">وقتك لك.</p>
+        </div>
+      );
+    }
     return (
-      <section aria-labelledby="next-title" className="rounded-card bg-brand p-5 text-on-brand shadow-card md:p-7 space-y-3">
-        <h2 id="next-title" className="text-small font-semibold text-white/85">التالي</h2>
+      <div className="space-y-3">
+        <h2 id="next-title" className="text-small font-semibold text-white/90">التالي</h2>
         <p className="font-heading text-title font-bold">{nothingAtAll ? "رتّب أسبوعك وخلّ فطن يذكّرك" : "ما فيه شي قدامك هالأسبوع"}</p>
         <p className="max-w-lg text-body text-white/90">
           {nothingAtAll
@@ -64,7 +85,7 @@ export function NextUpCard({ now }: { now: Date }) {
             ابنِ خطتك
           </Link>
         </div>
-      </section>
+      </div>
     );
   }
 
@@ -88,10 +109,10 @@ export function NextUpCard({ now }: { now: Date }) {
   }
 
   return (
-    <section aria-labelledby="next-title" className="rounded-card bg-brand p-5 text-on-brand shadow-card md:p-7 space-y-5">
+    <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <h2 id="next-title" className="text-small font-semibold text-white/85">
+          <h2 id="next-title" className="text-small font-semibold text-white/90">
             {next.now ? "الحين" : "التالي"}: {kind}
           </h2>
           <p className="font-heading text-title font-bold text-balance">{title}</p>
@@ -129,7 +150,7 @@ export function NextUpCard({ now }: { now: Date }) {
           </Link>
         )}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -152,9 +173,9 @@ export function TodayTimeline({ now }: { now: Date }) {
         </Link>
       </div>
       {items.length === 0 ? (
-        <EmptyState art={<RestDayArt />} title={isDayOff ? "يوم راحتك — ما فيه شي مجدول. ارتاح." : "ما عندك محاضرات ولا جلسات اليوم."} className="py-8" />
+        <EmptyState mood="sleepy" title={isDayOff ? "يوم راحتك — ما فيه شي مجدول. ارتاح." : "ما عندك محاضرات ولا جلسات اليوم."} className="py-8" />
       ) : (
-        <ol className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface shadow-card">
+        <ol className="space-y-2 rounded-card border border-line bg-surface p-3 shadow-card">
           {items.map((it, i) => (
             <TimelineRow key={`${it.kind}-${it.start}-${i}`} item={it} past={it.end <= nowMin && it.kind !== "prayer"} today={today} />
           ))}
@@ -173,21 +194,31 @@ function TimelineRow({
   past: boolean;
   today: string;
 }) {
+  const pick = useDayFocus((st) => st.pick);
   if (item.kind === "prayer") {
     return (
-      <li className="bg-surface-sunken px-4 py-1.5 text-center text-caption text-ink-muted">
+      <li className="py-0.5 text-center text-caption text-ink-muted">
         {item.name} {formatClock(item.time)}
       </li>
     );
   }
+  // The hour also moves the sun above to it.
   const time = (
-    <span className="nums w-14 shrink-0 pt-0.5 text-body font-semibold leading-tight">
+    <Button
+      variant="bare"
+      onClick={() => {
+        pick(item.start);
+        window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }}
+      aria-label={`${formatMinutes(item.start)}، شوفها في سماء يومك`}
+      className="nums w-14 shrink-0 rounded-control pt-0.5 text-start text-body font-semibold leading-tight hover:text-info-ink"
+    >
       {formatMinutes(item.start).split(" ")[0]}
       <span className="block text-caption font-normal text-ink-muted">{formatMinutes(item.start).split(" ")[1]}</span>
-    </span>
+    </Button>
   );
   return (
-    <li className={cn("flex items-start gap-2 px-4 py-3", past ? "text-ink-muted" : "text-ink")}>
+    <li className={cn("relative flex items-start gap-2 rounded-control bg-surface-sunken px-3 py-3", past ? "text-ink-muted" : "text-ink")}>
       {time}
       <div className="flex-1 min-w-0">
         {item.kind === "lecture" && (
