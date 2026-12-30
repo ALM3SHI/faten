@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { Navbar } from "@/components/navbar";
 import { WeekView } from "@/components/time/week-view";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 
 /** «وقتي» — the week: study plan, timetable, exams and absences. */
 export default function TimePage() {

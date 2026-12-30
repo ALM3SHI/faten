@@ -16,7 +16,7 @@ import { buildScheduleIcs, downloadIcs } from "@/lib/ics";
 import { dateOfWeekday, prayerDuringLecture, prayerTimesFor, toMinutes, type PrayerTime } from "@/lib/prayer-times";
 import { toast } from "@/lib/toast";
 import { count, formatDayTime } from "@/lib/format-date";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 import { formatClock } from "@/lib/agenda";
 

@@ -1,12 +1,13 @@
 "use client";
 
-import { CheckCircle2, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { CourseLink } from "@/components/course/course-link";
-import { buttonClass } from "@/components/ds/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatClock } from "@/lib/agenda";
 import { cn } from "@/lib/utils";
 import { EXAM_TYPE_LABELS, daysBetween, weekdayAr, whenLabel, type Exam } from "@/lib/exams";
+
+// the menu code is heavier than the page: it follows, and its place is kept
+const ExamMenu = dynamic(() => import("@/components/exams/exam-menu"), { ssr: false, loading: () => <span className="size-11 shrink-0" /> });
 
 export function formatExamDate(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
@@ -53,22 +54,7 @@ export function ExamCard({
       <p className={cn("shrink-0 text-small font-bold", past ? "text-ink-muted" : days <= 3 ? "text-danger-ink" : "text-info-ink")}>
         {exam.done ? "تم" : days < 0 ? "انتهى" : whenLabel(days)}
       </p>
-      <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`خيارات ${exam.subject}`} className={buttonClass({ variant: "quiet", className: "size-11 px-0 text-ink-muted" })}>
-          <MoreVertical aria-hidden />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuItem onClick={onToggleDone}>
-            <CheckCircle2 aria-hidden /> {exam.done ? "رجّعه للقادمة" : "خلّصته"}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onEdit}>
-            <Pencil aria-hidden /> تعديل
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onDelete} className="text-danger-ink">
-            <Trash2 aria-hidden /> حذف
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <ExamMenu exam={exam} onEdit={onEdit} onDelete={onDelete} onToggleDone={onToggleDone} />
     </li>
   );
 }

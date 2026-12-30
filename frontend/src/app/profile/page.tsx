@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils";
 import { count, formatDay } from "@/lib/format-date";
 import { profileWithRecord } from "@/lib/record";
 import { LookCard } from "@/components/profile/look-card";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 import { Button as DsButton } from "@/components/ds/button";
 

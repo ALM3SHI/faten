@@ -14,7 +14,7 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { getCurrentTerm } from "@/lib/academic-term";
 import { absenceStatus, coursesFromSchedule, estimateSessions, type TrackedCourse } from "@/lib/attendance";
 import { courseKey } from "@/lib/courses";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 import { count } from "@/lib/format-date";
 import { cn } from "@/lib/utils";

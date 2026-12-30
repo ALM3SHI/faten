@@ -16,7 +16,7 @@ import { api, fetchWithAuth } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { SubjectCover } from "@/components/course/subject-cover";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 
 // ── Types mirrored from backend/services/community.py ────────────────

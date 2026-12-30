@@ -17,7 +17,7 @@ import { saveRecord } from "@/lib/record";
 import { safeNextPath } from "@/lib/routes";
 import { count as countNoun, formatDay } from "@/lib/format-date";
 import { FennecFigure } from "@/components/fennec/figure";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 import { cn } from "@/lib/utils";
 

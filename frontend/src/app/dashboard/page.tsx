@@ -50,7 +50,7 @@ import { AgenticInterventionBanner, InterventionDialogContent } from "@/componen
 import { usePlanAdherence } from "@/components/dashboard/adherence";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
 import { useWelcomeTour } from "@/components/onboarding/use-welcome-tour";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { cn } from "@/lib/utils";
 
 const TaskRolloverDialog = dynamic(() => import("@/components/dashboard/task-rollover-dialog").then((m) => m.TaskRolloverDialog), { ssr: false });

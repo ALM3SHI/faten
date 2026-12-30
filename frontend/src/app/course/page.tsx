@@ -7,7 +7,7 @@ import { CourseView } from "@/components/course/course-view";
 import { Loading, Skeleton } from "@/components/ds/states";
 import { Navbar } from "@/components/navbar";
 import { useHydrated } from "@/lib/use-hydrated";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 
 /** «موادي» — every course of the student; /course?code=CS2352 is one course with everything that belongs to it. */
 export default function CoursePage() {

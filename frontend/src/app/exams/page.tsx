@@ -22,7 +22,7 @@ import { toggleSession } from "@/lib/study-session";
 import { useDailyMinutes, useStudyPlan } from "@/lib/use-study-plan";
 import { useExamsStore } from "@/store/examsStore";
 import { useProfileStore } from "@/store/profileStore";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 import { cn } from "@/lib/utils";
 import { Button as DsButton } from "@/components/ds/button";

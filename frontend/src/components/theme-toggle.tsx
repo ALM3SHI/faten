@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds/button";
 import { cn } from "@/lib/utils";
 
 type ThemeToggleProps = {
@@ -38,11 +38,9 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
 
   return (
     <Button
-      type="button"
-      variant="ghost"
-      size="icon"
+      variant="quiet"
       onClick={toggleTheme}
-      className={cn("rounded-full", className)}
+      className={cn("size-11 rounded-full px-0 [&_svg]:size-5", className)}
       aria-label={theme === "dark" ? "تفعيل الوضع الفاتح" : "تفعيل الوضع الداكن"}
     >
       {theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}

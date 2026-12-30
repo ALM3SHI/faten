@@ -8,7 +8,7 @@ import { Play, Pause, RotateCcw, Zap, Volume2, VolumeX, X } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button, IconButton } from "@/components/ds/button";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 import { count } from "@/lib/format-date";
 import { cn } from "@/lib/utils";

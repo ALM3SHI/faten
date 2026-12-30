@@ -13,7 +13,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useStudyStore, type StudyPack } from "@/store/studyStore";
 import { StudyHome } from "@/components/study/study-home";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 
 const Flashcards = dynamic(() => import("@/components/study/flashcards").then((m) => m.Flashcards), { ssr: false });

@@ -1,6 +1,6 @@
 import { Navbar } from "@/components/navbar";
 import { RecordView } from "@/components/record/record-view";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 
 /** «معدّلي» — GPA, hours, target and the analysis behind them. */
 export default function RecordPage() {

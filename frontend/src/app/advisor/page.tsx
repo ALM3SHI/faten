@@ -36,7 +36,7 @@ import { toast } from "@/lib/toast";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { EmptyState, ErrorState } from "@/components/ds/states";
 import { Button as DsButton, buttonClass } from "@/components/ds/button";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 import { cn } from "@/lib/utils";
 

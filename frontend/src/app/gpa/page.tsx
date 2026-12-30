@@ -41,7 +41,7 @@ import { SummaryCard, RequiredToGraduateCard } from "@/components/gpa/summary-ca
 import { EmptyTranscriptState } from "@/components/gpa/empty-state";
 import { GpaClimb } from "@/components/look/gpa-climb";
 import { feel } from "@/store/fennecStore";
-import { PAGE } from "@/components/ds/layout";
+import { PAGE } from "@/components/ds/page";
 import { count } from "@/lib/format-date";
 
 // ──────────────────────────────────────────────────────────────────
