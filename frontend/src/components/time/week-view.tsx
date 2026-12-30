@@ -25,6 +25,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import { CourseLink } from "@/components/course/course-link";
 import { Button } from "@/components/ds/button";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -38,11 +39,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LectureAbsence, NextExam, QuickTools, RoomLink, TimeTools } from "@/components/time/parts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { StudySessionDialog } from "@/components/plan/StudySessionDialog";
 import dynamic from "next/dynamic";
 import { useLatch } from "@/lib/use-latch";
 
 // Loads the first time «تفضيلات الخطة» opens, not with the week.
+const StudySessionDialog = dynamic(() => import("@/components/plan/StudySessionDialog").then((m) => m.StudySessionDialog), { ssr: false });
 const SmartPreferencesModal = dynamic(() => import("@/components/profile/SmartPreferencesModal").then((m) => m.SmartPreferencesModal), { ssr: false });
 import { strategyLabelAr } from "@/components/profile/preferenceOptions";
 import { AR_WEEKDAYS } from "@/lib/academic-term";
@@ -133,6 +134,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
   const [confirmRebuild, setConfirmRebuild] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const prefsMounted = useLatch(prefsOpen);
+  const dialogMounted = useLatch(dialog !== null);
 
   // ── derived ─────────────────────────────────────────────────────────
   const tasks = useMemo(() => plan?.tasks ?? [], [plan]);
@@ -362,15 +364,17 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
 
       <TimeTools />
 
-      <StudySessionDialog
-        open={dialog !== null}
-        onOpenChange={(o) => !o && setDialog(null)}
-        mode={dialog?.mode ?? "add"}
-        initialTask={dialog?.task}
-        prefill={dialog?.prefill}
-        courses={currentCourses}
-        onSubmit={submit}
-      />
+      {dialogMounted && (
+        <StudySessionDialog
+          open={dialog !== null}
+          onOpenChange={(o) => !o && setDialog(null)}
+          mode={dialog?.mode ?? "add"}
+          initialTask={dialog?.task}
+          prefill={dialog?.prefill}
+          courses={currentCourses}
+          onSubmit={submit}
+        />
+      )}
       <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(o) => !o && setDeleteTarget(null)}
@@ -673,7 +677,11 @@ function DayItem({
         <div className="flex-1 min-w-0 rounded-card bg-surface-sunken px-3.5 py-3 space-y-2">
           <div className="flex items-start justify-between gap-3">
             <p className="min-w-0 text-ink-muted leading-6">
-              محاضرة <span className="text-ink font-bold">{item.slot.course_name || item.slot.course_code}</span> حتى {formatMinutes(item.end)}
+              محاضرة{" "}
+              <span className="text-ink font-bold">
+                <CourseLink code={item.slot.course_code}>{item.slot.course_name || item.slot.course_code}</CourseLink>
+              </span>{" "}
+              حتى {formatMinutes(item.end)}
               {item.slot.room ? `، قاعة ${item.slot.room}` : ""}
             </p>
             <RoomLink room={item.slot.room} className="size-8 bg-surface" />
@@ -752,7 +760,7 @@ function SessionCard({
             <p className="text-small text-ink-muted mt-0.5 flex flex-wrap items-center gap-x-2">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} aria-hidden />
-                {task.courseName || task.courseCode}
+                <CourseLink code={task.courseCode}>{task.courseName || task.courseCode}</CourseLink>
               </span>
               <span>
                 {task.durationMinutes} دقيقة، حتى {formatMinutes(end)}
@@ -821,7 +829,9 @@ function CourseBalance({
               <div className="flex items-center justify-between gap-3 text-small">
                 <span className="flex items-center gap-2 min-w-0">
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} aria-hidden />
-                  <span className="font-bold truncate">{s.name}</span>
+                  <span className="font-bold truncate">
+                    <CourseLink code={s.code}>{s.name}</CourseLink>
+                  </span>
                 </span>
                 {s.sessions > 0 ? (
                   <span className="text-ink-muted shrink-0">

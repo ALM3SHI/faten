@@ -114,7 +114,7 @@ async def write_first_lesson(db, uid: str, lecture: dict, pages: list[PageConten
     return True
 
 
-async def _run(db, uid: str, lid: str, data: bytes, file_name: str, ledger: CreditLedger | None) -> None:
+async def _run(db, uid: str, lid: str, data: bytes, file_name: str, ledger: CreditLedger | None, course: str = "") -> None:
     def progress(stage: str, done: int, total: int) -> None:
         store.save_job(db, uid, lid, {"stage": stage, "done": done, "total": total, "updatedAt": _now().isoformat()})
 
@@ -129,6 +129,8 @@ async def _run(db, uid: str, lid: str, data: bytes, file_name: str, ledger: Cred
         lecture["fileName"] = file_name[:200]
         lecture["createdAt"] = now
         lecture["updatedAt"] = now
+        if course:
+            lecture["courseCode"] = course
         store.save_lecture(db, uid, lecture)
         store.delete_job(db, uid, lid)
         checkpoint.clear()
@@ -146,10 +148,11 @@ async def _run(db, uid: str, lid: str, data: bytes, file_name: str, ledger: Cred
         store.save_job(db, uid, lid, {"status": "failed", "error": str(detail), "charged": False, "updatedAt": _now().isoformat()})
 
 
-async def start(db, uid: str, lid: str, data: bytes, file_name: str, *, runner: Callable[[str, Awaitable[None]], bool] | None = None) -> dict:
+async def start(db, uid: str, lid: str, data: bytes, file_name: str, *, course: str = "", runner: Callable[[str, Awaitable[None]], bool] | None = None) -> dict:
     """Start (or resume) preparing a lecture; returns the job as the page sees it.
 
-    Credits are charged once per lecture: a resumed job does not pay again."""
+    Credits are charged once per lecture: a resumed job does not pay again, and
+    keeps the course chosen the first time unless another one is sent."""
     job = store.get_job(db, uid, lid)
     if job and job.get("status") == "working" and visuals.is_running(_key(uid, lid)):
         return public_job(job, uid)  # already being prepared: a second tab, a double click
@@ -159,13 +162,15 @@ async def start(db, uid: str, lid: str, data: bytes, file_name: str, *, runner: 
         ledger = CreditLedger(uid)
         ledger.charge(COST_TUTOR_INGEST)
     now = _now().isoformat()
+    course = course or str((job or {}).get("courseCode") or "")
     job = {
         "id": lid, "fileName": file_name[:200], "status": "working", "stage": "reading", "done": 0, "total": 1,
         "error": None, "charged": True, "startedAt": (job or {}).get("startedAt") or now, "updatedAt": now,
+        "courseCode": course,
     }
     store.save_job(db, uid, lid, job, merge=False)
 
-    work = _run(db, uid, lid, data, file_name, ledger)
+    work = _run(db, uid, lid, data, file_name, ledger, course)
     if runner is not None:
         runner(_key(uid, lid), work)
     elif get_settings().COURSE_BACKGROUND:

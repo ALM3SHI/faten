@@ -295,6 +295,8 @@ export interface LectureSummary {
   fileName: string;
   fileHash: string;
   pageCount: number;
+  /** the course it belongs to (lib/courses.ts courseKey); null = not linked */
+  courseCode?: string | null;
   topics: number;
   estMinutes: number;
   phase: TutorState["phase"];
@@ -339,10 +341,11 @@ export async function uploadLecture(file: File): Promise<Session> {
  * Upload without waiting for a new lecture to be prepared: a file prepared
  * before opens at once (a session); a new one comes back as a job to follow.
  */
-export async function startLecture(file: File): Promise<Session | { job: PrepJob }> {
+export async function startLecture(file: File, course?: string | null): Promise<Session | { job: PrepJob }> {
   const form = new FormData();
   form.append("file", file);
   form.append("background", "true");
+  if (course) form.append("course", course);
   return (await fetchWithAuth("/api/tutor/lectures", { method: "POST", body: form })) as Session | { job: PrepJob };
 }
 
@@ -388,6 +391,11 @@ export async function saveFocus(id: string, focus: FocusState): Promise<FocusSta
 
 export async function resetLecture(id: string): Promise<Session> {
   return (await fetchWithAuth(`/api/tutor/lectures/${encodeURIComponent(id)}/reset`, { method: "POST" })) as Session;
+}
+
+/** Link a lecture to a course, or unlink it with null. */
+export async function setLectureCourse(id: string, course: string | null): Promise<void> {
+  await fetchWithAuth(`/api/tutor/lectures/${encodeURIComponent(id)}/course`, { method: "PUT", body: JSON.stringify({ course: course ?? "" }) });
 }
 
 export async function deleteLecture(id: string): Promise<void> {

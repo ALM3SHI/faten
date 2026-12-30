@@ -23,7 +23,7 @@ const UPDATE = process.env.A11Y_UPDATE === "1";
 
 const PUBLIC = ["/", "/login/", "/privacy/", "/locations/"];
 const SIGNED_IN = [
-  "/dashboard/", "/time/", "/schedule/", "/exams/", "/attendance/", "/pomodoro/",
+  "/dashboard/", "/time/", "/course/", "/course/?code=CS3302", "/schedule/", "/exams/", "/attendance/", "/pomodoro/",
   "/chat/", "/advisor/", "/study/", "/tutor/",
   "/record/", "/gpa/", "/transcript/",
   "/profile/", "/community/", "/admin/", "/admin/design/",

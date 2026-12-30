@@ -1,0 +1,79 @@
+"use client";
+
+import { useMemo } from "react";
+import Link from "next/link";
+import { Library } from "lucide-react";
+import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
+import { buttonClass } from "@/components/ds/button";
+import { PageHeader } from "@/components/ds/layout";
+import { EmptyState } from "@/components/ds/states";
+import { List, ListRow, Pill } from "@/components/ds/surface";
+import { SectionTabs } from "@/components/section-tabs";
+import { courseHref, courseKey, examsOf } from "@/lib/courses";
+import { dayKey, daysBetween, upcomingExams, whenLabel } from "@/lib/exams";
+import { lectureWhen, nextLecture } from "@/lib/today";
+import { useCourses } from "@/lib/use-courses";
+import { useExamsStore } from "@/store/examsStore";
+
+export function CourseList() {
+  const courses = useCourses();
+  const exams = useExamsStore((s) => s.exams);
+  const absences = useAttendanceRows();
+  const now = useMemo(() => new Date(), []);
+  const today = dayKey(now);
+  const current = courses.filter((c) => c.current);
+  const taken = courses.filter((c) => !c.current);
+
+  return (
+    <div className="space-y-6">
+      <SectionTabs />
+      <PageHeader title="موادي" text="كل مادة ومحاضراتها واختباراتها وغيابها في صفحة وحدة." />
+      {current.length === 0 ? (
+        <EmptyState
+          art={<Library />}
+          title="ما عندنا مواد لهذا الفصل"
+          text="ارفع جدولك أو سجلك الأكاديمي مرة وحدة، وتطلع موادك هنا."
+          action={
+            <span className="flex flex-wrap justify-center gap-2">
+              <Link href="/schedule" prefetch={false} className={buttonClass({ variant: "primary" })}>ارفع الجدول</Link>
+              <Link href="/transcript" prefetch={false} className={buttonClass()}>ارفع السجل</Link>
+            </span>
+          }
+        />
+      ) : (
+        <List aria-label="مواد هذا الفصل">
+          {current.map((c) => {
+            const exam = upcomingExams(examsOf(c, exams), today)[0];
+            const next = nextLecture(c.slots, now);
+            const st = absences.find((r) => courseKey(r.code) === c.key)?.st;
+            return (
+              <ListRow
+                key={c.key}
+                href={courseHref(c.key)}
+                title={c.name}
+                detail={next ? `المحاضرة الجاية: ${lectureWhen(next, now)}` : c.code}
+                trailing={
+                  st && st.level !== "safe" ? (
+                    <Pill tone={st.level === "warning" ? "warning" : "danger"}>{st.level === "deprived" ? "تجاوزت حد الغياب" : st.remaining === 0 ? "آخر حد للغياب" : `باقي لك ${st.remaining} ${st.remaining === 1 ? "غياب" : "غيابات"}`}</Pill>
+                  ) : exam ? (
+                    <Pill tone="info">اختبار {whenLabel(daysBetween(today, exam.date))}</Pill>
+                  ) : null
+                }
+              />
+            );
+          })}
+        </List>
+      )}
+      {taken.length > 0 && (
+        <details className="rounded-card border border-line p-4">
+          <summary className="cursor-pointer font-bold text-small">مواد خلّصتها ({taken.length})</summary>
+          <List className="mt-3">
+            {taken.map((c) => (
+              <ListRow key={c.key} href={courseHref(c.key)} title={c.name} detail={c.code} trailing={c.grade && <span dir="ltr" className="font-bold">{c.grade}</span>} />
+            ))}
+          </List>
+        </details>
+      )}
+    </div>
+  );
+}

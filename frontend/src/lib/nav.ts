@@ -3,7 +3,7 @@
  * (top bar). Each space answers one question the student has:
  *
  *   اليوم   — what do I have right now?        /dashboard
- *   وقتي    — what's coming up?                 /time   (+ schedule, plan, exams, attendance, pomodoro)
+ *   وقتي    — what's coming up?                 /time   (+ courses, schedule, plan, exams, attendance, pomodoro)
  *   فطن     — ask, plan, or study with Faten    /chat   (+ advisor, study, tutor)
  *   معدّلي  — how am I doing academically?      /record (+ gpa, transcript)
  *
@@ -39,6 +39,7 @@ export const SECTIONS: NavSection[] = [
     label: "وقتي",
     pages: [
       { href: "/time", label: "وقتي" },
+      { href: "/course", label: "موادي" },
       { href: "/schedule", label: "الجدول" },
       // forwards to /time, which now holds the study plan
       { href: "/plan", label: "خطة المذاكرة" },

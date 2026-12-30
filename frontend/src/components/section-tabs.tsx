@@ -15,10 +15,13 @@ import { ChatModeSwitch } from "@/components/tutor/mode-switch";
  *   • A detail page (/plan, /gpa, …): a back link to its hub («→ وقتي»).
  *   • A hub, or a page outside the spaces: nothing.
  *
+ * `leaf` names the one thing a detail page is showing (a course), one step
+ * below the page itself.
+ *
  * Kept under its old name so every page that rendered the sub-tabs now
  * renders this without further changes.
  */
-export function SectionTabs({ className }: { className?: string }) {
+export function SectionTabs({ className, leaf }: { className?: string; leaf?: string }) {
   const pathname = usePathname();
   const section = sectionFor(pathname);
   if (!section) return null;
@@ -45,7 +48,17 @@ export function SectionTabs({ className }: { className?: string }) {
       {page && (
         <>
           <span className="text-muted-foreground/50" aria-hidden>/</span>
-          <span aria-current="page" className="font-bold">{page.label}</span>
+          {leaf ? (
+            <>
+              <Link href={page.href} prefetch={false} className="shrink-0 font-bold text-muted-foreground hover:text-foreground">
+                {page.label}
+              </Link>
+              <span className="text-muted-foreground/50" aria-hidden>/</span>
+              <span aria-current="page" className="min-w-0 truncate font-bold">{leaf}</span>
+            </>
+          ) : (
+            <span aria-current="page" className="font-bold">{page.label}</span>
+          )}
         </>
       )}
     </nav>

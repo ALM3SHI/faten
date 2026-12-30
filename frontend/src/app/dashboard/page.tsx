@@ -42,14 +42,15 @@ import { usePlanStore, taskKey } from "@/store/planStore";
 import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useGraduationProgress } from "@/lib/use-graduation";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useLatch } from "@/lib/use-latch";
 import { termWeek } from "@/lib/today";
 import { useDashboardAnalytics } from "@/components/dashboard/use-dashboard-analytics";
 import { AgenticInterventionBanner, InterventionDialogContent } from "@/components/dashboard/agentic-intervention";
 import { usePlanAdherence } from "@/components/dashboard/adherence";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
-import { TaskRolloverDialog } from "@/components/dashboard/task-rollover-dialog";
 import { useWelcomeTour } from "@/components/onboarding/use-welcome-tour";
 
+const TaskRolloverDialog = dynamic(() => import("@/components/dashboard/task-rollover-dialog").then((m) => m.TaskRolloverDialog), { ssr: false });
 // Only first-time visitors (or a replay from the profile page) load the tour.
 const WelcomeTour = dynamic(() => import("@/components/onboarding/welcome-tour").then((m) => m.WelcomeTour), {
   ssr: false,
@@ -96,6 +97,7 @@ export default function DashboardPage() {
 
   const { overdueTasks } = usePlanAdherence();
   const [rolloverOpen, setRolloverOpen] = useState(false);
+  const rolloverMounted = useLatch(rolloverOpen);
   const tour = useWelcomeTour();
 
   const studentFirstName = (basic.name || transcriptStudentName || "").split(" ").filter(Boolean)[0] || null;
@@ -198,19 +200,21 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <TaskRolloverDialog
-          open={rolloverOpen}
-          onOpenChange={setRolloverOpen}
-          overdue={overdueTasks}
-          onAckAll={() => {
-            planMarkTasksDone(overdueTasks.map((t) => taskKey(t)));
-            setRolloverOpen(false);
-          }}
-          onGoToPlan={() => {
-            setRolloverOpen(false);
-            router.push("/time");
-          }}
-        />
+        {rolloverMounted && (
+          <TaskRolloverDialog
+            open={rolloverOpen}
+            onOpenChange={setRolloverOpen}
+            overdue={overdueTasks}
+            onAckAll={() => {
+              planMarkTasksDone(overdueTasks.map((t) => taskKey(t)));
+              setRolloverOpen(false);
+            }}
+            onGoToPlan={() => {
+              setRolloverOpen(false);
+              router.push("/time");
+            }}
+          />
+        )}
       </main>
       {tour.open && <WelcomeTour open onClose={tour.close} />}
     </div>

@@ -117,11 +117,3 @@ export function Flashcards({ pack }: { pack: StudyPack }) {
     </div>
   );
 }
-
-/** "3 بطاقات للمراجعة" for the pack list. */
-export function dueLabel(pack: StudyPack): string | null {
-  const cards = cardsFromTerms(pack.key_terms, pack.reviews);
-  const n = deckStats(cards, dayKey(new Date())).due;
-  if (!cards.length || !n) return null;
-  return n === 1 ? "بطاقة للمراجعة" : n === 2 ? "بطاقتان للمراجعة" : `${n} بطاقات للمراجعة`;
-}

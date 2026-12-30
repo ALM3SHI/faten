@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, Clock, MapPin, Pencil, Trash2 } from "lucide-react";
+import { CourseLink } from "@/components/course/course-link";
 import { Button } from "@/components/ds/button";
 import { cn } from "@/lib/utils";
 import { EXAM_TYPE_LABELS, daysBetween, weekdayAr, whenLabel, type Exam } from "@/lib/exams";
@@ -41,7 +42,9 @@ export function ExamCard({
       </div>
       <div className="flex-1 min-w-0 space-y-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="font-bold truncate">{exam.subject}</h3>
+          <h3 className="font-bold truncate">
+            <CourseLink code={exam.course_code}>{exam.subject}</CourseLink>
+          </h3>
           <span className="text-caption font-bold px-2 py-0.5 rounded-md bg-surface-sunken border border-line">
             {EXAM_TYPE_LABELS[exam.exam_type]}
           </span>

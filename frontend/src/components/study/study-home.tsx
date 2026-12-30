@@ -16,9 +16,9 @@ import { EmptyState } from "@/components/ds/states";
 import { BlankLectureArt } from "@/components/sketch/notebook-art";
 import { Button } from "@/components/ds/button";
 import { useRouter } from "next/navigation";
-import { BookOpenCheck, Brain, CalendarClock, FileText, GraduationCap, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { BookOpenCheck, Brain, CalendarClock, FileText, GraduationCap, Loader2, RefreshCw, Upload, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { dueLabel } from "@/components/study/flashcards";
+import { LectureRow, PackRow } from "@/components/study/file-rows";
 import { fetchWithAuth } from "@/lib/api";
 import { saveLectureFile, sha256Hex } from "@/lib/lecture-files";
 import { toast } from "@/lib/toast";
@@ -28,13 +28,15 @@ import {
   deleteLecture,
   listStudy,
   loadSession,
-  pct,
+  setLectureCourse,
   startLecture,
   tutorHandoff,
   type LectureSummary,
   type PrepJob,
   type Session,
 } from "@/lib/tutor";
+import { courseOfFile, courseKey, findCourse } from "@/lib/courses";
+import { useCurrentCourses } from "@/lib/use-courses";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useStudyStore } from "@/store/studyStore";
@@ -43,13 +45,16 @@ import { dayKey, daysBetween, upcomingExams, whenLabel } from "@/lib/exams";
 
 const TUTOR_STEPS = ["أرفع الملف…", "أقرأ الصفحات والجداول والصور…", "أرتّب المحاضرة في موضوعات…", "أجهّز خطة الدراسة…"];
 
-export function StudyHome({ onOpenPack }: { onOpenPack: (id: string) => void }) {
+export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: string) => void; /** opened from a course's page */ course?: string | null }) {
   const router = useRouter();
   const mounted = useHydrated();
 
   const packs = useStudyStore((s) => s.packs);
   const addPack = useStudyStore((s) => s.addPack);
   const removePack = useStudyStore((s) => s.removePack);
+  const setPackCourse = useStudyStore((s) => s.setPackCourse);
+  const courses = useCurrentCourses();
+  const [course, setCourse] = useState(courseKey(preset));
 
   const [lectures, setLectures] = useState<LectureSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -151,6 +156,8 @@ export function StudyHome({ onOpenPack }: { onOpenPack: (id: string) => void }) 
     if (!f.name.toLowerCase().endsWith(".pdf") && f.type !== "application/pdf") return setError("اختر ملف PDF.");
     if (f.size > MAX_PDF_MB * 1024 * 1024) return setError(`حجم الملف أكبر من ${MAX_PDF_MB} ميجابايت.`);
     setFile(f);
+    // the course of the page it was opened from, or the one the file name states
+    setCourse(courseKey(preset) || (courseOfFile(f.name, courses)?.key ?? ""));
   };
 
   const teach = async () => {
@@ -162,7 +169,7 @@ export function StudyHome({ onOpenPack }: { onOpenPack: (id: string) => void }) 
       // kept on this device first, so its slides show in the lessons
       const hash = await sha256Hex(file);
       if (hash) await saveLectureFile(hash, file, file.name);
-      const res = await startLecture(file);
+      const res = await startLecture(file, course);
       if ("job" in res) {
         // a new lecture: prepared in the background, followed below
         track(res.job, file);
@@ -189,13 +196,25 @@ export function StudyHome({ onOpenPack }: { onOpenPack: (id: string) => void }) 
     form.append("language", language);
     try {
       const data = await fetchWithAuth("/api/study/pdf", { method: "POST", body: form });
-      const pack = addPack({ ...data, fileName: file.name });
+      const pack = addPack({ ...data, fileName: file.name, ...(course ? { courseCode: course } : {}) });
       setFile(null);
       onOpenPack(pack.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذّر تجهيز المذاكرة، حاول مرة أخرى.");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const link = async (l: LectureSummary, code: string | null) => {
+    const before = l.courseCode ?? null;
+    const put = (c: string | null) => setLectures((xs) => (xs ?? []).map((x) => (x.id === l.id ? { ...x, courseCode: c } : x)));
+    put(code);
+    try {
+      await setLectureCourse(l.id, code);
+    } catch (e) {
+      put(before);
+      toast.error(e instanceof Error ? e.message : "تعذّر ربط المحاضرة بالمادة.");
     }
   };
 
@@ -306,6 +325,20 @@ export function StudyHome({ onOpenPack }: { onOpenPack: (id: string) => void }) 
           </div>
         )}
 
+        {/* the course it belongs to, so it shows on the course's page */}
+        {file && courses.length > 0 && (
+          <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small font-bold">
+            لأي مادة؟
+            <select value={course} onChange={(e) => setCourse(e.target.value)} disabled={!!busy} className="h-11 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 font-normal">
+              <option value="">بدون مادة</option>
+              {course && !findCourse(courses, course) && <option value={course}>{course}</option>}
+              {courses.map((c) => (
+                <option key={c.key} value={c.key}>{c.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
+
         {/* 2 · how to study it */}
         {file && (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -377,55 +410,19 @@ export function StudyHome({ onOpenPack }: { onOpenPack: (id: string) => void }) 
         )}
 
         <ul className="space-y-2">
-          {(lectures ?? []).map((l) => {
-            const mastered = (l.counts.mastered ?? 0) + (l.counts.review_due ?? 0);
-            const share = l.topics ? mastered / l.topics : 0;
-            return (
-              <li key={`l-${l.id}`} className="flex items-center gap-3 p-4 rounded-card border border-line bg-surface">
-                <Button variant="bare" type="button" onClick={() => router.push(`/tutor?lecture=${encodeURIComponent(l.id)}`)} className="flex-1 min-w-0 text-right">
-                  <span className="flex items-center gap-2">
-                    <span className="font-bold truncate" dir="auto">{l.title}</span>
-                    <span className="shrink-0 text-caption font-bold px-2 py-0.5 rounded-full bg-surface-sunken">درس</span>
-                  </span>
-                  <span className="block text-caption text-ink-muted truncate mt-0.5">
-                    {l.topics} موضوعات · {l.pageCount} صفحة
-                    {l.finalScore !== null && l.finalScore !== undefined ? ` · الاختبار الشامل ${pct(l.finalScore)}` : ""}
-                  </span>
-                  <span className="flex items-center gap-2 mt-2">
-                    <span className="flex-1 h-1.5 rounded-full bg-surface-sunken overflow-hidden" aria-hidden>
-                      <span className="block h-full bg-success-ink" style={{ width: `${Math.round(share * 100)}%` }} />
-                    </span>
-                    <span className="text-caption text-ink-muted whitespace-nowrap">{mastered}/{l.topics} متقن</span>
-                  </span>
-                </Button>
-                <Button variant="bare" type="button" onClick={() => setToDelete(l)} className="p-2 rounded-control text-ink-muted hover:text-danger-ink" aria-label={`حذف ${l.title}`}>
-                  <Trash2 className="w-4 h-4" aria-hidden />
-                </Button>
-              </li>
-            );
-          })}
+          {(lectures ?? []).map((l) => (
+            <LectureRow key={`l-${l.id}`} lecture={l} onCourse={(c) => void link(l, c)} onDelete={() => setToDelete(l)} />
+          ))}
           {mounted &&
             packs.map((p) => (
-              <li key={`p-${p.id}`} className="flex items-center gap-3 p-4 rounded-card border border-line bg-surface">
-                <Button variant="bare" type="button" onClick={() => onOpenPack(p.id)} className="flex-1 min-w-0 text-right">
-                  <span className="flex items-center gap-2">
-                    <span className="font-bold truncate" dir="auto">{p.title}</span>
-                    {/* Cards saved from a lesson come without a quiz: label them as cards. */}
-                    <span className="shrink-0 text-caption font-bold px-2 py-0.5 rounded-full bg-info-soft text-info-ink">
-                      {p.quiz.length > 0 ? "مراجعة سريعة" : "بطاقات"}
-                    </span>
-                  </span>
-                  <span className="block text-caption text-ink-muted truncate mt-0.5">
-                    {[p.quiz.length > 0 ? `${p.quiz.length} سؤال` : null, new Date(p.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                  {dueLabel(p) && <span className="block text-caption font-bold text-info-ink mt-0.5">{dueLabel(p)}</span>}
-                </Button>
-                <Button variant="bare" type="button" onClick={() => removePack(p.id)} className="p-2 rounded-control text-ink-muted hover:text-danger-ink" aria-label="حذف">
-                  <Trash2 className="w-4 h-4" aria-hidden />
-                </Button>
-              </li>
+              <PackRow
+                key={`p-${p.id}`}
+                pack={p}
+                course={p.courseCode ?? lectures?.find((l) => l.id === p.lectureId)?.courseCode}
+                onOpen={() => onOpenPack(p.id)}
+                onCourse={(c) => setPackCourse(p.id, c)}
+                onDelete={() => removePack(p.id)}
+              />
             ))}
         </ul>
       </section>

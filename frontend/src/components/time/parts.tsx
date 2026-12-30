@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ds/button";
-import { CalendarClock, CalendarDays, ChevronLeft, MapPin, ShieldCheck, Timer } from "lucide-react";
+import { CalendarClock, CalendarDays, ChevronLeft, Library, MapPin, ShieldCheck, Timer } from "lucide-react";
 import { formatClock, roomHref } from "@/lib/agenda";
 import { EXAM_TYPE_LABELS, daysBetween, upcomingExams, weekdayAr } from "@/lib/exams";
 import type { AbsenceLevel } from "@/lib/attendance";
@@ -121,6 +121,7 @@ export function RoomLink({ room, className }: { room?: string | null; className?
 }
 
 const TOOLS = [
+  { href: "/course", label: "موادي", detail: "كل مادة ومحاضراتها واختباراتها", Icon: Library },
   { href: "/schedule", label: "الجدول", detail: "رفع PDF وأوقات الصلاة وتصدير للتقويم", Icon: CalendarDays },
   { href: "/exams", label: "الاختبارات", detail: "المواعيد والتعارضات وخطة المراجعة", Icon: CalendarClock },
   { href: "/attendance", label: "الغياب", detail: "كل المقررات والأعذار", Icon: ShieldCheck },
@@ -134,7 +135,7 @@ const TOOLS = [
 export function QuickTools() {
   return (
     <section aria-label="كل أدوات وقتي" className="lg:hidden">
-      <ul className="grid grid-cols-4 gap-2">
+      <ul className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {TOOLS.map(({ href, label, Icon }) => (
           <li key={href}>
             <Link href={href} prefetch={false} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-line bg-surface px-1 py-2 text-center text-caption font-bold hover:bg-surface-sunken transition-colors focus-ring">

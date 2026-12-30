@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -13,6 +14,18 @@ class StepRequest(BaseModel):
     # progress.version the browser last saw — a mismatch means another tab or
     # device moved the session on, so the request is refused before any cost.
     version: int = Field(..., ge=0)
+
+
+def course_key(code: str | None) -> str:
+    """One spelling per course: 'cs 2352' and 'CS-2352' are 'CS2352' (the same
+    rule as lib/courses.ts). '' means the lecture belongs to no course."""
+    return re.sub(r"[\s\-_]", "", str(code or "").upper())[:60]
+
+
+class CourseLink(BaseModel):
+    """The course a lecture belongs to; an empty code unlinks it."""
+
+    course: str = Field(default="", max_length=80)
 
 
 class FocusState(BaseModel):
