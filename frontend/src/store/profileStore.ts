@@ -53,6 +53,8 @@ export interface ProfilePreferences {
   pomodoroShortBreak: number;  // 5  | 10 | 15
   pomodoroLongBreak: number;   // 15 | 20 | 30
   dayOff: DayOff;
+  /** Minutes a day for study, reviews before exams included; unset until chosen. */
+  dailyStudyMinutes?: number;
 }
 
 export interface ProfileState {

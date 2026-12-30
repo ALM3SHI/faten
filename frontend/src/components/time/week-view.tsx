@@ -29,7 +29,7 @@ import { CourseLink } from "@/components/course/course-link";
 import { Button } from "@/components/ds/button";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, CalendarPlus, Check, ChevronDown, Pencil, Play, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { AlertCircle, CalendarPlus, Check, ChevronDown, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LectureAbsence, NextExam, QuickTools, RoomLink, TimeTools } from "@/components/time/parts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { StartButton } from "@/components/plan/start-button";
 import dynamic from "next/dynamic";
 import { useLatch } from "@/lib/use-latch";
 
@@ -52,18 +53,18 @@ import { dayKey, EXAM_TYPE_LABELS } from "@/lib/exams";
 import { validatePlanTaskPlacement } from "@/lib/plan-task-conflicts";
 import { courseColors, courseShares, minutesShort, weekPlan } from "@/lib/plan-week";
 import { prayerTimesFor } from "@/lib/prayer-times";
+import { reviewsOf } from "@/lib/study-plan";
+import { toggleSession } from "@/lib/study-session";
+import { DAY_OFF_INDEX, useAgendaInput } from "@/lib/use-study-plan";
 import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
-import { useExamsStore } from "@/store/examsStore";
 import { usePlanStore, taskKey, type GeneratePlanPayload, type PlanTask } from "@/store/planStore";
-import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useProfileStore } from "@/store/profileStore";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 
 const SHORT_DAYS = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
-const DAY_OFF_INDEX: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
 const PEAK_LABEL: Record<string, string> = { morning: "الصباح", afternoon: "العصر والمساء", night: "الليل" };
 const TYPE_LABEL: Record<string, string> = { study: "مذاكرة", exam: "اختبار", quiz: "كويز", assignment: "واجب", project: "مشروع", other: "موعد" };
 const PRIORITY_LABEL: Record<string, string> = { high: "أولوية عالية", medium: "", low: "خفيفة" };
@@ -110,7 +111,6 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
   const studentName = useTranscriptStore((s) => s.name || s.nameEn);
   const recordGpa = useTranscriptStore((s) => s.gpa);
   const schedule = useScheduleStore((s) => s.schedule);
-  const exams = useExamsStore((s) => s.exams);
   const basic = useProfileStore((s) => s.basic);
   const goals = useProfileStore((s) => s.goals);
   const preferences = useProfileStore((s) => s.preferences);
@@ -121,12 +121,10 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
   const error = usePlanStore((s) => s.error);
   const completed = usePlanStore((s) => s.completed);
   const generatePlan = usePlanStore((s) => s.generatePlan);
-  const toggleTaskDone = usePlanStore((s) => s.toggleTaskDone);
   const addTask = usePlanStore((s) => s.addTask);
   const updateTask = usePlanStore((s) => s.updateTask);
   const removeTask = usePlanStore((s) => s.removeTask);
   const clearError = usePlanStore((s) => s.clearError);
-  const startTaskFromPlan = usePomodoroStore((s) => s.startTaskFromPlan);
 
   // ── dialogs ─────────────────────────────────────────────────────────
   const [dialog, setDialog] = useState<{ mode: "add" | "edit"; task?: PlanTask; key?: string; prefill?: { courseCode?: string; suggestedDay?: string } } | null>(null);
@@ -138,14 +136,15 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
 
   // ── derived ─────────────────────────────────────────────────────────
   const tasks = useMemo(() => plan?.tasks ?? [], [plan]);
-  const input = useMemo(() => ({ schedule, tasks, completed, exams }), [schedule, tasks, completed, exams]);
+  const input = useAgendaInput();
+  const reviews = useMemo(() => reviewsOf(input.reviews, days), [input.reviews, days]);
   const week = useMemo(() => weekPlan(days, input), [days, input]);
   const colors = useMemo(
     () => courseColors([...currentCourses.map((c) => c.code), ...tasks.map((t) => t.courseCode), ...schedule.map((s) => s.course_code)]),
     [currentCourses, tasks, schedule],
   );
   const courses = useMemo(() => currentCourses.map((c) => ({ code: c.code, name: c.nameAr || c.nameEn || c.code })), [currentCourses]);
-  const shares = useMemo(() => courseShares(courses, tasks, completed), [courses, tasks, completed]);
+  const shares = useMemo(() => courseShares(courses, tasks, completed, reviews), [courses, tasks, completed, reviews]);
   const appointments = useMemo(
     () => tasks.filter((t) => !!t.targetDate).sort((a, b) => (a.targetDate! + a.suggestedTime).localeCompare(b.targetDate! + b.suggestedTime)),
     [tasks],
@@ -224,11 +223,6 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
     setDialog(null);
   };
 
-  const start = (task: PlanTask, key: string) => {
-    startTaskFromPlan(task, key);
-    router.push("/pomodoro");
-  };
-
   const edit = (task: PlanTask) => setDialog({ mode: "edit", task, key: taskKey(task) });
   const askDelete = (task: PlanTask) => setDeleteTarget({ key: taskKey(task), title: task.title });
 
@@ -241,7 +235,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
         <div className="min-w-0">
           <PageTitle />
           {/* Before the first plan the build panel explains the page; no need to say it twice. */}
-          {plan && (
+          {(plan || reviews.length > 0) && (
             <p className="text-ink-muted mt-1 leading-7">
               {totals.sessions > 0 ? (
                 <>
@@ -326,8 +320,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
           items={dayItems}
           colors={colors}
           hasPlan={!!plan}
-          onToggle={toggleTaskDone}
-          onStart={start}
+          onToggle={toggleSession}
           onEdit={edit}
           onDelete={askDelete}
           onAdd={() => setDialog({ mode: "add", prefill: { suggestedDay: AR_WEEKDAYS[selected] } })}
@@ -502,7 +495,7 @@ export function WeekStrip({
               {/* The full description is the button's name; the compact visuals
                   below are hidden from assistive tech so the two never disagree. */}
               <span className="sr-only">{label}</span>
-              <span aria-hidden className={cn("text-caption font-bold text-center h-4", studyMin ? "text-ink" : "text-ink-muted")}>
+              <span aria-hidden className={cn("-mx-1.5 h-4 whitespace-nowrap text-center text-caption font-bold", studyMin ? "text-ink" : "text-ink-muted")}>
                 {studyMin ? minutesShort(studyMin) : i === dayOff ? "راحة" : ""}
               </span>
               <span
@@ -566,7 +559,6 @@ function DayView({
   colors,
   hasPlan,
   onToggle,
-  onStart,
   onEdit,
   onDelete,
   onAdd,
@@ -580,7 +572,6 @@ function DayView({
   colors: Record<string, string>;
   hasPlan: boolean;
   onToggle: (key: string) => void;
-  onStart: (task: PlanTask, key: string) => void;
   onEdit: (task: PlanTask) => void;
   onDelete: (task: PlanTask) => void;
   onAdd: () => void;
@@ -604,7 +595,7 @@ function DayView({
         <ol className="space-y-2.5">
           {items.map((it, i) => (
             <li key={`${it.kind}-${it.start}-${i}`}>
-              <DayItem item={it} date={dayKey(date)} today={today} colors={colors} onToggle={onToggle} onStart={onStart} onEdit={onEdit} onDelete={onDelete} />
+              <DayItem item={it} date={dayKey(date)} today={today} colors={colors} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete} />
             </li>
           ))}
         </ol>
@@ -648,7 +639,6 @@ function DayItem({
   today,
   colors,
   onToggle,
-  onStart,
   onEdit,
   onDelete,
 }: {
@@ -657,7 +647,6 @@ function DayItem({
   today: string;
   colors: Record<string, string>;
   onToggle: (key: string) => void;
-  onStart: (task: PlanTask, key: string) => void;
   onEdit: (task: PlanTask) => void;
   onDelete: (task: PlanTask) => void;
 }) {
@@ -712,7 +701,7 @@ function DayItem({
       </div>
     );
   }
-  return <SessionCard task={item.task} taskKey={item.key} done={item.done} start={item.start} end={item.end} color={colors[item.task.courseCode] ?? "#6d5ae6"} onToggle={onToggle} onStart={onStart} onEdit={onEdit} onDelete={onDelete} />;
+  return <SessionCard task={item.task} taskKey={item.key} done={item.done} start={item.start} end={item.end} color={colors[item.task.courseCode] ?? "#6d5ae6"} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete} />;
 }
 
 function SessionCard({
@@ -723,7 +712,6 @@ function SessionCard({
   end,
   color,
   onToggle,
-  onStart,
   onEdit,
   onDelete,
 }: {
@@ -734,7 +722,6 @@ function SessionCard({
   end: number;
   color: string;
   onToggle: (key: string) => void;
-  onStart: (task: PlanTask, key: string) => void;
   onEdit: (task: PlanTask) => void;
   onDelete: (task: PlanTask) => void;
 }) {
@@ -769,15 +756,13 @@ function SessionCard({
             </p>
           </div>
           {!done && (
-            <Button variant="bare"
-              type="button"
-              onClick={() => onStart(task, key)}
+            <StartButton
+              variant="bare"
+              task={task}
+              sessionKey={key}
               className="tap-area h-9 px-3 shrink-0 rounded-control text-white text-small font-bold inline-flex items-center gap-1.5"
               style={{ backgroundColor: color }}
-            >
-              <Play className="w-3.5 h-3.5 fill-current" aria-hidden />
-              ابدأ
-            </Button>
+            />
           )}
         </div>
         <div className="flex items-center justify-between gap-2 ps-10">
@@ -789,14 +774,17 @@ function SessionCard({
           ) : (
             <span />
           )}
-          <span className="flex items-center gap-3 lg:gap-1">
-            <Button variant="bare" type="button" onClick={() => onEdit(task)} aria-label={`تعديل ${task.title}`} className="tap-area w-8 h-8 rounded-control text-ink-muted hover:text-ink hover:bg-surface-sunken inline-flex items-center justify-center">
-              <Pencil className="w-4 h-4" aria-hidden />
-            </Button>
-            <Button variant="bare" type="button" onClick={() => onDelete(task)} aria-label={`حذف ${task.title}`} className="tap-area w-8 h-8 rounded-control text-ink-muted hover:text-danger-ink hover:bg-danger-soft inline-flex items-center justify-center">
-              <Trash2 className="w-4 h-4" aria-hidden />
-            </Button>
-          </span>
+          {/* a review moves with its exam and the week: nothing of its own to edit */}
+          {!task.review && (
+            <span className="flex items-center gap-3 lg:gap-1">
+              <Button variant="bare" type="button" onClick={() => onEdit(task)} aria-label={`تعديل ${task.title}`} className="tap-area w-8 h-8 rounded-control text-ink-muted hover:text-ink hover:bg-surface-sunken inline-flex items-center justify-center">
+                <Pencil className="w-4 h-4" aria-hidden />
+              </Button>
+              <Button variant="bare" type="button" onClick={() => onDelete(task)} aria-label={`حذف ${task.title}`} className="tap-area w-8 h-8 rounded-control text-ink-muted hover:text-danger-ink hover:bg-danger-soft inline-flex items-center justify-center">
+                <Trash2 className="w-4 h-4" aria-hidden />
+              </Button>
+            </span>
+          )}
         </div>
         {why && task.reason && <p className="ps-10 text-small leading-7 text-ink-muted">{task.reason}</p>}
       </article>

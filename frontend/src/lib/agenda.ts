@@ -8,6 +8,7 @@ import { AR_WEEKDAYS } from "@/lib/academic-term";
 import { parseTimeToMinutes } from "@/lib/schedule-grid";
 import { dayKey, type Exam } from "@/lib/exams";
 import type { PrayerTime } from "@/lib/prayer-times";
+import type { Review } from "@/lib/study-plan";
 import { isDatedEvent, taskKey, type PlanTask } from "@/store/planStore";
 import type { ScheduleSlot } from "@/store/scheduleStore";
 
@@ -22,6 +23,8 @@ export interface AgendaInput {
   tasks: PlanTask[];
   completed: string[];
   exams: Exam[];
+  /** Reviews before exams, by date (lib/study-plan.ts): study sessions like the weekly ones. */
+  reviews?: ReadonlyMap<string, Review[]>;
   /** Prayer times for this date; only those inside the day's busy span are shown. */
   prayers?: PrayerTime[];
 }
@@ -56,6 +59,10 @@ export function buildAgenda(date: Date, input: AgendaInput): AgendaItem[] {
     if (start === null) continue;
     const k = taskKey(task);
     items.push({ kind: "task", start, end: start + (task.durationMinutes || 0), task, key: k, done: done.has(k) });
+  }
+
+  for (const r of input.reviews?.get(key) ?? []) {
+    items.push({ kind: "task", start: r.start, end: r.start + r.minutes, task: r.task, key: r.key, done: r.done });
   }
 
   for (const exam of input.exams) {

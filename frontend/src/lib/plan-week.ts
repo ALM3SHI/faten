@@ -6,6 +6,7 @@
  */
 
 import { buildAgenda, type AgendaInput, type AgendaItem } from "@/lib/agenda";
+import { courseKey } from "@/lib/courses";
 import { taskKey, type PlanTask } from "@/store/planStore";
 
 /** One hue per course: distinct in hue and lightness, readable in both themes. */
@@ -73,6 +74,8 @@ export function courseShares(
   courses: { code: string; name: string }[],
   tasks: PlanTask[],
   completed: string[],
+  /** Reviews before exams this week, already worked out. */
+  reviews: { code: string; name: string; minutes: number; done: boolean }[] = [],
 ): CourseShare[] {
   const done = new Set(completed);
   const rows = new Map<string, CourseShare>();
@@ -89,6 +92,13 @@ export function courseShares(
     row.plannedMin += min;
     if (done.has(taskKey(t))) row.doneMin += min;
     rows.set(code, row);
+  }
+  for (const r of reviews) {
+    const row = [...rows.values()].find((x) => courseKey(x.code) === courseKey(r.code)) ?? { code: r.code || r.name, name: r.name, sessions: 0, plannedMin: 0, doneMin: 0 };
+    row.sessions += 1;
+    row.plannedMin += r.minutes;
+    if (r.done) row.doneMin += r.minutes;
+    rows.set(row.code, row);
   }
   return [...rows.values()].sort((a, b) => b.plannedMin - a.plannedMin);
 }

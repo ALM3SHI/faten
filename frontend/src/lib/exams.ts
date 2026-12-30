@@ -25,6 +25,8 @@ export interface Exam {
   createdAt?: string;
   updatedAt?: string;
   source?: "app" | "agent";
+  /** Review done for it: minutes per day ("2026-12-30": 60). Saved with the exam, so it follows the student. */
+  studied?: Record<string, number>;
 }
 
 export const DEFAULT_EXAM_MINUTES = 120;
@@ -89,6 +91,9 @@ export function normalizeExam(id: string, raw: Record<string, unknown>): Exam | 
   const duration = Number(raw.duration_minutes ?? DEFAULT_EXAM_MINUTES);
   const type = String(raw.exam_type ?? "exam") as ExamType;
   const code = raw.course_code ? String(raw.course_code).trim().toUpperCase() : "";
+  const studied = Object.fromEntries(
+    Object.entries((raw.studied ?? {}) as Record<string, unknown>).flatMap(([day, min]) => (/^\d{4}-\d{2}-\d{2}$/.test(day) && Number(min) > 0 ? [[day, Number(min)]] : [])),
+  );
   const location = raw.location ? String(raw.location).trim() : "";
   return {
     id,
@@ -104,6 +109,7 @@ export function normalizeExam(id: string, raw: Record<string, unknown>): Exam | 
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : undefined,
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
     source: raw.source === "agent" ? "agent" : "app",
+    ...(Object.keys(studied).length ? { studied } : {}),
   };
 }
 
@@ -181,14 +187,13 @@ export function findConflicts(exams: Exam[]): ExamConflict[] {
 // ──────────────────────────────────────────────────────────────────
 
 export interface StudySession {
-  /** Stable key for the "done" checkbox: `${date}|${examId}`. */
-  key: string;
   date: string;
   examId: string;
   subject: string;
   minutes: number;
   /** The last study day before this exam. */
   finalReview: boolean;
+  done: boolean;
 }
 
 export interface ExamStudyPlan {
@@ -199,26 +204,44 @@ export interface ExamStudyPlan {
   tight: string[];
 }
 
+/** Study already on a day's plan: time taken, and the exam it counts for (null = another course). */
+export interface FixedStudy {
+  examId: string | null;
+  minutes: number;
+}
+
 export interface StudyPlanOptions {
   /** Minutes a student can study on a normal day (default 180). */
   dailyMinutes?: number;
-  /** Credit hours per course code, to size each exam's target. */
-  creditsByCode?: Record<string, number>;
+  /** Credit hours of an exam's course, to size its target. */
+  creditsOf?: (exam: Exam) => number | undefined;
+  /** The weekly plan's sessions on a date: reviews fill what they leave. */
+  fixedOn?: (date: string) => FixedStudy[];
+  /** Day of rest (0 = Sunday): kept free unless an exam is two days away or less. */
+  restDay?: number;
 }
 
 const BLOCK = 15;
 const MIN_SESSION = 30;
+/** The day before an exam always has this much review, however full the day is. */
+const FINAL_REVIEW = 60;
 
 function targetMinutes(exam: Exam, credits: number | undefined): number {
   const weight = exam.exam_type === "final" ? 1.5 : exam.exam_type === "quiz" ? 0.5 : 1;
   return Math.max(60, Math.round(((credits ?? 3) * 120 * weight) / BLOCK) * BLOCK);
 }
 
+const sum = (xs: { minutes: number }[]) => xs.reduce((n, x) => n + x.minutes, 0);
+
 /**
- * Spread study time over the days from `today` up to each exam.
- *  • Each exam gets a target (credit hours × 2h; finals ×1.5, quizzes ×0.5).
- *  • Every day, the budget goes to exams that are still ahead, in proportion
- *    to the minutes they still need per remaining day — closer exams win.
+ * Spread review time over the days from `today` up to each exam, around the
+ * weekly plan.
+ *  • Each exam gets a target (credit hours × 2h; finals ×1.5, quizzes ×0.5),
+ *    less what was already studied for it and what the week gives its course.
+ *  • What an exam still needs is spread evenly over the days left before it.
+ *    When a day has too little time for all of them, it is shared in
+ *    proportion to that need — closer exams win. A missed day is spread over
+ *    the days left.
  *  • The day before an exam always starts with a final review of it.
  *  • Exam days get half the budget (and nothing for that exam).
  */
@@ -227,49 +250,82 @@ export function buildStudyPlan(exams: Exam[], today: string, opts: StudyPlanOpti
   const ahead = upcomingExams(exams, today);
   const remaining = new Map<string, number>();
   const target = new Map<string, number>();
+  const give = (id: string, minutes: number) => remaining.set(id, Math.max(0, (remaining.get(id) ?? 0) - minutes));
   for (const e of ahead) {
-    const t = targetMinutes(e, e.course_code ? opts.creditsByCode?.[e.course_code] : undefined);
+    const t = targetMinutes(e, opts.creditsOf?.(e));
     target.set(e.id, t);
     remaining.set(e.id, t);
+    for (const [day, minutes] of Object.entries(e.studied ?? {})) if (day < today) give(e.id, minutes);
+    // the week's own sessions for it are known ahead, so reviews only fill the difference
+    for (let d = today; d < e.date; d = addDays(d, 1)) for (const f of opts.fixedOn?.(d) ?? []) if (f.examId === e.id) give(e.id, f.minutes);
   }
+  const rests = (date: string) => opts.restDay === parseDay(date).getDay();
+  /** Days left to study before an exam, days of rest aside. */
+  const daysLeft = (from: string, e: Exam) => {
+    let n = 0;
+    for (let d = from; d < e.date; d = addDays(d, 1)) if (!rests(d) || daysBetween(d, e.date) <= 2) n++;
+    return Math.max(1, n);
+  };
   const days: ExamStudyPlan["days"] = [];
   const last = ahead.length ? ahead[ahead.length - 1].date : today;
 
   for (let date = today; date <= last; date = addDays(date, 1)) {
     const examsToday = ahead.filter((e) => e.date === date);
-    let budget = examsToday.length ? Math.floor(daily / 2 / BLOCK) * BLOCK : daily;
+    const fixed = (opts.fixedOn?.(date) ?? []).filter((f) => f.examId === null || ahead.some((e) => e.id === f.examId && e.date > date));
+    const allowed = examsToday.length ? Math.floor(daily / 2 / BLOCK) * BLOCK : daily;
+    let budget = Math.max(0, Math.floor((allowed - sum(fixed)) / BLOCK) * BLOCK);
     const sessions: StudySession[] = [];
     const add = (e: Exam, minutes: number, finalReview: boolean) => {
       const existing = sessions.find((s) => s.examId === e.id);
       if (existing) existing.minutes += minutes;
-      else sessions.push({ key: `${date}|${e.id}`, date, examId: e.id, subject: e.subject, minutes, finalReview });
-      remaining.set(e.id, Math.max(0, (remaining.get(e.id) ?? 0) - minutes));
-      budget -= minutes;
+      else sessions.push({ date, examId: e.id, subject: e.subject, minutes, finalReview, done: false });
+      give(e.id, minutes);
+      budget = Math.max(0, budget - minutes);
     };
 
     // 1. Final review for tomorrow's exams.
     const tomorrow = ahead.filter((e) => e.date === addDays(date, 1));
     for (const e of tomorrow) {
-      if (budget < MIN_SESSION) break;
       const share = Math.floor(budget / tomorrow.length / BLOCK) * BLOCK;
-      const minutes = Math.max(MIN_SESSION, Math.min(share, Math.max(remaining.get(e.id) ?? 0, 60)));
-      add(e, Math.min(minutes, budget), true);
+      const minutes = Math.min(Math.max(MIN_SESSION, Math.min(share, Math.max(remaining.get(e.id) ?? 0, FINAL_REVIEW))), budget);
+      // the week may already hold a session for it that day; only what is missing is forced in
+      const own = sum(fixed.filter((f) => f.examId === e.id));
+      const least = Math.ceil((Math.min(FINAL_REVIEW / tomorrow.length, allowed) - own) / BLOCK) * BLOCK;
+      if (Math.max(minutes, least) >= MIN_SESSION) add(e, Math.max(minutes, least), true);
     }
 
     // 2. The rest, by need per remaining day.
-    const open = ahead.filter((e) => e.date > date && (remaining.get(e.id) ?? 0) > 0);
-    const need = open.map((e) => ({ e, perDay: (remaining.get(e.id) ?? 0) / Math.max(1, daysBetween(date, e.date)) }));
+    const resting = rests(date);
+    const open = ahead.filter((e) => e.date > date && (remaining.get(e.id) ?? 0) > 0 && (!resting || daysBetween(date, e.date) <= 2));
+    const need = open.map((e) => ({ e, perDay: (remaining.get(e.id) ?? 0) / daysLeft(date, e) }));
     const totalNeed = need.reduce((s, n) => s + n.perDay, 0);
     const pool = budget;
     for (const { e, perDay } of need.sort((a, b) => b.perDay - a.perDay)) {
       if (budget < MIN_SESSION) break;
-      let minutes = Math.floor(((pool * perDay) / totalNeed) / BLOCK) * BLOCK;
-      minutes = Math.min(minutes, remaining.get(e.id) ?? 0, budget);
+      const share = Math.floor(((pool * perDay) / totalNeed) / BLOCK) * BLOCK;
+      const even = Math.max(MIN_SESSION, Math.ceil(perDay / BLOCK) * BLOCK);
+      const minutes = Math.min(share, even, Math.ceil((remaining.get(e.id) ?? 0) / BLOCK) * BLOCK, budget);
       if (minutes < MIN_SESSION) continue;
       add(e, minutes, false);
     }
 
-    if (sessions.length || examsToday.length) days.push({ date, sessions, examsToday });
+    // 3. What was already done today stays as it was done.
+    if (date === today) {
+      for (const e of ahead) {
+        const minutes = e.studied?.[today];
+        if (!minutes) continue;
+        const s = sessions.find((x) => x.examId === e.id);
+        if (s) {
+          remaining.set(e.id, Math.max(0, (remaining.get(e.id) ?? 0) + s.minutes - minutes));
+          Object.assign(s, { minutes, done: true });
+        } else {
+          sessions.push({ date, examId: e.id, subject: e.subject, minutes, finalReview: false, done: true });
+          give(e.id, minutes);
+        }
+      }
+    }
+
+    if (sessions.length || examsToday.length || fixed.some((f) => f.examId)) days.push({ date, sessions, examsToday });
   }
 
   const coverage = ahead.map((e) => ({
