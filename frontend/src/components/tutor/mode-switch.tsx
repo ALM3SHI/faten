@@ -28,7 +28,7 @@ export function ChatModeSwitch({ active, className }: { active: FatenMode; class
           prefetch={false}
           aria-current={current === id ? "page" : undefined}
           className={cn(
-            "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-control px-3 text-small font-semibold motion-fast transition-colors focus-ring",
+            "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-control px-2 text-small sm:px-3 font-semibold motion-fast transition-colors focus-ring",
             current === id ? "bg-surface text-ink shadow-card" : "text-ink-muted hover:text-ink",
           )}
         >

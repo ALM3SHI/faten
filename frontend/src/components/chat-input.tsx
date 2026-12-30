@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Send, Loader2 } from "lucide-react";
+import { Mic, Paperclip, Send, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ds/button";
 import { AIService } from "@/lib/ai";
@@ -31,6 +31,8 @@ interface ChatInputProps {
   onChange: (v: string) => void;
   onSend: () => void;
   isLoading: boolean;
+  /** Opens the file picker (transcript or timetable). */
+  onAttach?: () => void;
 }
 
 /**
@@ -46,7 +48,7 @@ interface ChatInputProps {
  * The microphone button has 4 visible states: idle / recording /
  * transcribing / unsupported.
  */
-export function ChatInput({ value, onChange, onSend, isLoading }: ChatInputProps) {
+export function ChatInput({ value, onChange, onSend, isLoading, onAttach }: ChatInputProps) {
   type MicState = "idle" | "recording" | "transcribing";
   const [micState, setMicState] = useState<MicState>("idle");
   const [unsupported, setUnsupported] = useState(false);
@@ -228,6 +230,11 @@ export function ChatInput({ value, onChange, onSend, isLoading }: ChatInputProps
 
   return (
     <div className="mx-auto flex max-w-4xl items-center gap-1.5 rounded-full border border-line-strong bg-surface-raised p-1.5 shadow-menu motion-fast transition-colors focus-within:border-brand">
+      {onAttach && (
+        <IconButton label="أرفق سجلك أو جدولك (PDF)" onClick={onAttach} className="shrink-0 rounded-full text-ink-muted hover:text-ink">
+          <Paperclip aria-hidden />
+        </IconButton>
+      )}
       <IconButton
         label={micTitle}
         onClick={toggleRecording}
