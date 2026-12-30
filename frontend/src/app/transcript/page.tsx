@@ -16,6 +16,7 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { saveRecord } from "@/lib/record";
 import { safeNextPath } from "@/lib/routes";
 import { formatDay } from "@/lib/format-date";
+import { Fennec } from "@/components/fennec/fennec";
 
 // What the UI works with: the parsed transcript + optional AI analysis
 // that arrives moments later. `error` is for the local-parse failure
@@ -209,10 +210,7 @@ export default function TranscriptParserPage() {
           </Card>
         ) : isParsing ? (
           <div className="border border-line bg-surface shadow-card rounded-card p-20 text-center flex flex-col items-center gap-8">
-            <div className="relative">
-              <div className="w-24 h-24 rounded-full border-4 border-info-line border-t-brand animate-spin" />
-              <Sparkles className="w-8 h-8 text-info-ink absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse" />
-            </div>
+            <Fennec mood="think" className="size-32" />
             <div className="space-y-2">
               <h2 className="text-heading font-bold">جاري التحليل الذكي...</h2>
               <p className="text-ink-muted">نقوم الآن بقراءة وتدقيق بياناتك الأكاديمية بدقة عالية.</p>

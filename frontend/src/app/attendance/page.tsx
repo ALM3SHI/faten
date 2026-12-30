@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useHydrated } from "@/lib/use-hydrated";
 import Link from "next/link";
-import { CalendarX2, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { AttendanceCard } from "@/components/attendance/attendance-card";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
@@ -41,7 +41,6 @@ export default function AttendancePage() {
         <div className="flex items-center gap-4 mb-6">
           <div>
             <h1 className="text-heading md:text-title font-bold flex items-center gap-3">
-              <CalendarX2 className="w-7 h-7 text-info-ink" />
               الغياب
             </h1>
             <p className="text-ink-muted text-small">سجّل غيابك أولاً بأول، ونبّهك قبل ما توصل للحرمان.</p>

@@ -3,18 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button as DsButton } from "@/components/ds/button";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Flag,
-  Loader2,
-  MessageSquareQuote,
-  Search,
-  Star,
-  ThumbsDown,
-  ThumbsUp,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { ArrowRight, Flag, Loader2, MessageSquareQuote, Search, Star, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
@@ -230,7 +219,6 @@ function Shell({ children, onBack }: { children: React.ReactNode; onBack: () => 
           </Button>
           <div>
             <h1 className="text-title font-bold flex items-center gap-3">
-              <Users className="w-7 h-7 text-info-ink" />
               تقييمات المواد
             </h1>
             <p className="text-ink-muted text-small">

@@ -5,19 +5,7 @@ import Link from "next/link";
 import { useBumpOnIncrease } from "@/lib/use-bump";
 import { useHydrated } from "@/lib/use-hydrated";
 import { AnimatePresence, domAnimation, LazyMotion, m as motion } from "framer-motion";
-import {
-  Play,
-  Pause,
-  RotateCcw,
-  Coffee,
-  Brain,
-  Zap,
-  Volume2,
-  VolumeX,
-  X,
-  BookOpen,
-  Sparkles,
-} from "lucide-react";
+import { Play, Pause, RotateCcw, Coffee, Zap, Volume2, VolumeX, X, BookOpen, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button as UiButton } from "@/components/ui/button";
@@ -39,6 +27,9 @@ import {
   logPomodoroSession,
   todayYmd,
 } from "@/lib/pomodoro";
+import { Scene } from "@/components/look/scene";
+import { Fennec } from "@/components/fennec/fennec";
+import { feel } from "@/store/fennecStore";
 
 export default function PomodoroPage() {
   // ── Pomodoro store ────────────────────────────────────────────────
@@ -120,6 +111,7 @@ export default function PomodoroPage() {
   const handleComplete = () => {
     setTimerState("idle");
     if (!muted) playBeep();
+    feel(mode === "focus" ? "proud" : "listen", { ms: 2200 });
 
     if (mode === "focus") {
       // Mark the linked plan task done in the global plan store. If
@@ -254,6 +246,8 @@ export default function PomodoroPage() {
   // ── Visual mode tokens ────────────────────────────────────────────
   const isBreak = mode !== "focus";
   const isLongBreak = mode === "longBreak";
+  // a length typed in by hand is longer than the mode's own: the day is as long as the session
+  const progress = hydrated ? Math.min(1, Math.max(0, 1 - timeLeft / Math.max(modeDuration(mode), timeLeft, 1))) : 0;
 
   return (
     // Only a short fade, so the light feature set. Bundled with the page, not
@@ -261,21 +255,6 @@ export default function PomodoroPage() {
     <LazyMotion features={domAnimation}>
     <div className="ds-page min-h-screen bg-canvas text-ink pb-20">
       <Navbar />
-      <div className="aurora">
-        <div
-          className={cn(
-            "aurora-blob blob-1 opacity-20 transition-colors duration-1000",
-            isBreak ? "bg-success-soft" : "bg-info-soft",
-          )}
-        />
-        <div
-          className={cn(
-            "aurora-blob blob-2 opacity-20 transition-colors duration-1000",
-            isBreak ? "bg-success-soft" : "bg-info-soft",
-          )}
-        />
-      </div>
-
       <main className="container mx-auto pt-24 px-4 flex flex-col items-center">
 
         <SectionTabs className="mb-6 self-stretch" />
@@ -369,7 +348,13 @@ export default function PomodoroPage() {
         </div>
 
         {/* ── Timer card ─────────────────────────────────────────── */}
-        <Card className="border border-line bg-surface shadow-card p-12 rounded-card flex flex-col items-center gap-10 w-full max-w-xl relative overflow-hidden">
+        {/* The sun crosses the sky as the session does; breaks are evening and night. */}
+        <Scene
+          minute={isLongBreak ? 1290 : isBreak ? 1050 : 400 + 420 * progress}
+          sun={0.08 + 0.84 * progress}
+          band
+          className="flex min-h-[34rem] w-full max-w-3xl flex-col items-center gap-7 rounded-dialog px-6 pt-8 pb-10 shadow-card [--land-min:46rem]"
+        >
           {/* Mode switcher */}
           <div className="flex bg-surface-sunken p-1.5 rounded-card relative z-10">
             <ModeBtn label="تركيز" active={mode === "focus"} accent="uqu" onClick={() => switchMode("focus")} />
@@ -389,22 +374,16 @@ export default function PomodoroPage() {
 
           {/* Timer display */}
           <div className="relative flex flex-col items-center gap-3">
-            {/* above the digits, not over them: on a phone the digits fill the width */}
-            {mode === "focus" ? (
-              <Brain aria-hidden className={cn("size-7 text-info-ink", isRunning && "motion-safe:animate-pulse")} />
-            ) : (
-              <Coffee aria-hidden className={cn("size-7 text-success-ink", isRunning && "motion-safe:animate-bounce")} />
-            )}
             <div
               className={cn(
                 "text-[clamp(4.5rem,22vw,7.5rem)] font-bold tracking-tighter leading-none select-none font-mono tabular-nums transition-colors",
-                isBreak ? "text-success-ink" : "text-ink",
+                "text-white [text-shadow:0_2px_18px_rgb(20_12_60/0.35)]",
               )}
             >
               {hydrated ? formatTime(timeLeft) : "--:--"}
             </div>
             {hydrated && canEditDuration && (
-              <div className="flex items-center gap-2 text-small font-bold text-ink-muted">
+              <div className="flex items-center gap-2 text-small font-bold text-white">
                 <label htmlFor="pomodoro-duration-minutes" className="sr-only">
                   المدة بالدقائق
                 </label>
@@ -490,7 +469,10 @@ export default function PomodoroPage() {
             )}
           </div>
 
-        </Card>
+          <div className="absolute bottom-0 end-[4%] h-24 w-28 sm:h-32 sm:w-40 [[data-look=desert]_&]:bottom-6" aria-hidden>
+            <Fennec mood={isBreak ? "sleepy" : isRunning ? "listen" : undefined} className="absolute -bottom-2 left-0 w-full sm:-bottom-4" />
+          </div>
+        </Scene>
 
         {/* Tips */}
         <div className="grid md:grid-cols-3 gap-6 mt-16 max-w-4xl w-full">

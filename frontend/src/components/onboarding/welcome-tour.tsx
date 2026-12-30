@@ -2,20 +2,22 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Bell, BookOpenCheck, CalendarClock, GraduationCap, MessageSquare, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { tourSteps, type TourIcon } from "@/lib/tour";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { Fennec } from "@/components/fennec/fennec";
+import type { Mood } from "@/store/fennecStore";
 
-const ICONS: Record<TourIcon, typeof Sparkles> = {
-  welcome: Sparkles,
-  profile: GraduationCap,
-  chat: MessageSquare,
-  exams: CalendarClock,
-  study: BookOpenCheck,
-  notifications: Bell,
+const MOODS: Record<TourIcon, Mood> = {
+  welcome: "happy",
+  profile: "listen",
+  chat: "think",
+  exams: "neutral",
+  study: "listen",
+  notifications: "proud",
 };
 
 /** Step-by-step introduction to the main features; closing it at any step counts as done. */
@@ -25,7 +27,6 @@ export function WelcomeTour({ open, onClose }: { open: boolean; onClose: () => v
   const [index, setIndex] = useState(0);
   const step = steps[Math.min(index, steps.length - 1)];
   const last = index >= steps.length - 1;
-  const Icon = ICONS[step.icon];
   // Focus starts on «التالي», not on «تخطي الجولة» (the first button in the DOM).
   const nextRef = useRef<HTMLButtonElement>(null);
 
@@ -38,9 +39,7 @@ export function WelcomeTour({ open, onClose }: { open: boolean; onClose: () => v
         className="sm:max-w-md rounded-card p-0 overflow-hidden"
       >
         <div className="px-6 pt-7 pb-5 text-center space-y-4" aria-live="polite">
-          <div className="mx-auto w-16 h-16 rounded-card bg-info-soft border border-info-line flex items-center justify-center">
-            <Icon className="w-8 h-8 text-info-ink" aria-hidden />
-          </div>
+          <Fennec mood={MOODS[step.icon]} className="mx-auto size-32" />
           <div className="text-caption font-bold text-ink-muted">
             {index + 1} من {steps.length}
           </div>

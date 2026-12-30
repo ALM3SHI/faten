@@ -8,7 +8,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarClock, Plus } from "lucide-react";
+import { AlertTriangle, Plus } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
@@ -74,7 +74,6 @@ export default function ExamsPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-title font-bold flex items-center gap-3">
-              <CalendarClock className="w-8 h-8 text-info-ink" aria-hidden />
               الاختبارات
             </h1>
             <p className="text-ink-muted text-small mt-1">

@@ -6,7 +6,8 @@
 //   node e2e/mock-server.mjs &  node e2e/static-server.mjs out-e2e 3100 &
 //   npm run capture:landing
 //
-// Output: public/landing/*.webp, public/landing/demo.webm, public/og.png.
+// Output: public/landing/*.webp, public/landing/demo.webm. The icons and the share
+// card come from scripts/brand-assets.mjs.
 // The student shown is the synthetic demo account below — never real data.
 
 import { chromium } from "@playwright/test";
@@ -289,48 +290,6 @@ async function clip(browser) {
   console.log("  ✓", path.relative(process.cwd(), file), `${Math.round(fs.statSync(file).size / 1024)} KB`);
 }
 
-/** 1200×630 share card (Open Graph / X), composed from the real dashboard shot. */
-async function shareCard(browser) {
-  console.log("share card");
-  const shot = fs.readFileSync(path.join(OUT, "dashboard-dark.webp")).toString("base64");
-  const font = fs.readFileSync(path.resolve("src/app/fonts/cairo-arabic-wght-normal.woff2")).toString("base64");
-  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>
-    @font-face { font-family: Cairo; src: url(data:font/woff2;base64,${font}) format("woff2"); font-weight: 200 1000; }
-    * { box-sizing: border-box; margin: 0; }
-    html { overflow: hidden; }
-    body { position: relative; width: 1200px; height: 630px; overflow: hidden; font-family: Cairo, sans-serif; color: #fff;
-      background: radial-gradient(900px 500px at 85% 0%, hsla(245,78%,62%,.55), transparent 60%),
-                  radial-gradient(700px 500px at 0% 100%, hsla(187,80%,48%,.35), transparent 60%), #0a0a0f; }
-    .text { position: absolute; right: 64px; top: 70px; width: 520px; }
-    .brand { display: flex; align-items: center; gap: 14px; font-size: 34px; font-weight: 800; }
-    .mark { width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center;
-      background: linear-gradient(135deg, hsl(245,78%,62%), hsl(187,80%,48%)); }
-    h1 { font-size: 58px; line-height: 1.25; font-weight: 900; margin-top: 44px; }
-    p { font-size: 25px; line-height: 1.7; color: rgba(255,255,255,.78); margin-top: 22px; }
-    .url { position: absolute; right: 64px; bottom: 54px; font-size: 22px; font-weight: 700; color: rgba(255,255,255,.7); direction: ltr; }
-    .shot { position: absolute; left: -150px; top: 110px; width: 720px; border-radius: 18px; overflow: hidden;
-      border: 1px solid rgba(255,255,255,.16); box-shadow: 0 40px 90px rgba(0,0,0,.6); transform: rotate(-3deg); }
-    .shot img { display: block; width: 100%; }
-  </style></head><body>
-    <div class="text">
-      <div class="brand"><span class="mark"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg></span>فطن</div>
-      <h1>اسأل عن جامعتك، وخذ الجواب من اللائحة.</h1>
-      <p>المساعد الأكاديمي لطلاب جامعة أم القرى: اللوائح، المعدل، الجدول والمذاكرة في مكان واحد.</p>
-    </div>
-    <div class="url">fatenai.web.app</div>
-    <div class="shot"><img src="data:image/webp;base64,${shot}"></div>
-  </body></html>`;
-  const context = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
-  const page = await context.newPage();
-  await page.setContent(html);
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(300);
-  const png = await page.screenshot({ type: "png" });
-  await sharp(png).png({ compressionLevel: 9, palette: false }).toFile(path.resolve("public/og.png"));
-  await context.close();
-  console.log("  ✓ public/og.png", `${Math.round(fs.statSync("public/og.png").size / 1024)} KB`);
-}
-
 const only = process.argv[2];
 // CHANNEL=chrome uses the installed Google Chrome instead of Playwright's Chromium.
 // CHROMIUM=<path> uses that browser build.
@@ -339,7 +298,6 @@ try {
   if (!only || only === "stills") await stills(browser);
   if (!only || only === "lawh") await lawh(browser);
   if (!only || only === "clip") await clip(browser);
-  if (!only || only === "og") await shareCard(browser);
 } finally {
   await browser.close();
 }

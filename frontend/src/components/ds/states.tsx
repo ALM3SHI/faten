@@ -49,7 +49,7 @@ export function EmptyState({
   return (
     <div className={cn("flex flex-col items-center gap-3 rounded-card border border-dashed border-line-strong px-6 py-10 text-center", className)}>
       <Fennec mood={mood} className="size-28" />
-      <p className="text-subheading font-semibold text-ink">{title}</p>
+      <h2 className="text-subheading font-semibold text-ink">{title}</h2>
       {text && <p className="max-w-sm text-small text-ink-muted">{text}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>

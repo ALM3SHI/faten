@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Compass, GraduationCap, RefreshCw } from "lucide-react";
+import { GraduationCap, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
@@ -108,7 +108,6 @@ export default function AdvisorPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-title font-bold flex items-center gap-3">
-              <Compass className="w-8 h-8 text-info-ink" aria-hidden />
               المرشد الأكاديمي
             </h1>
             <p className="text-ink-muted text-small mt-1 leading-6 max-w-2xl">

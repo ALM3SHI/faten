@@ -4,14 +4,15 @@ import { signIn } from "./helpers";
 // The day's sky, فطن in it, and the site's two looks.
 
 test("the sun moves over the day and says what each hour holds", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-11-15T07:30:00+03:00"));
+  await page.clock.install({ time: new Date("2026-11-15T07:30:00") }); // local: the sky reads the device clock
   await page.route("**/api/workspace", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
       json: {
         success: true,
         profile: { basic: { name: "عمر" }, goals: {}, preferences: {} },
-        transcript: null,
+        transcript: { completedCourses: [], currentCourses: [], lastUpdated: null },
         schedule: {
           schedule: [
             { course_code: "CS3301", course_name: "الذكاء الاصطناعي", day: "الأحد", start_time: "08:00", end_time: "09:40", room: "A-101" },

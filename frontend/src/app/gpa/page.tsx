@@ -20,7 +20,7 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ds/button";
-import { Calculator, TrendingUp, Target, Clock, Plus } from "lucide-react";
+import { TrendingUp, Target, Clock, Plus } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { useTranscriptStore } from "@/store/transcriptStore";
@@ -39,6 +39,8 @@ import {
 import { TranscriptDialog, groupBySemester } from "@/components/gpa/transcript-dialog";
 import { SummaryCard, RequiredToGraduateCard } from "@/components/gpa/summary-cards";
 import { EmptyTranscriptState } from "@/components/gpa/empty-state";
+import { GpaClimb } from "@/components/look/gpa-climb";
+import { feel } from "@/store/fennecStore";
 
 // ──────────────────────────────────────────────────────────────────
 // Page
@@ -143,8 +145,12 @@ export default function GPAPage() {
   ]);
 
   // ── Mutations ────────────────────────────────────────────────────
-  const setSimGrade = (code: string, grade: SelectableGrade) =>
-    setSimulatedGrades((prev) => ({ ...prev, [code]: grade }));
+  const setSimGrade = (code: string, grade: SelectableGrade) => {
+      const before = GRADE_POINTS[simulatedGrades[code] ?? "A"] ?? 0;
+      const after = GRADE_POINTS[grade] ?? 0;
+      if (after !== before) feel(after > before ? "happy" : "worried", { ms: 1400 });
+      setSimulatedGrades((prev) => ({ ...prev, [code]: grade }));
+    };
 
   const setMockField = <K extends keyof MockCourse>(
     id: string,
@@ -183,7 +189,6 @@ export default function GPAPage() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div>
               <h1 className="text-title font-bold flex items-center gap-3">
-                <Calculator className="w-8 h-8 text-info-ink" />
                 محاكي المعدل
               </h1>
             </div>
@@ -193,6 +198,8 @@ export default function GPAPage() {
             <EmptyTranscriptState />
           ) : (
             <>
+              <GpaClimb gpa={projection.projectedGpa} target={targetGpa} label="معدلك بعد هذي الدرجات" />
+
               {/* Summary cards */}
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500 delay-100 fill-mode-both [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1">
                 <SummaryCard

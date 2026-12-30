@@ -5,19 +5,7 @@ import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Upload,
-  FileText,
-  CheckCircle2,
-  AlertCircle,
-  CalendarDays,
-  Eye,
-  Trash2,
-  Clock,
-  MapPin,
-  CalendarPlus,
-  Moon,
-} from "lucide-react";
+import { Upload, FileText, CheckCircle2, AlertCircle, Eye, Trash2, Clock, MapPin, CalendarPlus, Moon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useLatch } from "@/lib/use-latch";
@@ -127,7 +115,6 @@ export default function SchedulePage() {
         <div className="flex items-center gap-4 mb-8">
           <div>
             <h1 className="text-title font-bold flex items-center gap-3">
-              <CalendarDays className="w-7 h-7 text-info-ink" />
               الجدول
             </h1>
             <p className="text-ink-muted text-small">

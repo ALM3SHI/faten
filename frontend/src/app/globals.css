@@ -253,7 +253,7 @@
   --chart-4: hsl(43 74% 66%);
   --chart-5: hsl(27 87% 67%);
 
-  /* فطن, and the land under the day's sky */
+  /* فطن, and the land under the day's sky (painted; public/look) */
   --fox-fur: #5546ea;
   --fox-fur-deep: #4032cf;
   --fox-ear: #2ad3e6;
@@ -262,9 +262,11 @@
   --fox-muzzle: #f1efff;
   --fox-lid: #4a3cdd;
   --fox-dark: #15123f;
-  --land-1: #5b4ff0;
-  --land-2: #4337d6;
-  --land-3: #3226b3;
+  --land: url(/look/land-faten.webp);
+  --land-small: url(/look/land-faten-s.webp);
+  --subjects: url(/look/subjects-faten.webp);
+  --lamp-x: 81%;
+  --lamp-y: 25%;
 
   color-scheme: light;
 }
@@ -623,6 +625,13 @@ html[data-focus] {
 .key:not(.bg-brand, .bg-primary) { --edge: color-mix(in srgb, var(--ds-line-strong) 70%, var(--ds-line)); }
 .key:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--edge); }
 
+.subject-cover { background-image: var(--subjects); background-size: 300% 300%; }
+/* a card that opens something lifts a little, and gives when pressed */
+.card-key { box-shadow: 0 4px 0 var(--ds-line); transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
+.card-key:hover { transform: translateY(-3px); box-shadow: 0 7px 0 var(--ds-line); border-color: var(--ds-line-strong); }
+.card-key:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ds-line); transition-duration: 60ms; }
+@media (prefers-reduced-motion: reduce) { .card-key, .card-key:hover, .card-key:active { transform: none; } }
+
 /* ── Looks ───────────────────────────────────────────────────────────────
    «الصحراء» (lib/look.ts): the same site in sand, clay and saffron, with a
    Sadu band. It only re-points tokens, so every page follows. */
@@ -637,7 +646,7 @@ html[data-focus] {
   --ds-info-soft: #fbe6cf; --ds-info-line: #e9bf95; --ds-info-ink: #8a3c1a;
   --ds-shadow-card: 0 1px 2px rgb(90 50 20 / 0.07); --ds-shadow-menu: 0 4px 12px rgb(90 50 20 / 0.13); --ds-shadow-dialog: 0 16px 40px rgb(90 50 20 / 0.2);
   --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #1c1236;
-  --land-1: #d99a55; --land-2: #c97f3e; --land-3: #ae6430;
+  --land: url(/look/land-desert.webp); --land-small: url(/look/land-desert-s.webp); --subjects: url(/look/subjects-desert.webp); --lamp-x: 84%; --lamp-y: 21%;
 }
 .dark[data-look="desert"] {
   --accent-text: #f3b98a;
@@ -657,5 +666,5 @@ html[data-focus] {
 /* the circle a look opens from (lib/look.ts) */
 [data-look-changing]::view-transition-old(root), [data-look-changing]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 /* The two looks as they are offered in the profile, each in its own colours. */
-.look-swatch[data-swatch="faten"] { background: linear-gradient(#2f55e8, #6a78ff 70%, #4337d6 70%); --fox-fur: #5546ea; --fox-fur-deep: #4032cf; --fox-ear: #2ad3e6; --fox-ear-deep: #5a4ff0; --fox-shade: #2a1f9e; --fox-muzzle: #f1efff; --fox-lid: #4a3cdd; --fox-dark: #15123f; }
-.look-swatch[data-swatch="desert"] { background: linear-gradient(#176f83, #f3d9a0 70%, #c97f3e 70%); --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #1c1236; }
+.look-swatch[data-swatch="faten"] { background: url(/look/land-faten-s.webp) 70% bottom / 300px no-repeat, linear-gradient(#2f55e8, #8fb4ff); --fox-fur: #5546ea; --fox-fur-deep: #4032cf; --fox-ear: #2ad3e6; --fox-ear-deep: #5a4ff0; --fox-shade: #2a1f9e; --fox-muzzle: #f1efff; --fox-lid: #4a3cdd; --fox-dark: #15123f; }
+.look-swatch[data-swatch="desert"] { background: url(/look/land-desert-s.webp) 70% bottom / 300px no-repeat, linear-gradient(#176f83, #f3e0ae); --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #1c1236; }

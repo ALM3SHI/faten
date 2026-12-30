@@ -36,6 +36,7 @@ import { useAgendaInput } from "@/lib/use-study-plan";
 import { useExamsStore } from "@/store/examsStore";
 import { taskKey, usePlanStore } from "@/store/planStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { SubjectCover } from "@/components/course/subject-cover";
 
 const ExamFormDialog = dynamic(() => import("@/components/exams/exam-form").then((m) => m.ExamFormDialog), { ssr: false });
 
@@ -76,6 +77,7 @@ export function CourseView({ code }: { code: string }) {
   return (
     <div className="space-y-6">
       <SectionTabs leaf={course.name} />
+      <SubjectCover name={course.name} code={course.code} className="h-40 rounded-card sm:h-52" />
       <PageHeader
         title={course.name}
         text={facts.join(" · ")}

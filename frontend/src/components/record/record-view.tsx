@@ -33,6 +33,8 @@ import { AdherenceCard, usePlanAdherence } from "@/components/dashboard/adherenc
 import { HighRoiCard } from "@/components/dashboard/high-roi-card";
 import { CumulativeGpaCard, GpaTrendInsight } from "@/components/dashboard/cumulative-gpa-card";
 import { AdvisorTeaser } from "@/components/record/advisor-teaser";
+import { GpaClimb } from "@/components/look/gpa-climb";
+import { buttonClass } from "@/components/ds/button";
 
 const MigrationBoundary = dynamic(() => import("@/components/dashboard/migration-boundary").then((m) => m.MigrationBoundary), { ssr: false });
 const TaskRolloverDialog = dynamic(() => import("@/components/dashboard/task-rollover-dialog").then((m) => m.TaskRolloverDialog), { ssr: false });
@@ -165,6 +167,12 @@ export function RecordView() {
         </Link>
       ) : (
         <>
+          <GpaClimb gpa={currentGpa} target={targetGpa}>
+            <Link href="/gpa" prefetch={false} className={buttonClass({ className: "border-transparent bg-white text-brand hover:bg-white/90" })}>
+              <Calculator aria-hidden /> جرّب سيناريو لدرجات هذا الفصل
+            </Link>
+          </GpaClimb>
+
           <div className="grid grid-cols-3 gap-2.5">
             <CurrentGpaKpi
               hydrated={hydrated}
@@ -189,15 +197,6 @@ export function RecordView() {
               nextHours={nextHours}
             />
           </div>
-
-          <Link
-            href="/gpa"
-            prefetch={false}
-            className="flex items-center justify-center gap-2 h-12 rounded-card bg-brand font-semibold text-on-brand motion-fast transition-colors hover:bg-brand-hover focus-ring"
-          >
-            <Calculator className="w-4 h-4" aria-hidden />
-            جرّب سيناريو لدرجات هذا الفصل
-          </Link>
 
           <AdvisorTeaser />
 

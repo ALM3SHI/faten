@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ChevronLeft,
   Flag,
-  CheckCircle2,
   Clock,
   FileText,
   Info,
@@ -18,7 +17,6 @@ import {
   Stethoscope,
   Target,
   Trophy,
-  XCircle,
 } from "lucide-react";
 import { BotMarkdown } from "@/components/bot-markdown";
 import { LessonVisual } from "@/components/tutor/lesson-visual";
@@ -31,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { count } from "@/lib/format-date";
 import { CONTEXT_LABEL, STATUS_LABEL, STATUS_TONE, pct, type AnswerPayload, type Block, type Confidence, type Lecture, type QuestionBlock, type ReportReason, type TutorState } from "@/lib/tutor";
 import { MatchInput, OrderInput } from "@/components/tutor/question-inputs";
+import { Fennec } from "@/components/fennec/fennec";
 
 /** The course around the blocks, for the ones that show where the student is in it. */
 export const CourseContext = createContext<{ lecture: Lecture; state: TutorState; onGoto: (topicId: string) => void } | null>(null);
@@ -470,7 +469,7 @@ function FeedbackCard({ block, onSlide, onReport, busy }: { block: Block } & Com
   return (
     <Card className={cn(ok ? "border-success-line bg-success-soft" : skipped ? "border-line-strong" : partial ? "border-warning-line bg-warning-soft" : "border-danger-line bg-danger-soft")}>
       <div className="flex items-center gap-2 font-bold mb-1.5">
-        {ok ? <CheckCircle2 className="w-5 h-5 text-success-ink" aria-hidden /> : <XCircle className={cn("w-5 h-5", skipped ? "text-ink-muted" : partial ? "text-warning-ink" : "text-danger-ink")} aria-hidden />}
+        <Fennec still mood={ok ? "proud" : skipped ? "neutral" : partial || block.retry ? "think" : "worried"} className="-my-1 size-12 shrink-0" />
         {ok ? "إجابة صحيحة" : skipped ? "الإجابة" : partial ? "إجابة صحيحة جزئياً" : block.retry ? "ليست بعد" : "إجابة غير صحيحة"}
       </div>
       {block.confidentError && (

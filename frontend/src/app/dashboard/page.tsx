@@ -169,7 +169,7 @@ export default function DashboardPage() {
 
         {!now ? (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" aria-busy="true">
-            <Skeleton className="h-[27rem] rounded-dialog lg:col-span-2" />
+            <Skeleton className="h-[31rem] rounded-dialog lg:col-span-2" />
             <Skeleton className="h-64 rounded-card" />
             <Skeleton className="h-40 rounded-card" />
           </div>

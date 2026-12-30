@@ -1,0 +1,18 @@
+/* A piece of the site's world: the look's sky at some hour over its painted
+   land. The same pictures and colours as «سماء يومك» (dashboard/day-sky). */
+.scene { position: relative; isolation: isolate; overflow: hidden; color: #fff; background: linear-gradient(var(--sky-1), var(--sky-2) 62%, var(--sky-3)); transition: --night 1s; }
+.stars { position: absolute; inset: 0; z-index: -3; width: 100%; height: 80%; opacity: var(--night); }
+.sun { position: absolute; z-index: -2; left: var(--sun-x); top: var(--sun-y); translate: -50% -50%; width: 4rem; height: 4rem; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff6cf, #ffc94d 60%, #ffae2b); box-shadow: 0 0 0 11px rgb(255 224 138 / 0.2), 0 0 60px 14px rgb(255 217 112 / 0.35); transition: left 1s linear, top 1s linear; }
+.sun[data-moon] { background: radial-gradient(circle at 70% 32%, transparent 0 44%, #f7f3ff 46%); box-shadow: none; filter: drop-shadow(0 0 12px rgb(255 255 255 / 0.5)); }
+/* the land keeps its shape; when the scene is narrower, the peak stays in view */
+.land { --w: max(100%, var(--land-min, 38rem)); position: absolute; z-index: -1; bottom: 0; left: clamp(100% - var(--w), 50% - 0.62 * var(--w), 0px); width: var(--w); aspect-ratio: 2112 / 600; background: var(--land) center / 100% 100%; filter: brightness(var(--light)); }
+:global([data-look="desert"]) .scene[data-band] { padding-bottom: 26px; }
+:global([data-look="desert"]) .scene[data-band] .land { bottom: 24px; }
+@media (prefers-reduced-motion: reduce) { .sun { transition: none; } }
+
+/* the climb (gpa-climb.tsx) */
+.trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.trail path { fill: none; stroke: #fff; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 1 7; vector-effect: non-scaling-stroke; }
+.climber { position: absolute; left: var(--x); top: var(--y); width: 3.75rem; translate: -50% -88%; transition: left 0.7s cubic-bezier(0.3, 1.2, 0.5, 1), top 0.7s cubic-bezier(0.3, 1.2, 0.5, 1); }
+.goal { position: absolute; left: 69.6%; top: 4%; translate: 0 -50%; }
+@media (prefers-reduced-motion: reduce) { .climber { transition: none; } }

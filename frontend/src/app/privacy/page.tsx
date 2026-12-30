@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SITE } from "@/lib/site";
 
@@ -28,7 +28,6 @@ export default function PrivacyPage() {
         </Link>
         <header className="mb-10">
           <h1 className="text-title md:text-title font-bold flex items-center gap-3 mb-3">
-            <ShieldCheck className="w-8 h-8 text-info-ink" />
             الخصوصية وشروط الاستخدام
           </h1>
           <p className="text-ink-muted">آخر تحديث: {SITE.legalUpdated}</p>
