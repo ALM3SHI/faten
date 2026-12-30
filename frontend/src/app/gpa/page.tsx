@@ -41,6 +41,7 @@ import { SummaryCard, RequiredToGraduateCard } from "@/components/gpa/summary-ca
 import { EmptyTranscriptState } from "@/components/gpa/empty-state";
 import { GpaClimb } from "@/components/look/gpa-climb";
 import { feel } from "@/store/fennecStore";
+import { PAGE } from "@/components/ds/layout";
 
 // ──────────────────────────────────────────────────────────────────
 // Page
@@ -174,25 +175,12 @@ export default function GPAPage() {
 
   // ── Render ───────────────────────────────────────────────────────
   return (
-    <div className="ds-page min-h-screen bg-canvas text-ink pb-24">
+    <div className="ds-page min-h-screen bg-canvas text-ink">
       <Navbar />
-      <div className="aurora">
-        <div className="aurora-blob blob-1 opacity-10" />
-        <div className="aurora-blob blob-2 opacity-10" />
-      </div>
-
-      <main className="container mx-auto pt-24 px-4 md:px-8">
-
-        <SectionTabs className="mb-6 max-w-6xl mx-auto" />
-        <div className="max-w-6xl mx-auto space-y-8">
-          {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div>
-              <h1 className="text-title font-bold flex items-center gap-3">
-                محاكي المعدل
-              </h1>
-            </div>
-          </div>
+      <main className={PAGE}>
+        <SectionTabs className="mb-4" />
+        <div className="space-y-8">
+          <h1 className="text-title font-extrabold">محاكي المعدل</h1>
 
           {!hasTranscript ? (
             <EmptyTranscriptState />

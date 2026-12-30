@@ -498,7 +498,7 @@ export function linkPageRefs(md: string): string {
         ? part
         : part.replace(PAGE_REF, (_m, a: string, b?: string) => {
             const label = b ? `ص ${a}–${b}` : `ص ${a}`;
-            return `[📄 ${label}](#slide-${a})`;
+            return `[${label}](#slide-${a})`;
           }),
     )
     .join("");

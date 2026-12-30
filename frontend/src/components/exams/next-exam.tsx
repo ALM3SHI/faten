@@ -1,55 +1,44 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, MapPin } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { countdown, weekdayAr, type Exam } from "@/lib/exams";
+import { countdown, EXAM_TYPE_LABELS, weekdayAr, type Exam } from "@/lib/exams";
+import { formatClock } from "@/lib/agenda";
+import { count } from "@/lib/format-date";
 import { formatExamDate } from "@/components/exams/exam-card";
 
-/** Big countdown to the next exam (ticks every 30 s). */
-export function NextExamHero({ exam }: { exam: Exam }) {
+/** How long until the next exam, in the largest unit that still says something. */
+export function timeLeft({ days, hours, minutes }: { days: number; hours: number; minutes: number }): string {
+  const d = count(days, "يوم", "أيام", "يومين");
+  const h = count(hours, "ساعة", "ساعات", "ساعتين");
+  const m = count(minutes, "دقيقة", "دقايق", "دقيقتين");
+  if (days >= 3) return d;
+  if (days > 0) return hours ? `${d} و${h}` : d;
+  if (hours > 0) return minutes ? `${h} و${m}` : h;
+  return m;
+}
+
+/** The next exam, inside the page's opening picture (ticks every 30 s). */
+export function NextExam({ exam }: { exam: Exam }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(t);
   }, []);
   const c = countdown(exam, now);
-  const units: [number, string][] = [
-    [c.days, "يوم"],
-    [c.hours, "ساعة"],
-    [c.minutes, "دقيقة"],
-  ];
+  const where = [`${weekdayAr(exam.date)} ${formatExamDate(exam.date)}`, exam.time && formatClock(exam.time), exam.location].filter(Boolean).join("، ");
   return (
-    <Card className="border shadow-card rounded-card border-info-line bg-info-soft p-6 md:p-8">
-      <div className="text-caption font-bold text-info-ink mb-2">اختبارك القادم</div>
-      <h2 className="text-heading md:text-title font-bold mb-2">{exam.subject}</h2>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-muted mb-5">
-        <span>
-          {weekdayAr(exam.date)} {formatExamDate(exam.date)}
-        </span>
-        {exam.time && (
-          <span className="flex items-center gap-1">
-            <Clock className="w-4 h-4" aria-hidden /> {exam.time}
-          </span>
-        )}
-        {exam.location && (
-          <span className="flex items-center gap-1">
-            <MapPin className="w-4 h-4" aria-hidden /> {exam.location}
-          </span>
-        )}
-      </div>
+    <div>
+      <p className="text-small text-white/90">اختبارك القادم، {EXAM_TYPE_LABELS[exam.exam_type]}</p>
+      <h2 className="text-heading font-bold">{exam.subject}</h2>
+      <p className="mt-0.5 text-small text-white/90">{where}</p>
       {c.started ? (
-        <div className="text-subheading font-bold">بدأ الاختبار — بالتوفيق! 🤲</div>
+        <p className="mt-3 text-heading font-extrabold">بدأ الاختبار، بالتوفيق</p>
       ) : (
-        <div className="flex gap-3" role="timer" aria-label={`باقي ${c.days} يوم و${c.hours} ساعة و${c.minutes} دقيقة`}>
-          {units.map(([n, label]) => (
-            <div key={label} className="min-w-[72px] rounded-card bg-surface border border-line px-3 py-2 text-center">
-              <div className="text-title font-bold font-mono leading-none">{n}</div>
-              <div className="text-caption font-bold text-ink-muted mt-1">{label}</div>
-            </div>
-          ))}
-        </div>
+        <p className="mt-3" role="timer" aria-label={`باقي ${timeLeft(c)}`}>
+          <span className="text-body">باقي </span>
+          <span className="nums text-title font-extrabold">{timeLeft(c)}</span>
+        </p>
       )}
-    </Card>
+    </div>
   );
 }

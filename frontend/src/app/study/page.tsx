@@ -13,6 +13,8 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useStudyStore, type StudyPack } from "@/store/studyStore";
 import { StudyHome } from "@/components/study/study-home";
+import { PAGE } from "@/components/ds/layout";
+import { Stage } from "@/components/look/stage";
 
 const Flashcards = dynamic(() => import("@/components/study/flashcards").then((m) => m.Flashcards), { ssr: false });
 
@@ -49,8 +51,8 @@ function StudyContent({ course, pack }: { course: string | null; pack: string | 
   return (
     <div className="ds-page min-h-screen bg-canvas text-ink pb-28" dir="rtl">
       <Navbar />
-      <main className="container mx-auto pt-24 px-4 max-w-3xl">
-        <SectionTabs className="mb-6" />
+      <main className={PAGE}>
+        <SectionTabs className="mb-4" />
         {active ? (
           <div className="space-y-5">
             <Button variant="ghost" onClick={() => setActiveId(null)} className="rounded-control gap-1.5 -ms-2 text-ink-muted hover:text-ink">
@@ -61,10 +63,7 @@ function StudyContent({ course, pack }: { course: string | null; pack: string | 
           </div>
         ) : (
           <>
-            <div className="mb-6">
-              <h1 className="text-heading md:text-title font-bold">ذاكر محاضرة</h1>
-              <p className="text-ink-muted text-small mt-1">ارفع الملف مرة وحدة، واختر: درس خطوة بخطوة أو مراجعة سريعة.</p>
-            </div>
+            <Stage art="study" title="ذاكر محاضرة" hold="book" text="ارفع الملف مرة وحدة، واختر: درس خطوة بخطوة أو مراجعة سريعة." className="mb-8" />
             {mounted ? <StudyHome onOpenPack={setActiveId} course={course} /> : null}
           </>
         )}

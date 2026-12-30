@@ -144,7 +144,7 @@ export function RequiredToGraduateCard({
   } as const;
 
   const headlineByStatus = {
-    achieved: "تجاوزت الهدف 🎯",
+    achieved: "تجاوزت الهدف",
     complete: "أكملت ساعات الخطة — الهدف لم يُدرك",
     feasible: "على المسار الصحيح",
     stretch: "هدف طموح — يتطلب أداءً ممتازاً",

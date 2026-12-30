@@ -107,7 +107,7 @@ export function LectureAbsence({ code, date, today, compact = false }: { code: s
               : "border-line-strong text-ink-muted hover:text-ink hover:bg-surface-sunken",
           )}
         >
-          {marked ? "سُجّل غياب ✓" : "غبت"}
+          {marked ? "سُجّل غياب" : "غبت"}
         </Button>
       )}
     </span>

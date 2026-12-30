@@ -15,8 +15,11 @@ import { RecordStatusNote } from "@/components/record-status-note";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { saveRecord } from "@/lib/record";
 import { safeNextPath } from "@/lib/routes";
-import { formatDay } from "@/lib/format-date";
+import { count as countNoun, formatDay } from "@/lib/format-date";
 import { Fennec } from "@/components/fennec/fennec";
+import { PAGE } from "@/components/ds/layout";
+import { Stage } from "@/components/look/stage";
+import { cn } from "@/lib/utils";
 
 // What the UI works with: the parsed transcript + optional AI analysis
 // that arrives moments later. `error` is for the local-parse failure
@@ -38,6 +41,13 @@ type UIState = (RecordView & {
   analysisQuotaHit?: boolean;
   isAnalyzing?: boolean;
 }) | { error: string } | null;
+
+/** The record as the university prints it: term after term, the latest first. */
+function byTerm<C extends { semester?: string }>(courses: C[]): { term: string; courses: C[] }[] {
+  const terms = new Map<string, C[]>();
+  for (const c of courses) terms.set(c.semester || "مكتملة", [...(terms.get(c.semester || "مكتملة") ?? []), c]);
+  return [...terms].map(([term, list]) => ({ term, courses: list })).reverse();
+}
 
 export default function TranscriptParserPage() {
   const [file, setFile] = useState<File | null>(null);
@@ -159,24 +169,19 @@ export default function TranscriptParserPage() {
   return (
     <div className="ds-page min-h-screen bg-canvas text-ink pb-20">
       <Navbar />
-      <div className="aurora">
-        <div className="aurora-blob blob-1 opacity-10" />
-        <div className="aurora-blob blob-2 opacity-10" />
-      </div>
-
-      <main className="container mx-auto pt-24 px-4 max-w-5xl">
-
-        <SectionTabs className="mb-6" />
-        <div className="flex items-center gap-4 mb-8">
-          <div>
-            <h1 className="text-title font-bold flex items-center gap-3">
-              السجل الأكاديمي
-            </h1>
-            <p className="text-ink-muted text-small">{isSaved
-                ? `سجلك محفوظ في حسابك${record.lastUpdated ? `، آخر تحديث ${formatDay(record.lastUpdated)}` : ""}. حدّثه إذا نزلت درجات جديدة.`
-                : "ارفع سجلك من البوابة الأكاديمية (PDF) ونستخرج منه موادك ودرجاتك تلقائياً."}
-            </p>
-          </div>
+      <main className={cn(PAGE, "space-y-6")}>
+        <div className="space-y-4">
+          <SectionTabs />
+          <Stage
+            art="transcript"
+            title="السجل الأكاديمي"
+            hold="scroll"
+            text={
+              isSaved
+                ? `سجلك محفوظ في حسابك${record.lastUpdated ? `، آخر تحديث ${formatDay(record.lastUpdated)}` : ""}.`
+                : "ارفع سجلك من البوابة الأكاديمية (PDF)، ونستخرج منه موادك ودرجاتك."
+            }
+          />
         </div>
 
         {!shown && !isParsing ? (
@@ -184,7 +189,6 @@ export default function TranscriptParserPage() {
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files?.[0]); }}
           >
-            <div className="aurora-blob blob-1 opacity-5 scale-150 pointer-events-none" />
             <div className="w-24 h-24 rounded-card bg-info-soft flex items-center justify-center group-hover:scale-110 transition-transform">
               <Upload className="w-10 h-10 text-info-ink" />
             </div>
@@ -301,7 +305,7 @@ export default function TranscriptParserPage() {
                     ) : (
                       <div className="space-y-4">
                         <div className="space-y-2">
-                          <span className="text-caption font-bold text-info-ink">💪 نقاط القوة:</span>
+                          <span className="text-caption font-bold text-info-ink">نقاط القوة:</span>
                           <div className="flex flex-wrap gap-2">
                             {shown.analysis?.strengths?.map((s, i) => (
                               <Badge key={`strength-${i}`} variant="outline" className="bg-success-soft text-success-ink border-success-line">{s}</Badge>
@@ -309,7 +313,7 @@ export default function TranscriptParserPage() {
                           </div>
                         </div>
                         <div className="space-y-2">
-                          <span className="text-caption font-bold text-danger-ink">⚠️ تحتاج تركيز:</span>
+                          <span className="text-caption font-bold text-danger-ink">تحتاج تركيز:</span>
                           <div className="flex flex-wrap gap-2">
                             {shown.analysis?.needs_focus?.map((w, i) => (
                               <Badge key={`focus-${i}`} variant="outline" className="bg-danger-soft text-danger-ink border-danger-line">{w}</Badge>
@@ -348,7 +352,7 @@ export default function TranscriptParserPage() {
                 </div>
 
                 <Card className="border border-line bg-surface shadow-card rounded-card overflow-hidden">
-                  <div className="p-8 border-b border-line flex items-center justify-between bg-surface-sunken">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 pb-4 sm:px-8">
                     <h3 className="font-bold flex items-center gap-2">
                       <BarChart3 className="w-5 h-5 text-info-ink" />
                       {isSaved ? "موادك المكتملة" : "المواد المكتشفة"}
@@ -367,35 +371,33 @@ export default function TranscriptParserPage() {
                       )}
                     </div>
                   </div>
-                  <div className="p-8">
-                    <div className="space-y-3">
-                      {/* A retaken course appears once per attempt (same code, other term):
-                          the key needs the position, not only the code. */}
-                      {shown.completedCourses.slice(0, 10).map((c, i) => (
-                        <div key={`${c.code}-${c.semester ?? ""}-${i}`} className="flex items-center justify-between p-4 rounded-card bg-surface-sunken border border-line">
-                          <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 rounded-control bg-surface-sunken flex items-center justify-center font-bold text-caption">
-                              {c.code}
-                            </div>
-                            <div>
-                              <h4 className="text-small font-bold">{c.nameAr || c.nameEn || c.name}</h4>
-                              <p className="text-caption text-ink-muted">{c.semester || "مكتملة"}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-6">
-                            <div className="text-center">
-                              <div className="text-caption text-ink-muted font-bold">الساعات</div>
-                              <div className="text-caption font-bold">{c.creditHours}</div>
-                            </div>
-                            <div className="w-10 h-10 rounded-control bg-info-soft border border-info-line flex items-center justify-center text-info-ink font-bold">
-                              {c.grade || "—"}
-                            </div>
-                          </div>
-                        </div>
+                  <div className="px-5 py-2 sm:px-8">
+                    <div className="space-y-8">
+                      {byTerm(shown.completedCourses).map(({ term, courses }) => (
+                        <section key={term} aria-label={term}>
+                          <h4 className="mb-3 flex items-baseline justify-between gap-3">
+                            <span className="font-bold">{term}</span>
+                            <span className="text-caption text-ink-muted">{countNoun(courses.length, "مادة", "مواد", "مادتان")}</span>
+                          </h4>
+                          <ul className="divide-y divide-line rounded-card border border-line">
+                            {/* A retaken course appears once per attempt (same code, other
+                                term): the key needs the position, not only the code. */}
+                            {courses.map((c, i) => (
+                              <li key={`${c.code}-${i}`} className="flex items-center gap-3 px-4 py-3">
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-small font-bold">{c.nameAr || c.nameEn || c.name}</p>
+                                  <p className="text-caption text-ink-muted">
+                                    <span dir="ltr">{c.code}</span> · {countNoun(c.creditHours, "ساعة", "ساعات", "ساعتان")}
+                                  </p>
+                                </div>
+                                <span dir="ltr" className="flex size-10 shrink-0 items-center justify-center rounded-control bg-info-soft font-bold text-info-ink">
+                                  {c.grade || "—"}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
                       ))}
-                      {shown.completedCourses.length > 10 && (
-                        <p className="text-center text-caption text-ink-muted pt-4">+ {shown.completedCourses.length - 10} مواد أخرى تم تحليلها بنجاح</p>
-                      )}
                     </div>
                   </div>
                 </Card>

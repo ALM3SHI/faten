@@ -24,6 +24,7 @@ const KEEP = new Set([PAGES, STATIC, ASSETS]);
 const STATIC_LIMIT = 400;
 const PAGE_TIMEOUT_MS = 4000;
 // Screens kept for offline use once a student is signed in.
+const OFFLINE_PICTURE = "/look/pages/offline-faten.webp";
 const OFFLINE_PATHS = ["/dashboard/", "/time/", "/schedule/", "/locations/", "/record/"];
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -76,11 +77,12 @@ async function networkFirst(req) {
 function offlinePage() {
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>غير متصل — فطن</title>
-<style>body{font-family:system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f7fb;color:#16161d}
-@media (prefers-color-scheme:dark){body{background:#0a0a0f;color:#ececf1}}main{max-width:28rem;padding:1.5rem;text-align:center;line-height:1.8}
-a{color:#4f46e5;font-weight:600}</style></head><body><main><h1>أنت غير متصل</h1>
-<p>هذه الصفحة لم تُفتح من قبل على هذا الجهاز، فلا نسخة محفوظة منها.</p>
-<p>تعمل بلا اتصال: <a href="/time/">وقتي</a> · <a href="/schedule/">الجدول</a> · <a href="/locations/">الخريطة</a></p></main></body></html>`;
+<style>*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;padding:1rem;background:#fafafc;color:#fff}
+main{width:100%;max-width:56rem;min-height:27rem;border-radius:1.25rem;padding:2rem;line-height:1.8;background:linear-gradient(to left,rgb(18 14 66/.6),rgb(18 14 66/.1)),url(${OFFLINE_PICTURE}) left bottom/cover #4f53a6}
+h1{margin:0;font-size:1.75rem}p{margin:.4rem 0 1.2rem;max-width:24rem}a{display:inline-block;margin:0 0 .5rem .5rem;padding:.5rem 1.1rem;border-radius:.75rem;background:#fff;color:#4235d4;font-weight:700;text-decoration:none}
+@media (max-width:640px){main{background-size:auto 62%;padding:1.5rem}}@media (prefers-color-scheme:dark){body{background:#0a0a0f}}</style></head><body><main><h1>أنت غير متصل</h1>
+<p>انقطع الجسر بينا وبين النت، وهذي الصفحة ما فتحتها من قبل على جهازك. اللي تحت يشتغل بدون نت.</p>
+<a href="/time/">وقتي</a><a href="/schedule/">الجدول</a><a href="/locations/">الخريطة</a></main></body></html>`;
   return new Response(html, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
@@ -156,9 +158,11 @@ async function warm() {
       /* offline or a page failed: the rest still warm */
     }
   }
-  // The map image is large: keep it once, for the offline map.
+  // Large pictures, kept once: the map, and the offline page's own.
   const assets = await caches.open(ASSETS);
-  if (!(await assets.match("/base-map.webp"))) await assets.add("/base-map.webp").catch(() => undefined);
+  for (const file of ["/base-map.webp", OFFLINE_PICTURE]) {
+    if (!(await assets.match(file))) await assets.add(file).catch(() => undefined);
+  }
 }
 
 self.addEventListener("push", (event) => {

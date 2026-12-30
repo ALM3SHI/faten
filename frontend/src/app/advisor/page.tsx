@@ -35,8 +35,11 @@ import {
 } from "@/lib/advisor";
 import { toast } from "@/lib/toast";
 import { useTranscriptStore } from "@/store/transcriptStore";
-import { EmptyState } from "@/components/ds/states";
-import { buttonClass } from "@/components/ds/button";
+import { EmptyState, ErrorState } from "@/components/ds/states";
+import { Button as DsButton, buttonClass } from "@/components/ds/button";
+import { PAGE } from "@/components/ds/layout";
+import { Stage } from "@/components/look/stage";
+import { cn } from "@/lib/utils";
 
 type Status = "loading" | "ready" | "error";
 
@@ -101,39 +104,40 @@ export default function AdvisorPage() {
   const otherEdition = run?.curriculum_fit?.verdict === "other_edition" || run?.curriculum_fit?.verdict === "mismatch";
 
   return (
-    <div className="ds-page min-h-screen bg-canvas text-ink pb-28" dir="rtl">
+    <div className="ds-page min-h-screen bg-canvas text-ink" dir="rtl">
       <Navbar />
-      <main className="container mx-auto pt-24 px-4 max-w-4xl space-y-6">
-        <SectionTabs />
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-title font-bold flex items-center gap-3">
-              المرشد الأكاديمي
-            </h1>
-            <p className="text-ink-muted text-small mt-1 leading-6 max-w-2xl">
-              ماذا تسجّل الفصل القادم، ومتى تتخرج، وما المخاطر — محسوبة من خطتك الرسمية وسجلك، مع توضيح كل ما هو غير مؤكد.
-            </p>
-          </div>
-          {status === "ready" && (
-            <div className="flex gap-2">
-              {run && (
-                <Button variant="outline" onClick={() => setEditing((v) => !v)} className="rounded-card h-11">
-                  {editing ? "إخفاء الإعدادات" : "بياناتك وأهدافك"}
-                </Button>
-              )}
-              <Button onClick={analyze} disabled={busy} className="rounded-card h-11 bg-brand hover:bg-brand-hover text-on-brand gap-2">
-                <RefreshCw className={`w-4 h-4 ${busy ? "animate-spin" : ""}`} aria-hidden />
-                {run ? "أعد التحليل" : "حلّل وضعي"}
-              </Button>
-            </div>
-          )}
+      <main className={cn(PAGE, "space-y-6")}>
+        <div className="space-y-4">
+          <SectionTabs />
+          <Stage
+            art="advisor"
+            title="المرشد الأكاديمي"
+            hold="telescope"
+            text={
+              run && planOk
+                ? `المسار المقترح: ${STRATEGY_LABEL[run.recommended_strategy]}. تخرّجك المحسوب ${run.scenarios[run.recommended_strategy].graduation_label ?? "غير محدد"}.`
+                : "وش تسجّل الفصل القادم، ومتى تتخرج، ووش المخاطر. محسوبة من خطتك الرسمية وسجلك."
+            }
+          >
+            {status === "ready" && (
+              <div className="flex flex-wrap gap-2">
+                <DsButton onClick={analyze} loading={busy} className="border-transparent text-brand">
+                  {!busy && <RefreshCw aria-hidden />}
+                  {run ? "أعد التحليل" : "حلّل وضعي"}
+                </DsButton>
+                {run && (
+                  <DsButton variant="quiet" onClick={() => setEditing((v) => !v)} className="border-white/40 text-white hover:bg-white/15">
+                    {editing ? "إخفاء الإعدادات" : "بياناتك وأهدافك"}
+                  </DsButton>
+                )}
+              </div>
+            )}
+          </Stage>
         </div>
 
         {status === "loading" && <div className="h-48 rounded-card bg-surface-sunken animate-pulse" aria-busy="true" />}
         {status === "error" && (
-          <Card className="border border-line bg-surface shadow-card rounded-card p-8 text-center text-small">
-            تعذّر تحميل المرشد. تأكد من اتصالك ثم حدّث الصفحة.
-          </Card>
+          <ErrorState title="ما قدرنا نفتح المرشد" onRetry={() => window.location.reload()} />
         )}
 
         {status === "ready" && editing && (
@@ -169,7 +173,22 @@ export default function AdvisorPage() {
                 </Button>
               </p>
             )}
-            <Card className="border border-line bg-surface shadow-card rounded-card p-5 md:p-6 space-y-4">
+            <PanelTabs
+              label="المرشد الأكاديمي"
+              defaultValue="status"
+              tabs={[
+                {
+                  value: "status",
+                  label: "وضعك",
+                  content: (
+            <Card className="space-y-6 border-0 bg-transparent p-0 shadow-none">
+              {run.summary && (
+                <div className="space-y-2">
+                  <h2 className="text-heading font-bold">وش أسوي؟</h2>
+                  <p className="text-body">{run.summary.what}</p>
+                  {run.summary.next_steps.length > 0 && <p className="text-small text-ink-muted">{run.summary.next_steps.join(" ")}</p>}
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-4 text-center">
                 <Stat label="التخصص" value={run.program.name} hint={`خطة ${VERIFICATION_LABEL[run.curriculum.verification]}`} />
                 <Stat
@@ -233,29 +252,22 @@ export default function AdvisorPage() {
               <StandingCard run={run} />
               {run.summary && (
                 <details className="text-small">
-                  <summary className="cursor-pointer font-bold">الخلاصة في ست نقاط</summary>
+                  <summary className="focus-ring cursor-pointer rounded-control py-1 font-bold">ليش هذا المسار؟</summary>
                   <dl className="mt-2 space-y-2 leading-7">
-                    <dt className="font-bold">ماذا أفعل؟</dt>
-                    <dd>{run.summary.what}</dd>
-                    <dt className="font-bold">لماذا؟</dt>
+                    <dt className="font-bold">السبب</dt>
                     <dd>{run.summary.why.join(" ")}</dd>
-                    <dt className="font-bold">ماذا لو اخترت غيره؟</dt>
+                    <dt className="font-bold">لو اخترت غيره</dt>
                     <dd>{run.summary.alternatives.join(" ")}</dd>
-                    <dt className="font-bold">الأثر على معدلي وتخرجي</dt>
+                    <dt className="font-bold">الأثر على معدلك وتخرجك</dt>
                     <dd>{run.summary.effect.join(" ")}</dd>
-                    <dt className="font-bold">ما غير المؤكد؟</dt>
+                    <dt className="font-bold">اللي مو مؤكد</dt>
                     <dd>{run.summary.uncertain.join(" ")}</dd>
-                    <dt className="font-bold">الخطوة التالية</dt>
-                    <dd>{run.summary.next_steps.join(" ")}</dd>
                   </dl>
                 </details>
               )}
             </Card>
-
-            <PanelTabs
-              label="المرشد الأكاديمي"
-              defaultValue="next"
-              tabs={[
+                  ),
+                },
                 { value: "next", label: "الفصل القادم", content: planOk ? <NextTermPanel run={run} /> : <Withheld text={run.withheld_reason} /> },
                 { value: "paths", label: "مسارات التخرج", content: planOk ? <ScenariosPanel run={run} /> : <Withheld text={run.withheld_reason} /> },
                 { value: "risks", label: "المخاطر والبيانات", content: <RisksPanel run={run} /> },

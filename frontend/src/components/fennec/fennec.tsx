@@ -52,7 +52,7 @@ export function Fennec({ mood, still = false, className }: { mood?: Mood; /** No
   }, [still]);
 
   return (
-    <svg ref={ref} viewBox="0 0 240 240" data-mood={mood ?? (still ? "neutral" : shared)} className={cn(css.fox, className)} aria-hidden>
+    <svg ref={ref} viewBox="0 0 240 240" data-mood={mood ?? (still ? "neutral" : shared)} className={cn("block", css.fox, className)} aria-hidden>
       <defs>
         <linearGradient id={`${id}fur`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="var(--fox-fur)" />

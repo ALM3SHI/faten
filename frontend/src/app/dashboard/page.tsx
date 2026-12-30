@@ -50,6 +50,8 @@ import { AgenticInterventionBanner, InterventionDialogContent } from "@/componen
 import { usePlanAdherence } from "@/components/dashboard/adherence";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
 import { useWelcomeTour } from "@/components/onboarding/use-welcome-tour";
+import { PAGE } from "@/components/ds/layout";
+import { cn } from "@/lib/utils";
 
 const TaskRolloverDialog = dynamic(() => import("@/components/dashboard/task-rollover-dialog").then((m) => m.TaskRolloverDialog), { ssr: false });
 // Only first-time visitors (or a replay from the profile page) load the tour.
@@ -121,7 +123,7 @@ export default function DashboardPage() {
     <div className="ds-page min-h-screen bg-canvas text-ink">
       <Navbar />
 
-      <main className="container mx-auto max-w-6xl space-y-6 px-4 pt-24 pb-24 md:px-8">
+      <main className={cn(PAGE, "space-y-6")}>
         <header className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h1 className="text-title font-bold text-balance">{greeting}</h1>

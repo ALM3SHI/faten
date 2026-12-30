@@ -1,6 +1,6 @@
 /* فطن. Colours come from the theme (globals.css, --fox-*); every part that
    moves is its own group, so a mood is only a set of transforms. */
-.fox { overflow: visible; display: block; }
+.fox { overflow: visible; }
 .fox * { transform-box: view-box; }
 .ear { transition: transform 0.45s cubic-bezier(0.3, 1.7, 0.5, 1); }
 .start { transform-origin: 80px 136px; transform: rotate(-4deg); }

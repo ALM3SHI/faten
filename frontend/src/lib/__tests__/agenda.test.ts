@@ -64,7 +64,8 @@ describe("agenda", () => {
     expect(formatClock("09:00")).toBe("9:00 ص");
     expect(formatClock("00:30")).toBe("12:30 ص");
     expect(roomHref("قاعة 12")).toBe("/locations?target=Room_12");
-    expect(roomHref("3B-112")).toBe("/locations");
+    // another building's code never opens this plan's room of the same number
+    for (const code of ["3B-112", "C-015", "A-101"]) expect(roomHref(code)).toBe(`/locations?room=${code}`);
     expect(roomHref(undefined)).toBe("/locations");
   });
 });

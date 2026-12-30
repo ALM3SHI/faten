@@ -63,11 +63,11 @@ export function CumulativeGpaCard({
           )}
         >
           {badgeStatus === "achieved"
-            ? "تجاوزت الهدف 🎯"
+            ? "تجاوزت الهدف"
             : badgeStatus === "feasible"
-              ? "على المسار الصحيح 🎯"
+              ? "على المسار الصحيح"
               : badgeStatus === "stretch"
-                ? "يحتاج مجهوداً 💪"
+                ? "يحتاج مجهود"
                 : badgeStatus === "impossible"
                   ? `غير قابل بـ ${nextHours} ساعة`
                   : "حدد هدفك"}

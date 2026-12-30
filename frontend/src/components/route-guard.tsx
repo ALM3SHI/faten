@@ -2,9 +2,14 @@
 
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Loading, Skeleton } from "@/components/ds/states";
+import { ErrorState, Loading, Skeleton } from "@/components/ds/states";
+import { Navbar } from "@/components/navbar";
 import { useAuth } from "@/components/auth-provider";
+import { useWorkspaceMissing } from "@/lib/workspace-missing";
 import { isProtectedPath, normalizePath, safeNextPath } from "@/lib/routes";
+
+/** Pages that read the record or the timetable: empty, they would ask for an upload. */
+const NEEDS_RECORD = new Set(["/dashboard", "/time", "/course", "/schedule", "/attendance", "/record", "/gpa", "/transcript", "/advisor"]);
 
 /**
  * Keeps signed-out visitors away from pages that only make sense with an
@@ -13,6 +18,7 @@ import { isProtectedPath, normalizePath, safeNextPath } from "@/lib/routes";
  */
 export function RouteGuard({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
+  const missing = useWorkspaceMissing((s) => s.missing);
   const pathname = usePathname();
   const router = useRouter();
   const needsAuth = isProtectedPath(pathname);
@@ -46,6 +52,20 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
           <Skeleton className="h-56 rounded-card" />
         </div>
       </Loading>
+    );
+  }
+  if (needsAuth && missing && NEEDS_RECORD.has(normalizePath(pathname))) {
+    return (
+      <div className="ds-page min-h-screen bg-canvas text-ink">
+        <Navbar />
+        <main className="container mx-auto max-w-3xl px-4 pt-32">
+          <ErrorState
+            title="ما قدرنا نجيب بياناتك"
+            text="الخادم ما رد علينا. سجلك وجدولك محفوظين في حسابك، ما تحتاج ترفعهم مرة ثانية."
+            onRetry={() => window.location.reload()}
+          />
+        </main>
+      </div>
     );
   }
   return <>{children}</>;

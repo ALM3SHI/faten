@@ -49,8 +49,8 @@ export function graduationProgress({ planHours, earnedHours, currentHours }: Gra
 }
 
 export function termsLeftLabel(p: GraduationProgress): string {
-  if (p.remaining === 0) return "أكملت ساعات خطتك 🎓";
-  if (p.graduatesThisTerm) return "تتخرج بإذن الله بنهاية هذا الفصل 🎓";
+  if (p.remaining === 0) return "أكملت ساعات خطتك";
+  if (p.graduatesThisTerm) return "تتخرج بإذن الله بنهاية هذا الفصل";
   const { min, max } = p.termsLeft;
   const word = (n: number) => (n === 1 ? "فصل واحد" : n === 2 ? "فصلين" : `${n} فصول`);
   return min === max ? `باقي ${word(min)} بعد هذا الفصل تقريباً` : `باقي ${min}–${max} فصول بعد هذا الفصل تقريباً`;

@@ -5,7 +5,6 @@ import { Button as DsButton } from "@/components/ds/button";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Flag, Loader2, MessageSquareQuote, Search, Star, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
-import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +16,8 @@ import { api, fetchWithAuth } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { SubjectCover } from "@/components/course/subject-cover";
+import { PAGE } from "@/components/ds/layout";
+import { Stage } from "@/components/look/stage";
 
 // ── Types mirrored from backend/services/community.py ────────────────
 type RatingKey = "difficulty" | "workload" | "usefulness";
@@ -221,21 +222,12 @@ function Shell({ children, onBack }: { children: React.ReactNode; onBack: () => 
   return (
     <div className="ds-page min-h-screen bg-canvas text-ink pb-20" dir="rtl">
       <Navbar />
-      <main className="container mx-auto pt-24 px-4 max-w-5xl">
-        <SectionTabs className="mb-6" />
-        <div className="flex items-center gap-4 mb-8">
-          <Button variant="ghost" size="icon" onClick={onBack} aria-label="رجوع" className="rounded-control border border-line bg-surface shadow-card">
-            <ArrowRight className="w-5 h-5" />
+      <main className={cn(PAGE, "space-y-8")}>
+        <Stage art="reviews" title="تقييمات المواد" text="وش قالوا عنها اللي درسوها قبلك." hold="telescope">
+          <Button onClick={onBack} className="border-transparent bg-white text-brand">
+            <ArrowRight className="size-4" aria-hidden /> رجوع
           </Button>
-          <div>
-            <h1 className="text-title font-bold flex items-center gap-3">
-              تقييمات المواد
-            </h1>
-            <p className="text-ink-muted text-small">
-              تقييمات ونصائح من طلاب المادة كما في سجلّاتهم الأكاديمية — قبل ما تسجّل، اعرف وش ينتظرك.
-            </p>
-          </div>
-        </div>
+        </Stage>
         {children}
       </main>
     </div>

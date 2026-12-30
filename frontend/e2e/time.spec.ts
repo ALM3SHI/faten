@@ -16,7 +16,7 @@ test("«وقتي» shows the week and records an absence from the lecture", asyn
   const lecture = page.getByText(/^محاضرة\s*الذكاء الاصطناعي/);
   await expect(lecture).toBeVisible();
   await page.getByRole("button", { name: "غبت" }).click();
-  await expect(page.getByRole("button", { name: "سُجّل غياب ✓" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "سُجّل غياب" })).toBeVisible();
   await expect(page.getByText(/الغياب 1 من/)).toBeVisible();
 
   // the same record the attendance page reads

@@ -15,21 +15,25 @@ import {
   LONG_BREAK_OPTIONS,
   DAY_OFF_OPTIONS,
 } from "./preferenceOptions";
+import { createPortal } from "react-dom";
 
 /**
  * Smart Preferences Modal — controlled by Profile page draft state (Phase 4B.4).
- * Changes apply to the server only when the user clicks "حفظ التغييرات" on /profile.
+ * On /profile the changes wait for that page's save bar; elsewhere they are saved as they are made.
  */
 export function SmartPreferencesModal({
   isOpen,
   onClose,
   preferences,
   onPreferencesChange,
+  note = "تنحفظ اختياراتك على طول.",
 }: {
   isOpen: boolean;
   onClose: () => void;
   preferences: ProfilePreferences;
   onPreferencesChange: (patch: Partial<ProfilePreferences>) => void;
+  /** Where the choices go: on /profile they wait for its save bar. */
+  note?: string;
 }) {
 
   // Lock background scroll while the modal is open and wire Esc to close.
@@ -47,7 +51,9 @@ export function SmartPreferencesModal({
     };
   }, [isOpen, onClose]);
 
-  return (
+  // On the body: inside the page an animated parent becomes what «fixed» is
+  // measured from, and the backdrop left strips of the page uncovered.
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <>
@@ -176,7 +182,7 @@ export function SmartPreferencesModal({
             {/* Footer */}
             <div className="flex items-center justify-between gap-3 p-5 border-t border-line bg-surface-sunken shrink-0">
               <p className="text-caption text-ink-muted">
-                التغييرات تُطبَّق على حسابك عند الضغط على «حفظ التغييرات» في صفحة الملف.
+                {note}
               </p>
               <Button
                 onClick={onClose}
@@ -189,7 +195,8 @@ export function SmartPreferencesModal({
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 

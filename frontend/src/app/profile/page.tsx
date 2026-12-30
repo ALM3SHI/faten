@@ -42,6 +42,9 @@ import { cn } from "@/lib/utils";
 import { count, formatDay } from "@/lib/format-date";
 import { profileWithRecord } from "@/lib/record";
 import { LookCard } from "@/components/profile/look-card";
+import { PAGE } from "@/components/ds/layout";
+import { Stage } from "@/components/look/stage";
+import { Button as DsButton } from "@/components/ds/button";
 
 type ProfileDraft = {
   basic: ProfileBasic;
@@ -107,6 +110,12 @@ export default function ProfilePage() {
   const hasSchedule = scheduleSlots > 0;
 
   const handleSave = () => {
+    const { targetGpa } = draft.goals;
+    if (targetGpa < 0 || targetGpa > 4) {
+      toast.error("المعدل المستهدف من 0 إلى 4.00.");
+      document.getElementById("profile-target")?.focus();
+      return;
+    }
     setBasic({ ...draft.basic });
     setGoals({ ...draft.goals });
     setPreferences({ ...draft.preferences });
@@ -123,37 +132,21 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="ds-page min-h-screen bg-canvas text-ink pb-20">
+    <div className="ds-page min-h-screen bg-canvas text-ink">
       <Navbar />
-      <div className="aurora">
-        <div className="aurora-blob blob-1 opacity-10" />
-        <div className="aurora-blob blob-2 opacity-10" />
-      </div>
-
-      <main className="container mx-auto pt-24 px-4 max-w-4xl">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-title font-bold mb-2">الملف الشخصي</h1>
-            <p className="text-ink-muted">قم بإعداد بياناتك للحصول على أفضل تجربة</p>
-          </div>
-          <div className="flex gap-3">
-            <Button
-              variant="destructive"
-              onClick={async () => {
-                // logoutAndPurge wipes every persisted Zustand slot
-                // (profile, transcript, schedule, plan, chat history)
-                // AND localStorage/sessionStorage before forcing a hard
-                // navigation to /login — guarantees the next user on
-                // this browser starts clean. See lib/auth-utils.ts.
-                await logoutAndPurge("/login");
-              }}
-              className="rounded-card gap-2"
-            >
-              <LogOut className="w-4 h-4" />
-              خروج
-            </Button>
-          </div>
-        </div>
+      <main className={cn(PAGE, "space-y-6")}>
+        <Stage
+          art="profile"
+          title="الملف الشخصي"
+          text={[draft.basic.name, draft.basic.major].filter(Boolean).join("، ") || "اكتب بياناتك مرة وحدة، ويقرأ منها الموقع كله."}
+        >
+          {/* logoutAndPurge wipes every saved slot and the browser's own storage
+              before a hard navigation to /login, so the next user on this
+              browser starts clean (lib/auth-utils.ts). */}
+          <DsButton variant="quiet" onClick={() => void logoutAndPurge("/login")} className="border-white/40 text-white hover:bg-white/15">
+            <LogOut aria-hidden /> خروج
+          </DsButton>
+        </Stage>
 
         <PageTabs
           label="أقسام الملف الشخصي"
@@ -384,6 +377,9 @@ export default function ProfilePage() {
                   id="profile-target"
                   type="number"
                   step="0.01"
+                  min={0}
+                  max={4}
+                  aria-invalid={draft.goals.targetGpa > 4 || undefined}
                   value={draft.goals.targetGpa}
                   onChange={(e) => {
                     setDraft((d) => ({
@@ -494,6 +490,7 @@ export default function ProfilePage() {
           onClose={() => setIsPrefsOpen(false)}
           preferences={draft.preferences}
           onPreferencesChange={handlePreferencesChange}
+          note="تنحفظ مع باقي ملفك إذا ضغطت «حفظ التغييرات»."
         />
       )}
     </div>

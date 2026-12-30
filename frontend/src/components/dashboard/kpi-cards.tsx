@@ -23,8 +23,8 @@ import type { GraduationProgress } from "@/lib/graduation";
 /** "11% · باقي ~7–8 فصول" for the hours tile; the dialog has the full summary. */
 function hoursHint(g: GraduationProgress | null): string {
   if (!g) return "حدّد ساعات خطتك من الملف الشخصي";
-  if (g.remaining === 0) return "أكملت ساعات خطتك 🎓";
-  if (g.graduatesThisTerm) return `${g.percent}% · تتخرج هذا الفصل 🎓`;
+  if (g.remaining === 0) return "أكملت ساعات خطتك";
+  if (g.graduatesThisTerm) return `${g.percent}% · تتخرج هذا الفصل`;
   const { min, max } = g.termsLeft;
   // "7 إلى 8" rather than "7–8": a dash between numbers flips in RTL text.
   const terms = min === max ? `${min}` : `${min} إلى ${max}`;
@@ -165,7 +165,7 @@ export function EarnedHoursKpi({
 }
 
 function targetHint(status: TargetCalloutStatus, required: number, expected: number | null): string {
-  if (status === "achieved") return "تجاوزت هدفك 🎯";
+  if (status === "achieved") return "تجاوزت هدفك";
   if (status === "impossible") return "صعب الفصل القادم — شوف الخيارات";
   if (status === "feasible" || status === "stretch") return `تحتاج ${required.toFixed(2)} الفصل القادم`;
   return expected != null ? `المتوقع ${expected.toFixed(2)}` : "حدّد هدفك";

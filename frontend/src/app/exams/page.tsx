@@ -11,9 +11,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Plus } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
-import { Button } from "@/components/ui/button";
 import { ExamCard, formatExamDate } from "@/components/exams/exam-card";
-import { NextExamHero } from "@/components/exams/next-exam";
+import { NextExam } from "@/components/exams/next-exam";
 import { ExamStudyPlanCard } from "@/components/exams/study-plan";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useLatch } from "@/lib/use-latch";
@@ -23,7 +22,9 @@ import { toggleSession } from "@/lib/study-session";
 import { useDailyMinutes, useStudyPlan } from "@/lib/use-study-plan";
 import { useExamsStore } from "@/store/examsStore";
 import { useProfileStore } from "@/store/profileStore";
-import { EmptyState } from "@/components/ds/states";
+import { PAGE } from "@/components/ds/layout";
+import { Stage } from "@/components/look/stage";
+import { cn } from "@/lib/utils";
 import { Button as DsButton } from "@/components/ds/button";
 
 const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
@@ -67,42 +68,23 @@ export default function ExamsPage() {
   };
 
   return (
-    <div className="ds-page min-h-screen bg-canvas text-ink pb-28" dir="rtl">
+    <div className="ds-page min-h-screen bg-canvas text-ink" dir="rtl">
       <Navbar />
-      <main className="container mx-auto pt-24 px-4 max-w-4xl space-y-6">
-        <SectionTabs />
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-title font-bold flex items-center gap-3">
-              الاختبارات
-            </h1>
-            <p className="text-ink-muted text-small mt-1">
-              مواعيد اختباراتك، كم باقي لكل واحد، وخطة مذاكرة موزعة قبلها. تقدر تسأل فطن: «متى اختباري الجاي؟»
-            </p>
-          </div>
-          <Button onClick={openNew} className="rounded-card h-11 bg-brand hover:bg-brand-hover text-on-brand gap-2">
-            <Plus className="w-4 h-4" aria-hidden />
-            إضافة اختبار
-          </Button>
+      <main className={cn(PAGE, "space-y-8")}>
+        <div className="space-y-4">
+          <SectionTabs />
+          <Stage art="exams" title="الاختبارات" hold="hourglass" text={upcoming.length === 0 && mounted ? "أضف مواعيدك، وأنا أحسب لك كم باقي وأوزّع مراجعتك قبلها." : undefined}>
+            {mounted && upcoming.length > 0 && <NextExam exam={upcoming[0]} />}
+            <DsButton onClick={openNew} className="mt-5 border-transparent text-brand">
+              <Plus aria-hidden /> إضافة اختبار
+            </DsButton>
+          </Stage>
         </div>
 
         {!mounted ? (
           <div className="h-48 rounded-card bg-surface-sunken animate-pulse" />
-        ) : upcoming.length === 0 ? (
-          <EmptyState
-            mood="happy"
-            title="ما في اختبارات قادمة"
-            text="أضف مواعيد اختباراتك من جدول الاختبارات الرسمي — أو قلها لفطن في الدردشة وبيسجّلها لك."
-            action={
-              <DsButton variant="primary" onClick={openNew}>
-                <Plus aria-hidden /> أضف أول اختبار
-              </DsButton>
-            }
-          />
-        ) : (
+        ) : upcoming.length === 0 ? null : (
           <>
-            <NextExamHero exam={upcoming[0]} />
-
             {conflicts.length > 0 && (
               <div role="alert" className="space-y-2">
                 {conflicts.map((c) => (
@@ -124,10 +106,10 @@ export default function ExamsPage() {
             )}
 
             <section aria-labelledby="upcoming-title" className="space-y-3">
-              <h2 id="upcoming-title" className="text-subheading font-bold">
-                القادمة ({upcoming.length})
+              <h2 id="upcoming-title" className="text-heading font-bold">
+                كل اختباراتك
               </h2>
-              <ul className="space-y-3">
+              <ul className="divide-y divide-line rounded-card border border-line bg-surface">
                 {upcoming.map((e) => (
                   <ExamCard
                     key={e.id}
@@ -158,9 +140,9 @@ export default function ExamsPage() {
         )}
 
         {mounted && past.length > 0 && (
-          <details className="rounded-card border border-line p-4">
-            <summary className="cursor-pointer font-bold text-small">اختبارات سابقة ({past.length})</summary>
-            <ul className="space-y-3 mt-3">
+          <details className="rounded-card border border-line bg-surface">
+            <summary className="focus-ring cursor-pointer rounded-card px-5 py-4 font-bold">اختبارات سابقة ({past.length})</summary>
+            <ul className="mt-3 divide-y divide-line border-t border-line">
               {past.map((e) => (
                 <ExamCard
                   key={e.id}

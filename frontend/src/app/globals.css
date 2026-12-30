@@ -90,6 +90,7 @@
   --color-warning-soft: var(--ds-warning-soft);
   --color-warning-line: var(--ds-warning-line);
   --color-warning-ink: var(--ds-warning-ink);
+  --color-lamp: var(--lamp);
   --color-danger-soft: var(--ds-danger-soft);
   --color-danger-line: var(--ds-danger-line);
   --color-danger-ink: var(--ds-danger-ink);
@@ -262,6 +263,7 @@
   --fox-muzzle: #f1efff;
   --fox-lid: #4a3cdd;
   --fox-dark: #15123f;
+  --lamp: #d98a12;
   --land: url(/look/land-faten.webp);
   --land-small: url(/look/land-faten-s.webp);
   --subjects: url(/look/subjects-faten.webp);

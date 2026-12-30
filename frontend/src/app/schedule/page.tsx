@@ -4,8 +4,7 @@ import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Upload, FileText, CheckCircle2, AlertCircle, Eye, Trash2, Clock, MapPin, CalendarPlus, Moon } from "lucide-react";
+import { Upload, FileText, AlertCircle, Eye, Trash2, CalendarPlus, Moon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useLatch } from "@/lib/use-latch";
@@ -17,6 +16,9 @@ import { buildScheduleIcs, downloadIcs } from "@/lib/ics";
 import { dateOfWeekday, prayerDuringLecture, prayerTimesFor, toMinutes, type PrayerTime } from "@/lib/prayer-times";
 import { toast } from "@/lib/toast";
 import { count, formatDayTime } from "@/lib/format-date";
+import { PAGE } from "@/components/ds/layout";
+import { Stage } from "@/components/look/stage";
+import { formatClock } from "@/lib/agenda";
 
 const PRAYER_PREF_KEY = "uqu_show_prayers";
 
@@ -109,20 +111,19 @@ export default function SchedulePage() {
     <div className="ds-page min-h-screen bg-canvas text-ink pb-20" dir="rtl">
       <Navbar />
 
-      <main className="container mx-auto pt-24 px-4 max-w-6xl">
-
-        <SectionTabs className="mb-6" />
-        <div className="flex items-center gap-4 mb-8">
-          <div>
-            <h1 className="text-title font-bold flex items-center gap-3">
-              الجدول
-            </h1>
-            <p className="text-ink-muted text-small">
-              {slotsToRender.length > 0
-                ? "محاضراتك المحفوظة. ارفع جدول جديد إذا تغيّرت."
-                : "ارفع جدول المحاضرات (PDF)، ونقراه ونحفظه لك."}
-            </p>
-          </div>
+      <main className={cn(PAGE, "space-y-6")}>
+        <div className="space-y-4">
+          <SectionTabs />
+          <Stage
+            art="schedule"
+            title="الجدول"
+            hold="satchel"
+            text={
+              slotsToRender.length > 0
+                ? `${count(slotsToRender.length, "محاضرة محفوظة", "محاضرات محفوظة", "محاضرتان محفوظتان")}${lastUpdated ? `، آخر تحديث ${formatDayTime(lastUpdated)}` : ""}.`
+                : "ارفع جدول المحاضرات (PDF)، ونقراه ونحفظه لك."
+            }
+          />
         </div>
 
         {/* Upload card OR loading state OR result */}
@@ -133,20 +134,9 @@ export default function SchedulePage() {
         ) : parseState.kind === "error" ? (
           <ErrorCard message={parseState.message} onRetry={handleReset} />
         ) : (
-          <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4">
+          <div className="space-y-6">
             {/* Re-upload affordance + meta */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <Badge variant="outline" className="bg-success-soft text-success-ink border-success-line">
-                  <CheckCircle2 className="w-3 h-3 mr-1" />
-                  {count(slotsToRender.length, "محاضرة محفوظة", "محاضرات محفوظة")}
-                </Badge>
-                {lastUpdated && (
-                  <span className="text-caption text-ink-muted">
-                    آخر تحديث: {formatDayTime(lastUpdated)}
-                  </span>
-                )}
-              </div>
+            <div>
               <div className="flex flex-wrap gap-x-2 gap-y-4 lg:gap-2">
                 <Button
                   variant="outline"
@@ -283,7 +273,7 @@ function LoadingCard() {
         <Eye className="w-8 h-8 text-info-ink absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse" />
       </div>
       <div className="space-y-2">
-        <h2 className="text-heading font-bold">⏳ جاري قراءة أوقات المحاضرات بالذكاء البصري...</h2>
+        <h2 className="text-heading font-bold">جاري قراءة أوقات المحاضرات بالذكاء البصري...</h2>
         <p className="text-ink-muted">نمرّر الجدول على نموذج بصري متعدد الوسائط لقراءة الشبكة كاملةً كما يراها الإنسان.</p>
       </div>
     </div>
@@ -338,7 +328,7 @@ function ScheduleGrid({ slots, showPrayers }: { slots: ScheduleSlot[]; showPraye
   }, [today]);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+    <div className="grid grid-cols-1 gap-x-3 gap-y-6 md:grid-cols-2 lg:grid-cols-5">
       {WEEK_DAYS.map((day) => {
         const daySlots = slots
           .filter((s) => s.day === day)
@@ -355,28 +345,24 @@ function ScheduleGrid({ slots, showPrayers }: { slots: ScheduleSlot[]; showPraye
         ].sort((a, b) => a.at - b.at);
         const empty = daySlots.length === 0 && prayers.length === 0;
         return (
-          <Card key={day} className="border border-line bg-surface shadow-card rounded-card overflow-hidden flex flex-col">
-            <div className={cn("p-4 bg-surface-sunken flex items-center justify-between", !empty && "border-b border-line")}>
-              <h3 className="font-bold text-small">{day}</h3>
-              <span className="text-caption text-ink-muted font-bold">
-                {daySlots.length === 0 ? "لا محاضرات" : count(daySlots.length, "محاضرة", "محاضرات")}
+          <section key={day} aria-label={day}>
+            <div className="mb-2 flex items-baseline justify-between gap-2 border-b-2 border-line pb-2">
+              <h3 className="font-bold">{day}</h3>
+              <span className="text-caption text-ink-muted">
+                {daySlots.length === 0 ? "فاضي" : count(daySlots.length, "محاضرة", "محاضرات", "محاضرتان")}
               </span>
             </div>
             {/* an empty day is just its header on phones; full height beside the others on wide screens */}
-            <div className={cn("p-3 flex-col gap-2 min-h-[120px]", empty ? "hidden md:flex" : "flex")}>
-              {daySlots.length === 0 && prayers.length === 0 ? (
-                <p className="text-center text-caption text-ink-muted my-auto">لا محاضرات</p>
-              ) : (
-                items.map((it, i) =>
-                  it.kind === "slot" ? (
-                    <SlotCard key={`${day}-s${i}`} slot={it.slot} prayer={it.prayer} />
-                  ) : (
-                    <PrayerRow key={`${day}-p${i}`} prayer={it.prayer} />
-                  ),
-                )
+            <div className={cn("flex-col gap-2", empty ? "hidden" : "flex")}>
+              {items.map((it, i) =>
+                it.kind === "slot" ? (
+                  <SlotCard key={`${day}-s${i}`} slot={it.slot} prayer={it.prayer} />
+                ) : (
+                  <PrayerRow key={`${day}-p${i}`} prayer={it.prayer} />
+                ),
               )}
             </div>
-          </Card>
+          </section>
         );
       })}
       {showPrayers && (
@@ -393,54 +379,28 @@ function PrayerRow({ prayer }: { prayer: PrayerTime }) {
     <div className="flex items-center gap-2 px-3 py-1.5 rounded-control bg-success-soft border border-success-line text-caption text-success-ink font-bold">
       <Moon className="w-3 h-3" />
       صلاة {prayer.name}
-      <span className="mr-auto font-mono">{prayer.time}</span>
+      <span className="ms-auto">{formatClock(prayer.time)}</span>
     </div>
   );
 }
 
 function SlotCard({ slot, prayer }: { slot: ScheduleSlot; prayer?: PrayerTime | null }) {
   const isLab = slot.type === "عملي";
+  const room = [slot.building, slot.room].filter(Boolean).join(" / ");
   return (
-    <div
-      className={cn(
-        "rounded-card border p-3 flex flex-col gap-1.5",
-        isLab
-          ? "bg-warning-soft border-warning-line"
-          : "bg-info-soft border-info-line",
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-caption font-mono font-bold text-ink-muted">
-          {slot.course_code || "—"}
-        </span>
-        <Badge
-          variant="outline"
-          className={cn(
-            "text-caption px-1.5 py-0",
-            isLab ? "bg-warning-soft text-warning-ink border-warning-line" : "bg-info-soft text-info-ink border-info-line",
-          )}
-        >
-          {slot.type || "نظري"}
-        </Badge>
-      </div>
-      <div className="text-caption font-bold leading-snug">{slot.course_name || "—"}</div>
-      <div className="flex items-center gap-3 text-caption text-ink-muted font-mono">
-        <span className="flex items-center gap-1">
-          <Clock className="w-3 h-3" />
-          {slot.start_time}–{slot.end_time}
-        </span>
-        {(slot.room || slot.building) && (
-          <span className="flex items-center gap-1 truncate">
-            <MapPin className="w-3 h-3" />
-            {[slot.building, slot.room].filter(Boolean).join(" / ")}
-          </span>
-        )}
-      </div>
+    <div className={cn("rounded-control border-s-4 px-3 py-2.5", isLab ? "border-warning-ink bg-warning-soft" : "border-brand bg-info-soft")}>
+      <p className="text-small font-bold">{slot.course_name || slot.course_code || "—"}</p>
+      <p className="mt-0.5 text-caption text-ink">
+        {formatClock(slot.start_time)} إلى {formatClock(slot.end_time)}
+      </p>
+      <p className="text-caption text-ink-muted">
+        {[room && (/^[A-Za-z]/.test(room) ? `قاعة ${room}` : room), isLab ? "عملي" : null].filter(Boolean).join("، ")}
+      </p>
       {prayer && (
-        <div className="text-caption font-bold text-success-ink flex items-center gap-1">
-          <Moon className="w-3 h-3" />
-          صلاة {prayer.name} {prayer.time} أثناء المحاضرة
-        </div>
+        <p className="mt-1 flex items-center gap-1 text-caption font-semibold text-success-ink">
+          <Moon className="size-3" aria-hidden />
+          صلاة {prayer.name} {formatClock(prayer.time)} أثناء المحاضرة
+        </p>
       )}
     </div>
   );

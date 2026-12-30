@@ -35,7 +35,7 @@ export function ExamStudyPlanCard({
   const days = showAll ? plan.days : plan.days.slice(0, VISIBLE_DAYS);
   const hidden = plan.days.length - days.length;
   return (
-    <Card className="border border-line bg-surface shadow-card rounded-card p-6 md:p-8 space-y-5">
+    <Card className="space-y-5 rounded-card border border-line bg-surface p-5 md:p-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-heading font-bold">خطة المذاكرة قبل الاختبارات</h2>
@@ -65,11 +65,11 @@ export function ExamStudyPlanCard({
         </p>
       )}
 
-      <ol className="space-y-3" id="exam-plan-days">
+      <ol className="divide-y divide-line" id="exam-plan-days">
         {days.map((day) => (
-          <li key={day.date} className={cn("rounded-card border border-line p-4", day.date === today && "border-info-line bg-info-soft")}>
+          <li key={day.date} className="py-4 first:pt-0">
             <div className="flex items-baseline justify-between gap-2 mb-2">
-              <span className="font-bold text-small">
+              <span className={cn("font-bold", day.date === today && "text-info-ink")}>
                 {day.date === today ? "اليوم" : weekdayAr(day.date)} · {formatExamDate(day.date)}
               </span>
               {day.examsToday.length > 0 && (
@@ -99,7 +99,7 @@ export function ExamStudyPlanCard({
 
 /** A day's reviews to tick off, and the weekly sessions that already count for an exam. */
 function DaySessions({ reviews, weekly, onToggle }: { reviews: Review[]; weekly: WeeklyForExam[]; onToggle: (key: string) => void }) {
-  if (reviews.length + weekly.length === 0) return <p className="text-caption text-ink-muted">بالتوفيق في اختبارك 🤲</p>;
+  if (reviews.length + weekly.length === 0) return <p className="text-caption text-ink-muted">بالتوفيق في اختبارك</p>;
   return (
     <ul className="space-y-1.5">
       {reviews.map((r) => (

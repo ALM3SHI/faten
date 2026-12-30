@@ -171,7 +171,7 @@ function SummaryView({
           className="rounded-control border border-line bg-surface shadow-card gap-2"
         >
           <RefreshCw className="w-4 h-4" />
-          إعادة بناء الجدول 🔄
+          إعادة بناء الجدول
         </Button>
       </header>
 

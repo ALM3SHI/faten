@@ -122,7 +122,7 @@ function Dashboard({ data, at, onChanged }: { data: AdminOverview; at: Date; onC
           icon={ThumbsUp}
           label={`الرضا (آخر ${fb.days} يوم)`}
           value={fb.satisfaction === null ? "—" : `${fb.satisfaction}%`}
-          hint={`${fb.up} 👍 · ${fb.down} 👎`}
+          hint={`${fb.up} مفيد · ${fb.down} غير مفيد`}
         />
       </div>
 
@@ -138,8 +138,8 @@ function Dashboard({ data, at, onChanged }: { data: AdminOverview; at: Date; onC
               <thead>
                 <tr className="text-ink-muted text-caption">
                   <th className="text-right font-bold py-2">الأداة</th>
-                  <th className="font-bold py-2 w-20">👍</th>
-                  <th className="font-bold py-2 w-20">👎</th>
+                  <th className="font-bold py-2 w-20">مفيد</th>
+                  <th className="font-bold py-2 w-20">غير مفيد</th>
                 </tr>
               </thead>
               <tbody>
@@ -162,7 +162,7 @@ function Dashboard({ data, at, onChanged }: { data: AdminOverview; at: Date; onC
           آخر الإجابات اللي ما عجبت الطلاب
         </h2>
         {fb.recent_down.length === 0 ? (
-          <p className="text-small text-ink-muted">ما فيه تقييمات سلبية في آخر {fb.days} يوم. 🎉</p>
+          <p className="text-small text-ink-muted">ما فيه تقييمات سلبية في آخر {fb.days} يوم.</p>
         ) : (
           <ul className="space-y-3">
             {fb.recent_down.map((r, i) => (

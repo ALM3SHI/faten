@@ -67,22 +67,22 @@ const NEW_CHAT_WELCOME =
 // extract the agent's NAVIGATE / navigate_to_page hints and render
 // them as clickable CTA buttons under the bot bubble. The user
 // navigates only when *they* click.
-const NAV_PATH_META: Record<string, { label: string; icon: string }> = {
-  "/dashboard":  { label: "فتح «اليوم»",                icon: "🏠" },
-  "/time":       { label: "فتح «وقتي»",                 icon: "🗓️" },
-  "/record":     { label: "فتح «معدّلي»",               icon: "🎓" },
-  "/study":      { label: "ذاكر محاضرة",                icon: "📚" },
-  "/exams":      { label: "فتح الاختبارات",        icon: "📝" },
-  "/attendance": { label: "فتح الغياب",                 icon: "🛡️" },
-  "/advisor":    { label: "فتح المرشد الأكاديمي",       icon: "🧭" },
-  "/plan":       { label: "عرض الخطة الدراسية",       icon: "📅" },
-  "/gpa":        { label: "فتح محاكي المعدل",          icon: "📊" },
-  "/locations":  { label: "فتح الخريطة والقاعات",          icon: "🗺️" },
-  "/pomodoro":   { label: "فتح جلسة تركيز",        icon: "⏱️" },
-  "/profile":    { label: "فتح الملف الشخصي",              icon: "👤" },
-  "/transcript": { label: "فتح السجل الأكاديمي",        icon: "🎓" },
-  "/schedule":   { label: "فتح الجدول",        icon: "🗓️" },
-  "/community":  { label: "فتح تقييمات المواد",          icon: "💬" },
+const NAV_PATH_META: Record<string, { label: string }> = {
+  "/dashboard":  { label: "فتح «اليوم»" },
+  "/time":       { label: "فتح «وقتي»" },
+  "/record":     { label: "فتح «معدّلي»" },
+  "/study":      { label: "ذاكر محاضرة" },
+  "/exams":      { label: "فتح الاختبارات" },
+  "/attendance": { label: "فتح الغياب" },
+  "/advisor":    { label: "فتح المرشد الأكاديمي" },
+  "/plan":       { label: "عرض الخطة الدراسية" },
+  "/gpa":        { label: "فتح محاكي المعدل" },
+  "/locations":  { label: "فتح الخريطة والقاعات" },
+  "/pomodoro":   { label: "فتح جلسة تركيز" },
+  "/profile":    { label: "فتح الملف الشخصي" },
+  "/transcript": { label: "فتح السجل الأكاديمي" },
+  "/schedule":   { label: "فتح الجدول" },
+  "/community":  { label: "فتح تقييمات المواد" },
 };
 
 /** Older agent replies (and saved threads) may still point at retired paths. */
@@ -102,12 +102,12 @@ const STARTER_PROMPTS = [
 /** Translate an in-app path into an Arabic CTA label + glyph. Falls
  *  back to the raw path so unknown destinations still render a usable
  *  button (and we don't crash on an off-spec NAVIGATE payload). */
-function labelForPath(path: string): { label: string; icon: string } {
+function labelForPath(path: string): { label: string } {
   // Match the bare path (ignore query/hash) against the meta table.
   const bare = path.split(/[?#]/)[0];
   if (NAV_PATH_META[bare]) return NAV_PATH_META[bare];
   if (bare.startsWith("/locations")) return NAV_PATH_META["/locations"];
-  return { label: `الانتقال إلى ${bare}`, icon: "↗️" };
+  return { label: `الانتقال إلى ${bare}` };
 }
 
 /** Pull NAVIGATE (new schema) + navigate_to_page/open_page (legacy
@@ -124,7 +124,7 @@ function extractSuggestedActions(response: ChatResponse): SuggestedNavigation[] 
     if (seen.has(rawPath)) return;
     seen.add(rawPath);
     const meta = labelForPath(rawPath);
-    out.push({ path: rawPath, label: meta.label, icon: meta.icon });
+    out.push({ path: rawPath, label: meta.label });
   };
 
   // New schema: emit_client_action(type=NAVIGATE).
@@ -155,7 +155,7 @@ function withHandoff(actions: SuggestedNavigation[], question: string): Suggeste
   const path = handoffFor(question);
   if (!path || actions.some((a) => a.path.split(/[?#]/)[0] === path)) return actions;
   const meta = labelForPath(path);
-  return [...actions, { path, label: meta.label, icon: meta.icon }];
+  return [...actions, { path, label: meta.label }];
 }
 
 /** Sleek inline CTA row. Uses Next.js <Link> for client-side SPA
@@ -171,7 +171,6 @@ function NavigationCTA({ actions }: { actions: SuggestedNavigation[] }) {
           href={a.path}
           className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-info-line bg-info-soft px-4 text-small font-semibold text-info-ink motion-fast transition-colors hover:border-info-ink focus-ring"
         >
-          <span aria-hidden>{a.icon}</span>
           <span>{a.label}</span>
           <ArrowLeft className="size-4 opacity-70 motion-fast transition-transform group-hover:-translate-x-0.5" aria-hidden />
         </Link>
@@ -765,7 +764,7 @@ function ReplyFeedback({
       </div>
       {askWhy && !sent && (
         <form
-          className="flex items-center gap-2 w-full max-w-sm"
+          className="flex w-full min-w-0 max-w-sm items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             void send("down", comment.trim());

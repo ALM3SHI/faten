@@ -131,7 +131,7 @@ export function ActiveRoutePanel({
         <div className="grid grid-cols-3 gap-2">
           <Tile label="المسافة" value={`${stats.meters} م`} />
           <Tile label="الوقت" value={stats.time} />
-          <Tile label="خطوات" value={String(stats.steps)} />
+          <Tile label="خطوة تقريباً" value={String(stats.steps)} />
         </div>
       )}
 
