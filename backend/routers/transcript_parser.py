@@ -18,6 +18,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
+from common.log_text import one_line
 from auth.dependencies import get_current_user
 from services.quota import COST_TRANSCRIPT_ANALYSIS, require_ai_credits
 from services.transcript import (
@@ -48,11 +49,10 @@ async def analyze_transcript_endpoint(
     """
     require_ai_credits(user_id, COST_TRANSCRIPT_ANALYSIS)
     logger.info(
-        "Transcript advisor request: user=%s completed=%d registered=%d gpa=%s",
-        user_id,
+        "Transcript advisor request: user=%s completed=%d registered=%d",  # no grades in the log
+        one_line(user_id),
         len(payload.completedCourses),
         len(payload.registeredCourses),
-        payload.gpa,
     )
 
     try:

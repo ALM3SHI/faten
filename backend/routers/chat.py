@@ -16,6 +16,7 @@ from fastapi.responses import StreamingResponse
 from google.cloud.firestore_v1 import Increment
 from openai import AsyncOpenAI
 
+from common.log_text import one_line
 from schemas.chat import ChatRequest, ChatResponse
 from auth.dependencies import get_current_user
 from db.firestore import get_db
@@ -237,7 +238,7 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
             logger.info(
                 "[chat] context — uid=%s profile=%s academic_record=%s "
                 "completed=%d current=%d transcript=%s exams=%d plan=%s",
-                user_id,
+                one_line(user_id),
                 bool(ctx.get("user_data")),
                 bool(ar),
                 completed_n,

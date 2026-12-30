@@ -56,8 +56,7 @@ def test_cors_default_is_not_every_website(monkeypatch):
     monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
     origins = Settings(_env_file=None).ALLOWED_ORIGINS.split(",")
     assert "*" not in origins
-    assert "http://localhost:3000" in origins
-    assert "https://fatenai.web.app" in origins
+    assert {"http://localhost:3000", "https://fatenai.web.app"} <= set(origins)
 
 
 def test_an_unexpected_failure_does_not_reveal_its_exception_type(client, monkeypatch):

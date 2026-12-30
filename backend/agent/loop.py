@@ -48,6 +48,7 @@ def estimate_cost(model: str, prompt_tokens: int, completion_tokens: int) -> flo
         return None
     return (prompt_tokens * rates["prompt"] / 1_000_000) + (completion_tokens * rates["completion"] / 1_000_000)
 
+from common.log_text import one_line
 from config import get_settings
 from services import model_health
 from agent.tools_schema import TOOLS_SCHEMA
@@ -297,7 +298,7 @@ async def run_agent_loop(
 
     logger.info(
         "[AGENT] Starting loop — model=%s msgs=%d user=%s",
-        model_name, len(all_messages), user_id,
+        model_name, len(all_messages), one_line(user_id),
     )
 
     for i in range(MAX_ITERATIONS):

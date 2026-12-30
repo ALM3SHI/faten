@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+from common.log_text import one_line
 from schemas.plan_ai import (
     GeneratePlanRequest,
     PlanCourseInput,
@@ -892,7 +893,7 @@ def repair_ai_task_placements(
     logger.info(
         "[plan_ai placement] distribution energyPeak=%s tasks=%d "
         "bucket_counts=%s times=%s repair_stats=%s",
-        energy_peak,
+        one_line(energy_peak),
         len(repaired),
         final_bucket_counts,
         chosen_times,

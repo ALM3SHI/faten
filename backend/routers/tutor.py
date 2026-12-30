@@ -23,6 +23,7 @@ import logging
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 
+from common.log_text import one_line
 from auth.dependencies import get_current_user
 import db.firestore as dbmod
 from schemas.tutor import FocusState, StepRequest
@@ -111,7 +112,7 @@ async def _apply(db, uid: str, lecture: dict, progress: dict, action: str, paylo
     except BaseException:
         if ledger.total:
             back = ledger.refund_all()
-            logger.info("[tutor] step '%s' failed for user=%s — refunded %d credit(s)", action, uid, back)
+            logger.info("[tutor] step '%s' failed for user=%s — refunded %d credit(s)", one_line(action), one_line(uid), back)
         raise
     store.touch_lecture(db, uid, lecture["id"], {"updatedAt": ctx.iso})
     analytics.apply_events(db, lecture.get("fileHash", ""), lecture.get("title", ""), ctx.events)

@@ -16,6 +16,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from common.log_text import one_line
 from auth.dependencies import get_current_user
 from db.firestore import get_db
 from schemas.workspace import (
@@ -135,7 +136,7 @@ async def patch_workspace_chat_thread(
     except Exception as err:
         logger.error(
             "[workspace] PATCH /api/workspace/chats/%s failed: %s",
-            thread_id,
+            one_line(thread_id),
             err,
             exc_info=True,
         )
@@ -158,7 +159,7 @@ async def delete_workspace_chat_thread(
     except Exception as err:
         logger.error(
             "[workspace] DELETE /api/workspace/chats/%s failed: %s",
-            thread_id,
+            one_line(thread_id),
             err,
             exc_info=True,
         )

@@ -9,9 +9,6 @@ import { Button } from "@/components/ds/button";
 // The same file push notifications use: one worker per scope (public/push-sw.js).
 const SW_URL = "/push-sw.js";
 
-/** Screens kept for offline use once a student is signed in. */
-export const OFFLINE_PATHS = ["/dashboard/", "/time/", "/schedule/", "/locations/", "/record/"];
-
 /**
  * Mounted once in the root layout (production builds only): registers the
  * service worker after the page has loaded, asks it to keep the core screens
@@ -60,7 +57,7 @@ export function ServiceWorkerHost() {
           .map((e) => e.name)
           .filter((u) => u.startsWith(`${location.origin}/_next/static/`));
         reg.active?.postMessage({ type: "keep", urls: loaded });
-        reg.active?.postMessage({ type: "warm", paths: OFFLINE_PATHS });
+        reg.active?.postMessage({ type: "warm" }); // the worker knows which screens
       });
     });
     return () => {
