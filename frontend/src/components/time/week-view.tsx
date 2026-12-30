@@ -502,7 +502,7 @@ export function WeekStrip({
                 className={cn("relative flex flex-col-reverse rounded-control bg-surface-sunken overflow-hidden", compact ? "h-14 md:h-16" : "h-28 md:h-36")}
                 aria-hidden
               >
-                {lectureMin > 0 && <span className="block bg-line-strong" style={{ height: `${(lectureMin / scale) * 100}%` }} />}
+                {lectureMin > 0 && <span className="block bg-info-line" style={{ height: `${(lectureMin / scale) * 100}%` }} />}
                 {sessions.map((s) => (
                   <span
                     key={s.key}
@@ -533,7 +533,7 @@ function Legend() {
   return (
     <ul className="hidden sm:flex items-center gap-4 text-caption text-ink-muted">
       <li className="flex items-center gap-1.5">
-        <span className="size-3 rounded-sm bg-line-strong" aria-hidden /> محاضرات
+        <span className="size-3 rounded-sm bg-info-line" aria-hidden /> محاضرات
       </li>
       <li className="flex items-center gap-1.5">
         <span className="w-3 h-3 rounded-sm bg-brand" aria-hidden /> مذاكرة أنجزتها

@@ -19,6 +19,10 @@ test("search finds a room, and picking it draws a route from the main entrance",
   await expect(page.getByText("المسافة")).toBeVisible();
   await expect(page.getByText(/^\d+ م$/)).toBeVisible();
   await expect(page.getByRole("button", { name: /تغيير نقطة البداية/ })).toBeVisible();
+
+  // the drawn route, not its summary, is what fills a phone while walking
+  const map = page.locator("svg[viewBox]").filter({ has: page.locator("polygon, path") }).last();
+  await expect.poll(async () => (await map.boundingBox())?.height ?? 0).toBeGreaterThan(280);
 });
 
 test("the map can be zoomed and reset", async ({ page, isMobile }) => {

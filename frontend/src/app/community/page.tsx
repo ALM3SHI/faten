@@ -16,6 +16,7 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { api, fetchWithAuth } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { SubjectCover } from "@/components/course/subject-cover";
 
 // ── Types mirrored from backend/services/community.py ────────────────
 type RatingKey = "difficulty" | "workload" | "usefulness";
@@ -179,11 +180,20 @@ export default function CommunityPage() {
               {courses.map((c) => (
                 <Card
                   key={c.code}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => openCourse(c.code)}
-                  className="border border-line bg-surface shadow-card rounded-card p-5 cursor-pointer hover:border-info-line transition-colors space-y-4"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openCourse(c.code);
+                    }
+                  }}
+                  className="card-key group focus-ring border border-line bg-surface rounded-card p-5 cursor-pointer hover:border-info-line transition-colors space-y-4"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
+                  <div className="flex items-start gap-3">
+                    <SubjectCover name={c.name || ""} code={c.code} className="h-14 w-24 shrink-0 rounded-control" />
+                    <div className="min-w-0 flex-1">
                       <p className="font-mono text-caption text-info-ink">{c.code}</p>
                       <h3 className="font-bold">{c.name || c.code}</h3>
                     </div>

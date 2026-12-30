@@ -616,6 +616,8 @@ function ChatPageContent() {
           {/* Starter prompts — only on a fresh conversation */}
             {!isLoading && !upload && !messages.some((m) => m.role === "user") && (
               <div className="mt-auto pt-6">
+                {/* he waits, and his ears go up when the question starts */}
+                <Fennec className="mx-auto mb-4 hidden size-40 sm:block [@media(max-height:760px)]:hidden" />
                 <p className="mb-3 text-center text-small font-semibold text-ink-muted">جرّب تسأل:</p>
                 <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
                   {mounted && (!hasRecord || !hasSchedule) && (
