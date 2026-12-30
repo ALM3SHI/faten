@@ -22,6 +22,12 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: react-dom
         update-types: [version-update:semver-major]
+      # typescript-eslint does not support TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # Follows the Node version in the workflows (22): raise them together.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: pip
     directory: /backend
@@ -34,6 +40,14 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    # firebase-admin requires one exact httpx. When a firebase-admin update
+    # fails to install, set httpx in requirements.txt to the version it asks for.
+    ignore:
+      - dependency-name: httpx
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
 
   - package-ecosystem: github-actions
     directory: /
