@@ -2,7 +2,7 @@
 
 import { Navbar } from "@/components/navbar";
 import { useHydrated } from "@/lib/use-hydrated";
-import { Sparkles, User as UserIcon, History, Settings, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
+import { Sparkles, User as UserIcon, History, Settings, Paperclip, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
 import { useState, useRef, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -29,7 +29,10 @@ import { LazyMotion, m as motion, AnimatePresence } from "framer-motion";
 
 const motionFeatures = () => import("framer-motion").then((mod) => mod.domAnimation);
 import { ChatInput } from "@/components/chat-input";
+import { useChatUpload } from "@/components/chat/use-chat-upload";
 import { ChatModeSwitch } from "@/components/tutor/mode-switch";
+// Loaded only when the student attaches a file.
+const UploadCard = dynamic(() => import("@/components/chat/upload-card").then((m) => m.UploadCard), { ssr: false });
 const ChatHistoryDrawer = dynamic(() => import("@/components/chat-history-drawer").then((m) => m.ChatHistoryDrawer), { ssr: false });
 import {
   DropdownMenu,
@@ -42,6 +45,8 @@ import { useChatHistoryStore } from "@/store/chatHistoryStore";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { toast } from "@/lib/toast";
 import { handoffFor } from "@/lib/faten-handoff";
+import { useScheduleStore } from "@/store/scheduleStore";
+import { useTranscriptStore } from "@/store/transcriptStore";
 
 export default function ChatPage() {
   return (
@@ -207,8 +212,27 @@ function ChatPageContent() {
   const startNewThread = useChatHistoryStore((s) => s.startNewThread);
   const [conversationId, setConversationId] = useState<string | null>(null);
 
+  // ── A transcript or timetable given in the chat ──
+  const fileRef = useRef<HTMLInputElement>(null);
+  const pickFile = () => fileRef.current?.click();
+  const hasRecord = useTranscriptStore((s) => s.completedCourses.length > 0);
+  const hasSchedule = useScheduleStore((s) => s.schedule.length > 0);
+  const { upload, receive: receiveFile, answer: answerUpload, answerTyped, clear: clearUpload } = useChatUpload(
+    (user, bot, paths) => {
+      const now = new Date();
+      const next: Message[] = [
+        ...messages,
+        { role: "user", content: user, timestamp: now },
+        { role: "bot", content: bot, timestamp: now, suggestedActions: paths.map((path) => ({ path, ...labelForPath(path) })) },
+      ];
+      setMessages(next);
+      saveActiveThread(next, conversationId);
+    },
+  );
+
   const resetToNewConversation = useCallback(
     (options?: { clearInput?: boolean }) => {
+      clearUpload();
       startNewThread();
       setMessages([
         {
@@ -220,7 +244,7 @@ function ChatPageContent() {
       setConversationId(null);
       if (options?.clearInput) setInput("");
     },
-    [setMessages, setInput, startNewThread],
+    [setMessages, setInput, startNewThread, clearUpload],
   );
 
   const handleDeleteThread = useCallback(
@@ -286,6 +310,12 @@ function ChatPageContent() {
   const handleSend = async (overrideInput?: string, base: Message[] = messages) => {
     const textToSend = typeof overrideInput === "string" ? overrideInput : input;
     if (!textToSend.trim() || isLoading) return;
+
+    // «إيه» typed under «أثبّته؟» answers it, like the button.
+    if (await answerTyped(textToSend)) {
+      setInput("");
+      return;
+    }
 
     const userMessage: Message = {
       role: "user",
@@ -397,6 +427,12 @@ function ChatPageContent() {
           layout
           initial={false}
           className="h-full flex flex-col relative transition-all duration-500 w-full max-w-5xl mx-auto"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const dropped = e.dataTransfer?.files?.[0];
+            if (dropped) void receiveFile(dropped);
+          }}
         >
           <h1 className="sr-only">اسأل فطن</h1>
           {/* Control bar: history, the three modes of فطن, settings. */}
@@ -570,11 +606,25 @@ function ChatPageContent() {
                 </motion.div>
               )}
             </AnimatePresence>
+            {upload && (
+              <UploadCard
+                upload={upload}
+                busy={isLoading}
+                onAnswer={(yes) => void answerUpload(yes)}
+                onPickAnother={pickFile}
+              />
+            )}
           {/* Starter prompts — only on a fresh conversation */}
-            {!isLoading && !messages.some((m) => m.role === "user") && (
+            {!isLoading && !upload && !messages.some((m) => m.role === "user") && (
               <div className="mt-auto pt-6">
                 <p className="mb-3 text-center text-small font-semibold text-ink-muted">جرّب تسأل:</p>
                 <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
+                  {mounted && (!hasRecord || !hasSchedule) && (
+                    <Button size="sm" onClick={pickFile} className="h-auto min-h-11 whitespace-normal rounded-full py-2 text-start font-medium">
+                      <Paperclip aria-hidden />
+                      {!hasRecord && !hasSchedule ? "أرسل لي سجلك أو جدولك (PDF)" : hasRecord ? "أرسل لي جدول محاضراتك (PDF)" : "أرسل لي سجلك الأكاديمي (PDF)"}
+                    </Button>
+                  )}
                   {STARTER_PROMPTS.map((q) => (
                     <Button key={q} size="sm" onClick={() => handleSend(q)} className="h-auto min-h-11 whitespace-normal rounded-full py-2 text-start font-medium">
                       {q}
@@ -588,7 +638,20 @@ function ChatPageContent() {
 
           {/* Floating Input Pill */}
           <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-canvas from-60% to-transparent px-2 pt-6 pb-4 sm:px-4">
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              className="hidden"
+              aria-label="ملف السجل أو الجدول"
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                if (picked) void receiveFile(picked);
+              }}
+            />
             <ChatInput
+              onAttach={pickFile}
               value={input}
               onChange={setInput}
               onSend={() => handleSend()}
@@ -621,6 +684,7 @@ function ChatPageContent() {
         onSelectThread={(id) => {
           const thread = loadThreadFromStore(id);
           if (!thread) return;
+          clearUpload();
           setMessages(thread.messages);
           setConversationId(thread.conversationId);
           setIsHistoryOpen(false);

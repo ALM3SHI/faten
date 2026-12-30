@@ -43,3 +43,12 @@ describe("saveRecord", () => {
     expect(useProfileStore.getState().goals).toMatchObject({ currentGpa: 3.56, targetGpa: 3.75 });
   });
 });
+
+it("an English-only record keeps the Arabic name the student goes by", () => {
+  useProfileStore.getState().setBasic({ name: "عمر" });
+  saveRecord({ name: null, nameEn: "OMAR ALI", completedCourses: [], registeredCourses: [] } as unknown as ParsedTranscript);
+  expect(useProfileStore.getState().basic.name).toBe("عمر");
+  useProfileStore.getState().setBasic({ name: "" });
+  saveRecord({ name: null, nameEn: "OMAR ALI", completedCourses: [], registeredCourses: [] } as unknown as ParsedTranscript);
+  expect(useProfileStore.getState().basic.name).toBe("OMAR ALI");
+});

@@ -169,6 +169,20 @@ function arNum(s: string | undefined | null): string {
     .replace(/٫/g, ".");
 }
 
+/** Plain text of the first pages, to tell what kind of file this is. */
+export async function readPdfText(file: File, maxPages: number): Promise<{ text: string; pageCount: number }> {
+  const pdfjs = await getPdfjs();
+  const pdf: PDFDocumentProxy = await pdfjs.getDocument({ data: await file.arrayBuffer(), ...PDF_ASSET_OPTIONS }).promise;
+  const parts: string[] = [];
+  for (let p = 1; p <= Math.min(pdf.numPages, maxPages); p++) {
+    const content = await (await pdf.getPage(p)).getTextContent();
+    parts.push((content.items as TextItem[]).map((it) => it.str ?? "").join(" "));
+  }
+  const { numPages: pageCount } = pdf;
+  void pdf.cleanup();
+  return { text: parts.join("\n").normalize("NFKC"), pageCount };
+}
+
 async function extractPages(file: File): Promise<PageData[]> {
   const pdfjs = await getPdfjs();
   const buf = await file.arrayBuffer();

@@ -16,7 +16,8 @@ export function saveRecord(record: ParsedTranscript): void {
   useTranscriptStore.getState().setTranscript(record);
   const profile = useProfileStore.getState();
   const basic: Partial<ProfileBasic> = {};
-  const name = record.name || record.nameEn;
+  // An English-only record must not replace the Arabic name the student goes by.
+  const name = record.name || (profile.basic.name ? null : record.nameEn);
   if (name) basic.name = name;
   if (record.major) basic.major = record.major;
   if (record.studentId) basic.studentId = record.studentId;
