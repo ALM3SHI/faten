@@ -1,13 +1,13 @@
 # Pinned for reproducible deploys (Render) and CI. Upgrade deliberately:
 #   pip install -U <pkg> && pytest && update the pin here.
-fastapi==0.168.4
+fastapi==0.168.5
 uvicorn[standard]==0.58.0
 firebase-admin==7.8.0
 google-cloud-firestore==2.34.3
 openai==3.76.1
 pydantic==2.14.4
 pydantic-settings==2.16.4
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 python-multipart==0.0.37
 apscheduler==3.11.4
 # firebase-admin requires exactly this httpx; move them together.
