@@ -29,6 +29,7 @@ from typing import Awaitable, Callable
 
 from fastapi import HTTPException
 
+from common.log_text import one_line
 from config import get_settings
 from services.quota import COST_TUTOR_INGEST, CreditLedger
 from services.tutor import engine, store, visuals
@@ -141,7 +142,7 @@ async def _run(db, uid: str, lid: str, data: bytes, file_name: str, ledger: Cred
             ledger.refund_all()
         # the work finished so far is kept: trying again continues from it
         detail = exc.detail if isinstance(exc, HTTPException) else "تعذّر تجهيز المحاضرة الآن. حاول مرة أخرى بعد قليل."
-        logger.warning("[tutor.prepare] %s/%s failed: %s", uid, lid, exc, exc_info=True)
+        logger.warning("[tutor.prepare] %s/%s failed: %s", one_line(uid), one_line(lid), exc, exc_info=True)
         store.save_job(db, uid, lid, {"status": "failed", "error": str(detail), "charged": False, "updatedAt": _now().isoformat()})
 
 

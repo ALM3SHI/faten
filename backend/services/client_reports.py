@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
 
+from common.log_text import one_line
 from db.firestore import get_db
 
 logger = logging.getLogger("faten.client")
@@ -87,11 +88,6 @@ def _mask_emails(text: str) -> str:
 
 def _scrub(text: str) -> str:
     return _NUM_RE.sub("#", _mask_emails(text))
-
-
-def _log(value: Any) -> str:
-    """Browser-supplied text for a log line: no line breaks, so one report is one line."""
-    return str(value).replace("\r", " ").replace("\n", " ")
 
 
 def _path(url: Any) -> str:
@@ -155,7 +151,7 @@ def record_client_error(payload: Any) -> bool:
     _bump("client_errors", fid, {"kind": kind, "message": message, "source": source, "line": line,
                                  "stack": stack, "path": page, "release": _text(payload.get("release"), 40)})
     logger.warning("[client] %s on %s: %s (%s:%s) fp=%s",
-                   _log(kind), _log(page), _log(message), _log(source), line, fid)
+                   one_line(kind), one_line(page), one_line(message), one_line(source), line, fid)
     _to_sentry(f"[browser] {message}", {"kind": kind, "path": page, "source": source, "line": line})
     return True
 
@@ -192,7 +188,7 @@ def record_csp_report(body: Any) -> int:
         fid = _fingerprint(directive, blocked)
         _bump("csp_reports", fid, {"directive": directive, "blocked": blocked, "document": document,
                                    "source": _path(r.get("source"))})
-        logger.info("[csp] %s blocked %s on %s fp=%s", _log(directive), _log(blocked), _log(document), fid)
+        logger.info("[csp] %s blocked %s on %s fp=%s", one_line(directive), one_line(blocked), one_line(document), fid)
         n += 1
     return n
 

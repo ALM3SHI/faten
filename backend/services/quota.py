@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 from google.cloud import firestore
 
+from common.log_text import one_line
 from config import get_settings
 from db.firestore import get_db
 
@@ -102,7 +103,7 @@ def require_ai_credits(user_id: str, cost: int) -> str | None:
     try:
         left = consume_ai_credits(user_id, cost)
     except QuotaExceeded as exc:
-        logger.info("[quota] user=%s blocked (%d/%d)", user_id, exc.used, exc.limit)
+        logger.info("[quota] user=%s blocked (%d/%d)", one_line(user_id), exc.used, exc.limit)
         raise HTTPException(status_code=429, detail=QUOTA_EXCEEDED_MESSAGE)
     return None if left < 0 else _today()
 
@@ -140,10 +141,10 @@ def refund_ai_credits(user_id: str, cost: int, day: str | None) -> bool:
     try:
         done = _give_back(db.transaction())
     except Exception as exc:  # a refund must never turn a handled error into a crash
-        logger.warning("[quota] refund failed user=%s cost=%d: %s", user_id, cost, exc)
+        logger.warning("[quota] refund failed user=%s cost=%d: %s", one_line(user_id), cost, exc)
         return False
     if done:
-        logger.info("[quota] refunded %d credit(s) to user=%s", cost, user_id)
+        logger.info("[quota] refunded %d credit(s) to user=%s", cost, one_line(user_id))
     return done
 
 

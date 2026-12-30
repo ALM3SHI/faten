@@ -38,13 +38,23 @@ function resolveFile(urlPath) {
   return null;
 }
 
+// /dashboard → /dashboard/ (trailingSlash: true), for the folders of the export
+// only, so a request can never choose where it is redirected.
+const FOLDERS = new Map(
+  fs
+    .readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => "/" + path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join("/"))
+    .map((dir) => [dir, `${dir}/`]),
+);
+
 http
   .createServer((req, res) => {
     const urlPath = req.url || "/";
-    // /dashboard → /dashboard/ (trailingSlash: true)
-    if (!path.extname(urlPath.split("?")[0]) && !urlPath.split("?")[0].endsWith("/")) {
-      const [p, q] = urlPath.split("?");
-      res.writeHead(308, { Location: p + "/" + (q ? "?" + q : "") });
+    const [pathname, query] = urlPath.split("?");
+    const folder = FOLDERS.get(pathname);
+    if (folder) {
+      res.writeHead(308, { Location: folder + (query ? "?" + query : "") });
       return res.end();
     }
     const file = resolveFile(urlPath);

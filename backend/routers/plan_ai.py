@@ -24,6 +24,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from common.log_text import one_line
 from auth.bearer import verify_firebase_token
 from services.quota import COST_PLAN_GENERATION, require_ai_credits
 from schemas.plan_ai import GeneratePlanRequest, GeneratePlanResponse
@@ -57,7 +58,7 @@ async def generate_ai_plan_endpoint(
     require_ai_credits(user_id, COST_PLAN_GENERATION)
     logger.info(
         "AI plan request: user=%s courses=%d slots=%d",
-        user_id,
+        one_line(user_id),
         len(body.courses),
         len(body.schedule),
     )

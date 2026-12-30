@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 from typing import Callable
 
+from common.log_text import one_line
 from db.firestore import get_db
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,6 @@ def delete_account(uid: str, delete_auth_user: Callable[[str], None] | None = No
         if "not found" not in str(exc).lower() and "USER_NOT_FOUND" not in str(exc):
             raise
     logger.info("[account] deleted uid=%s docs=%d reviews=%d instructor_reviews=%d feedback=%d",
-                uid, docs, reviews, instructor_reviews, feedback)
+                one_line(uid), docs, reviews, instructor_reviews, feedback)
     return {"success": True, "reviews_deleted": reviews, "instructor_reviews_deleted": instructor_reviews,
             "feedback_deleted": feedback}

@@ -2,6 +2,7 @@ import re
 import json
 import logging
 from openai import AsyncOpenAI
+from common.log_text import one_line
 from config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -515,7 +516,7 @@ async def classify_intent(messages: list, openai_client: AsyncOpenAI) -> dict:
         if has_assistant:
             logger.info(
                 "[intent] heuristic=UNKNOWN, message is short/ambiguous (%r) — trying context classifier",
-                message_text[:60],
+                one_line(message_text[:60]),
             )
             result = await classify_with_context_llm(messages, openai_client)
 
