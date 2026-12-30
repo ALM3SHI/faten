@@ -3,7 +3,8 @@
 .stage { position: relative; isolation: isolate; color: #fff; }
 .picture { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background-color: var(--sky-faten); --art: var(--faten); --art-small: var(--faten-small); }
 [data-look="desert"] .picture { background-color: #1f6b78; --art: var(--desert); --art-small: var(--desert-small); }
-.picture::before { content: ""; position: absolute; inset: 0; background: var(--art-small) left bottom / 100% auto no-repeat; }
+.picture { container-type: size; }
+.picture::before { content: ""; position: absolute; inset: 0; background: var(--art-small) left bottom / 100% auto no-repeat; -webkit-mask-image: linear-gradient(to top, #000 calc(100cqw * 0.4), transparent calc(100cqw * 0.55)); mask-image: linear-gradient(to top, #000 calc(100cqw * 0.4), transparent calc(100cqw * 0.55)); }
 .picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to left, rgb(18 14 66 / 0.52), rgb(18 14 66 / 0.28) 46%, transparent 74%); }
 [data-look="desert"] .picture::after { background: linear-gradient(to left, rgb(30 44 48 / 0.62), rgb(40 36 30 / 0.36) 46%, transparent 74%); }
 :global(.dark) .picture::before { filter: brightness(0.82) saturate(0.95); }
@@ -15,7 +16,7 @@
     -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100cqh * 1.28), transparent calc(100cqh * 1.78));
     mask-image: linear-gradient(to right, #000 0, #000 calc(100cqh * 1.28), transparent calc(100cqh * 1.78));
   }
-  .picture { container-type: size; background-image: var(--art); background-size: 230% 100%; background-position: 82% 0; }
+  .picture { background-image: var(--art); background-size: 230% 100%; background-position: 82% 0; }
 }
 @media (max-width: 639px) {
   .picture::after { background: linear-gradient(to bottom, rgb(18 14 66 / 0.42), rgb(18 14 66 / 0.18) 62%, transparent); }

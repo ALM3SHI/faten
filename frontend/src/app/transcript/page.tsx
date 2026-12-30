@@ -16,7 +16,7 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { saveRecord } from "@/lib/record";
 import { safeNextPath } from "@/lib/routes";
 import { count as countNoun, formatDay } from "@/lib/format-date";
-import { Fennec } from "@/components/fennec/fennec";
+import { FennecFigure } from "@/components/fennec/figure";
 import { PAGE } from "@/components/ds/layout";
 import { Stage } from "@/components/look/stage";
 import { cn } from "@/lib/utils";
@@ -214,7 +214,7 @@ export default function TranscriptParserPage() {
           </Card>
         ) : isParsing ? (
           <div className="border border-line bg-surface shadow-card rounded-card p-20 text-center flex flex-col items-center gap-8">
-            <Fennec mood="think" className="size-32" />
+            <FennecFigure mood="think" hold="scroll" />
             <div className="space-y-2">
               <h2 className="text-heading font-bold">جاري التحليل الذكي...</h2>
               <p className="text-ink-muted">نقوم الآن بقراءة وتدقيق بياناتك الأكاديمية بدقة عالية.</p>

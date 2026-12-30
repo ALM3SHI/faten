@@ -15,7 +15,6 @@ import Link from "next/link";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { PanelTabs } from "@/components/ui/panel-tabs";
 import { SetupForm } from "@/components/advisor/setup-form";
 import { NextTermPanel } from "@/components/advisor/next-term";
@@ -181,7 +180,7 @@ export default function AdvisorPage() {
                   value: "status",
                   label: "وضعك",
                   content: (
-            <Card className="space-y-6 border-0 bg-transparent p-0 shadow-none">
+            <div className="space-y-6">
               {run.summary && (
                 <div className="space-y-2">
                   <h2 className="text-heading font-bold">وش أسوي؟</h2>
@@ -265,7 +264,7 @@ export default function AdvisorPage() {
                   </dl>
                 </details>
               )}
-            </Card>
+            </div>
                   ),
                 },
                 { value: "next", label: "الفصل القادم", content: planOk ? <NextTermPanel run={run} /> : <Withheld text={run.withheld_reason} /> },

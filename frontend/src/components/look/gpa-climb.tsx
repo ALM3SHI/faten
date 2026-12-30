@@ -1,10 +1,9 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
-import { Fennec } from "@/components/fennec/fennec";
+import type { ReactNode } from "react";
+import { Climber } from "@/components/fennec/climber";
 import { Scene } from "@/components/look/scene";
-import { climbed, onPath } from "@/lib/climb";
-import { useLook } from "@/lib/look";
+import { climbed } from "@/lib/climb";
 import { cn } from "@/lib/utils";
 import css from "./scene.module.css";
 
@@ -14,9 +13,7 @@ import css from "./scene.module.css";
  * on the picture.
  */
 export function GpaClimb({ gpa, target, label = "معدلك", children, className }: { gpa: number; target: number; label?: string; children?: ReactNode; className?: string }) {
-  const look = useLook((s) => s.look);
   const k = climbed(gpa, target);
-  const { x, y, walked } = onPath(k, look);
   const there = target > 0 && gpa >= target;
   const left = target - gpa;
 
@@ -24,17 +21,11 @@ export function GpaClimb({ gpa, target, label = "معدلك", children, classNam
     <Scene
       minute={there ? 1040 : 560}
       band
+      mirror
       className={cn("rounded-dialog shadow-card [--land-min:46rem]", children ? "min-h-[31rem] sm:min-h-[27rem]" : "min-h-[25rem]", className)}
       land={
         <>
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={css.trail} aria-hidden>
-            <path d={walked} />
-          </svg>
-          {gpa > 0 && (
-            <span className={css.climber} style={{ "--x": `${x}%`, "--y": `${y}%` } as CSSProperties} aria-hidden>
-              <Fennec mood={there ? "proud" : k > 0.8 ? "happy" : "neutral"} className="w-full" />
-            </span>
-          )}
+          {gpa > 0 && <Climber k={k} there={there} />}
           {target > 0 && (
             <span className={cn(css.goal, "nums rounded-full bg-white px-2.5 py-0.5 text-small font-bold text-[#17152b] shadow-card")} aria-hidden>
               {target.toFixed(2)}

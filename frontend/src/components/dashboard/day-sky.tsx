@@ -7,7 +7,7 @@
  * same actions.
  */
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Fennec } from "@/components/fennec/fennec";
+import { FennecPerch } from "@/components/fennec/perch";
 import { Button } from "@/components/ds/button";
 import { NextUpBody } from "@/components/dashboard/today-view";
 import { buildAgenda, formatMinutes, nextUp, type AgendaItem, type NextUp } from "@/lib/agenda";
@@ -56,7 +56,6 @@ export function DaySky({ now }: { now: Date }) {
   const shown = picked === null ? coming : then;
   const near = shown?.dayOffset === 0 ? shown.item : null;
 
-  const mood = useFennec((s) => s.mood);
   const words = useFennec((s) => s.words);
   const late = minute >= 22 * 60 || minute < FROM + 20;
   const night = minute >= 18 * 60 + 30 || minute < 5 * 60 + 40;
@@ -116,25 +115,29 @@ export function DaySky({ now }: { now: Date }) {
         className={css.scrub}
       />
 
-      <div className={css.fox}>
-        <Button
-          variant="bare"
-          className="absolute inset-0 rounded-full"
-          aria-label="سلّم على فطن"
-          onClick={() => {
-            const [m, w] = HELLO[turn % HELLO.length];
-            setTurn(turn + 1);
-            feel(m, { ms: 1800, words: w });
-          }}
-        >
-          <Fennec mood={mood === "neutral" ? (late ? "sleepy" : picked !== null ? "listen" : "neutral") : mood} />
-          <i className={css.paw} />
-          <i className={css.paw} />
-        </Button>
-        <span className={cn(css.say, "text-small font-bold")} data-on={words ? "" : undefined} role="status">
-          {words}
-        </span>
-      </div>
+      {/* he keeps to the left; pull the sun and he runs along under it */}
+      <FennecPerch
+        edge="floor"
+        size={128}
+        from={0.1}
+        to={0.34}
+        idle={late ? "sleepy" : picked !== null ? "listen" : "neutral"}
+        follow={picked === null ? null : 0.97 - 0.94 * place(minute)}
+        className={css.floor}
+      />
+      <Button
+        variant="bare"
+        className={css.fox}
+        aria-label="سلّم على فطن"
+        onClick={() => {
+          const [m, w] = HELLO[turn % HELLO.length];
+          setTurn(turn + 1);
+          feel(m, { ms: 1800, words: w });
+        }}
+      />
+      <span className={cn(css.say, "text-small font-bold")} data-on={words ? "" : undefined} role="status">
+        {words}
+      </span>
     </section>
   );
 }

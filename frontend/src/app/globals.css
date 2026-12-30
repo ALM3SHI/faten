@@ -670,3 +670,6 @@ html[data-focus] {
 /* The two looks as they are offered in the profile, each in its own colours. */
 .look-swatch[data-swatch="faten"] { background: url(/look/land-faten-s.webp) 70% bottom / 300px no-repeat, linear-gradient(#2f55e8, #8fb4ff); --fox-fur: #5546ea; --fox-fur-deep: #4032cf; --fox-ear: #2ad3e6; --fox-ear-deep: #5a4ff0; --fox-shade: #2a1f9e; --fox-muzzle: #f1efff; --fox-lid: #4a3cdd; --fox-dark: #15123f; }
 .look-swatch[data-swatch="desert"] { background: url(/look/land-desert-s.webp) 70% bottom / 300px no-repeat, linear-gradient(#176f83, #f3e0ae); --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #1c1236; }
+
+/* one فطن on a page: its opening picture already has him */
+main:has([data-stage]) [data-fennec-figure] { display: none; }

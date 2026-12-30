@@ -15,24 +15,13 @@ import { HEIGHT, RUN, WALK, blend, stand, stride, strideLength, type Face, type 
 import { useFennec, type Mood } from "@/store/fennecStore";
 import { useLook } from "@/lib/look";
 import { Puppet, type Hold } from "@/components/fennec/puppet";
+import { fennecPicture } from "@/components/fennec/picture";
 
 const FACE: Record<Mood, Face> = { neutral: "calm", listen: "curious", think: "think", happy: "happy", proud: "laugh", sleepy: "sleepy", worried: "worried" };
 /** Seconds without a pointer or a key before he curls up. */
 const DOZE = 75;
 
 type Act = "walk" | "run" | "stop" | "sit" | "sleep" | "hop";
-
-const pictures = new Map<string, Promise<HTMLImageElement>>();
-function picture(look: string) {
-  let p = pictures.get(look);
-  if (!p) {
-    const img = new Image();
-    img.src = `/fennec/${look}.webp`;
-    p = img.decode().then(() => img);
-    pictures.set(look, p);
-  }
-  return p;
-}
 
 export function FennecPerch({
   hold,
@@ -41,6 +30,8 @@ export function FennecPerch({
   size = 92,
   edge = "top",
   nap = false,
+  idle = "neutral",
+  follow = null,
   className,
 }: {
   /** What he carries here: an hourglass for exams, a map for the rooms. */
@@ -54,14 +45,24 @@ export function FennecPerch({
   edge?: "top" | "floor";
   /** Curl up and sleep: a break. */
   nap?: boolean;
+  /** How he feels while nothing happens. */
+  idle?: Mood;
+  /** Something he runs after, as a part of the width from the left; none, and he keeps to his stretch. */
+  follow?: number | null;
   className?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const look = useLook((s) => s.look);
   const resting = useRef(nap);
+  const rest = useRef(idle);
+  const chase = useRef(follow);
+  const again = useRef<() => void>(undefined);
   useEffect(() => {
     resting.current = nap;
-  }, [nap]);
+    rest.current = idle;
+    chase.current = follow;
+    again.current?.();
+  }, [nap, idle, follow]);
 
   useEffect(() => {
     useLook.getState().sync();
@@ -74,17 +75,19 @@ export function FennecPerch({
     let width = 0;
     let seen = true;
     let dpr = 1;
-    const scale = size / HEIGHT;
+    // smaller on a phone, where the box is narrow
+    let scale = size / HEIGHT;
 
     const fit = () => {
       dpr = Math.min(2, window.devicePixelRatio || 1);
       width = canvas.clientWidth;
+      scale = ((width > 260 && width < 480 ? 0.86 : 1) * size) / HEIGHT;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(canvas.clientHeight * dpr);
     };
     fit();
 
-    void picture(look).then((img) => {
+    void fennecPicture(look).then((img) => {
       if (!alive) return;
       const puppet = new Puppet(g, img);
       const spot = (k: number) => width * (from + (to - from) * k);
@@ -103,7 +106,10 @@ export function FennecPerch({
       let last = performance.now();
       let calm = 0;
       let pointer: { x: number; y: number } | null = null;
-      let mood = useFennec.getState().mood;
+      let said = useFennec.getState().mood;
+      let mood = said === "neutral" ? rest.current : said;
+      let told = -1;
+      let chasing = false;
 
       const go = (k: number, run = false) => {
         goal = spot(k);
@@ -114,6 +120,12 @@ export function FennecPerch({
       };
 
       const paint = (t: number, dt: number) => {
+        mood = said === "neutral" ? rest.current : said;
+        // what hangs over him (a speech bubble, a button) goes where he goes
+        if (Math.abs(x - told) > 1) {
+          told = x;
+          canvas.parentElement?.style.setProperty("--fennec-x", `${Math.round(x)}px`);
+        }
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, width, canvas.clientHeight);
         g.imageSmoothingQuality = "high";
@@ -177,11 +189,15 @@ export function FennecPerch({
         const draw = () => paint(1, 1);
         draw();
         const off = useFennec.subscribe((s) => {
-          mood = s.mood;
+          said = s.mood;
           draw();
         });
-        cleanup.push(off);
-        redraw = draw;
+        cleanup.push(off, () => (again.current = undefined));
+        redraw = () => {
+          x = spot(0.6);
+          draw();
+        };
+        again.current = draw;
         return;
       }
 
@@ -216,11 +232,11 @@ export function FennecPerch({
         () => window.removeEventListener("pointerdown", press),
         () => window.removeEventListener("keydown", wake),
         useFennec.subscribe((s) => {
-          if (s.mood === mood) return;
-          mood = s.mood;
+          if (s.mood === said) return;
+          said = s.mood;
           wake();
           // good news makes him jump; the rest shows on his face
-          if (mood === "proud" && act !== "walk") {
+          if (said === "proud" && act !== "walk") {
             act = "hop";
             since = 0;
           }
@@ -237,6 +253,25 @@ export function FennecPerch({
         last = now;
         since += dt;
         calm += dt;
+        if (chase.current !== null) {
+          const there = Math.max(size * 0.4, Math.min(width - size * 0.4, chase.current * width));
+          const far = Math.abs(there - x);
+          calm = 0;
+          if (act === "walk" || act === "run") {
+            goal = there;
+            faceRight = goal > x;
+            if (far > 150) act = "run";
+          } else if (far > 40 && act !== "hop") {
+            goal = there;
+            faceRight = goal > x;
+            act = far > 150 ? "run" : "walk";
+            since = 0;
+          }
+          chasing = true;
+        } else if (chasing) {
+          chasing = false;
+          go(0.6, true);
+        }
         if (act === "sit") {
           next -= dt;
           if (next < 0) {

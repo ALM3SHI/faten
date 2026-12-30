@@ -31,6 +31,7 @@ export function Stage({
   const url = (look: string, small = "") => `url(/look/pages/${art}-${look}${small}.webp)`;
   return (
     <header
+      data-stage
       className={cn(css.stage, "flex min-h-[23rem] flex-col rounded-dialog px-5 pt-6 pb-28 shadow-card sm:min-h-[20rem] sm:px-8 sm:pt-8 sm:pb-24", className)}
       style={
         {

@@ -2,7 +2,7 @@ import * as React from "react";
 import { CloudOff, RotateCw, ServerCrash } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ds/button";
-import { Fennec } from "@/components/fennec/fennec";
+import { FennecFigure } from "@/components/fennec/figure";
 import type { Mood } from "@/store/fennecStore";
 
 /**
@@ -48,7 +48,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center gap-3 rounded-card border border-dashed border-line-strong px-6 py-10 text-center", className)}>
-      <Fennec mood={mood} className="size-28" />
+      <FennecFigure mood={mood} />
       <h2 className="text-subheading font-semibold text-ink">{title}</h2>
       {text && <p className="max-w-sm text-small text-ink-muted">{text}</p>}
       {action && <div className="mt-2">{action}</div>}

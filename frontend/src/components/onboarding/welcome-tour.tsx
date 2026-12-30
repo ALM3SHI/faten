@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "@/lib/utils";
 import { tourSteps, type TourIcon } from "@/lib/tour";
 import { useTranscriptStore } from "@/store/transcriptStore";
-import { Fennec } from "@/components/fennec/fennec";
+import { FennecFigure } from "@/components/fennec/figure";
 import type { Mood } from "@/store/fennecStore";
 
 const MOODS: Record<TourIcon, Mood> = {
@@ -39,7 +39,7 @@ export function WelcomeTour({ open, onClose }: { open: boolean; onClose: () => v
         className="sm:max-w-md rounded-card p-0 overflow-hidden"
       >
         <div className="px-6 pt-7 pb-5 text-center space-y-4" aria-live="polite">
-          <Fennec mood={MOODS[step.icon]} className="mx-auto size-32" />
+          <FennecFigure mood={MOODS[step.icon]} className="mx-auto" />
           <div className="text-caption font-bold text-ink-muted">
             {index + 1} من {steps.length}
           </div>
