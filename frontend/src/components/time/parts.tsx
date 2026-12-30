@@ -121,16 +121,37 @@ export function RoomLink({ room, className }: { room?: string | null; className?
 }
 
 const TOOLS = [
-  { href: "/schedule", label: "الجدول الكامل", detail: "رفع PDF وأوقات الصلاة وتصدير للتقويم", Icon: CalendarDays },
+  { href: "/schedule", label: "الجدول", detail: "رفع PDF وأوقات الصلاة وتصدير للتقويم", Icon: CalendarDays },
   { href: "/exams", label: "الاختبارات", detail: "المواعيد والتعارضات وخطة المراجعة", Icon: CalendarClock },
   { href: "/attendance", label: "الغياب", detail: "كل المقررات والأعذار", Icon: ShieldCheck },
   { href: "/pomodoro", label: "جلسة تركيز", detail: "بومودورو بدون جلسة محددة", Icon: Timer },
 ];
 
+/**
+ * The same pages under the title of «وقتي» on phones and tablets, where there
+ * is no sidebar to list them.
+ */
+export function QuickTools() {
+  return (
+    <section aria-label="كل أدوات وقتي" className="lg:hidden">
+      <ul className="grid grid-cols-4 gap-2">
+        {TOOLS.map(({ href, label, Icon }) => (
+          <li key={href}>
+            <Link href={href} prefetch={false} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-line bg-surface px-1 py-2 text-center text-caption font-bold hover:bg-surface-sunken transition-colors focus-ring">
+              <Icon className="w-5 h-5 text-info-ink" aria-hidden />
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** The detail pages of «وقتي», one tap away. */
 export function TimeTools() {
   return (
-    <section aria-labelledby="tools-title">
+    <section aria-labelledby="tools-title" className="hidden lg:block">
       <h2 id="tools-title" className="font-bold mb-3">كل أدوات وقتي</h2>
       <ul className="grid gap-2 sm:grid-cols-2">
         {TOOLS.map(({ href, label, detail, Icon }) => (

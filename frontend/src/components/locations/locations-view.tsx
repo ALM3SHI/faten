@@ -239,7 +239,7 @@ export function LocationsContent() {
           {/* Header — sticky title */}
           <div className="px-6 pt-4 pb-2 shrink-0 space-y-3">
             <SectionTabs />
-            <h1 className="text-heading font-bold">الخريطة</h1>
+            <h1 className="text-heading font-bold">الخريطة والقاعات</h1>
           </div>
 
           {/* Sticky search — ONLY visible in browse mode. When the user

@@ -223,7 +223,7 @@ function Shell({ children, onBack }: { children: React.ReactNode; onBack: () => 
           <div>
             <h1 className="text-title font-bold flex items-center gap-3">
               <Users className="w-7 h-7 text-info-ink" />
-              مجتمع فطن
+              تقييمات المواد
             </h1>
             <p className="text-ink-muted text-small">
               تقييمات ونصائح من طلاب المادة كما في سجلّاتهم الأكاديمية — قبل ما تسجّل، اعرف وش ينتظرك.

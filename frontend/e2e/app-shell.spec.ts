@@ -22,7 +22,7 @@ test("desktop sidebar: the spaces, the pages of the current space, and the tools
   // the map and the reviews are no longer hidden in the account menu
   await page.getByRole("navigation", { name: "أدوات" }).getByRole("link", { name: "الخريطة والقاعات" }).click();
   await expect(page).toHaveURL(/\/locations\/?$/);
-  await expect(page.getByRole("heading", { name: "الخريطة", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "الخريطة والقاعات", level: 1 })).toBeVisible();
 });
 
 test("the sidebar does not cover the page or the top bar", async ({ page, isMobile }) => {

@@ -4,7 +4,7 @@ import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Upload, FileText, CheckCircle2, AlertCircle, BarChart3, ArrowLeft, ArrowRight, Sparkles, Loader2 } from "lucide-react";
+import { Upload, FileText, CheckCircle2, AlertCircle, BarChart3, ArrowLeft, Sparkles, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -167,12 +167,9 @@ export default function TranscriptParserPage() {
 
         <SectionTabs className="mb-6" />
         <div className="flex items-center gap-4 mb-8">
-          <Button variant="ghost" size="icon" onClick={() => router.back()} aria-label="رجوع" className="rounded-control border border-line bg-surface shadow-card">
-            <ArrowRight className="w-5 h-5" />
-          </Button>
           <div>
             <h1 className="text-title font-bold flex items-center gap-3">
-              محلل السجل الأكاديمي
+              السجل الأكاديمي
             </h1>
             <p className="text-ink-muted text-small">{isSaved
                 ? `سجلك محفوظ في حسابك${record.lastUpdated ? `، آخر تحديث ${formatDay(record.lastUpdated)}` : ""}. حدّثه إذا نزلت درجات جديدة.`
@@ -239,7 +236,7 @@ export default function TranscriptParserPage() {
             {shown && !("error" in shown) && (
               <>
                 <RecordStatusNote assessment={assessRecord(shown)} />
-                <div className="grid md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="border border-line bg-surface shadow-card p-6 rounded-card">
                     <div className="text-caption text-ink-muted uppercase font-bold mb-1">المعدل التراكمي</div>
                     <div className="text-title font-bold text-info-ink">{shown.gpa?.toFixed(2) || "0.00"}</div>

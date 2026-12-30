@@ -276,9 +276,9 @@ export default function PomodoroPage() {
 
         <SectionTabs className="mb-6 self-stretch" />
         <div className="text-center mb-8">
-          <h1 className="text-title font-bold mb-4">بومودورو</h1>
+          <h1 className="text-title font-bold mb-4">جلسة تركيز</h1>
           <p className="text-ink-muted">
-            استخدم تقنية البومودورو لزيادة تركيزك وإنجاز مهامك الأكاديمية.
+            ركّز 25 دقيقة ثم خذ راحة قصيرة (تقنية البومودورو).
           </p>
         </div>
 

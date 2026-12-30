@@ -86,7 +86,7 @@ export function CurrentGpaKpi({
             onClick={() => router.push("/gpa")}
             className="w-full rounded-control bg-brand hover:bg-brand-hover"
           >
-            الانتقال لحاسبة المعدل
+            الانتقال لمحاكي المعدل
           </Button>
         </div>
       </DialogContent>

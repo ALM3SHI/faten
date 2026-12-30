@@ -443,6 +443,11 @@ html[data-focus] {
   .motion-base { transition-duration: var(--ds-base); transition-timing-function: var(--ds-ease); }
   .motion-slow { transition-duration: var(--ds-slow); transition-timing-function: var(--ds-ease); }
   /* The one focus ring every v2 control uses. */
+  /* Small controls keep their look but answer to a 44px finger on touch screens. */
+  @media (pointer: coarse) {
+    .tap-area { position: relative; }
+    .tap-area::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
+  }
   .focus-ring { @apply outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas; }
   /* Numbers that line up in columns (GPA, hours, counts). */
   .nums { font-variant-numeric: tabular-nums lining-nums; }

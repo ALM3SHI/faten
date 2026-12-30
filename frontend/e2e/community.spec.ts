@@ -11,7 +11,7 @@ test.beforeEach(async ({ page, request }) => {
 
 test("course reviews: browse, read a tip, then write and delete your own", async ({ page }) => {
   await page.goto("/community/");
-  await expect(page.getByRole("heading", { name: "مجتمع فطن", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "تقييمات المواد", level: 1 })).toBeVisible();
   await expect(page.getByText("100% ينصحون بها")).toBeVisible();
 
   // a course from the student's own record can be reviewed

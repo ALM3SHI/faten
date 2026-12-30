@@ -52,7 +52,7 @@ const CARD_TRIGGER = (
 );
 
 const MORE = [
-  { href: "/transcript", label: "السجل الأكاديمي التفصيلي", detail: "كل المواد · نقاط القوة والضعف · تحديث السجل", Icon: FileText },
+  { href: "/transcript", label: "السجل الأكاديمي", detail: "كل المواد · نقاط القوة والضعف · تحديث السجل", Icon: FileText },
   { href: "/gpa", label: "محاكي المعدل", detail: "جرّب درجات الفصل الحالي وشوف أثرها", Icon: Calculator },
   { href: "/advisor", label: "المرشد الأكاديمي", detail: "الفصل القادم · المسارات · المخاطر · المحاضرون", Icon: Compass },
 ];

@@ -4,7 +4,7 @@
  * on its own; rooms are passed in by the palette once it has loaded them.
  */
 
-import { ACCOUNT_LINKS, SECTIONS } from "@/lib/nav";
+import { ACCOUNT_LINKS, FORWARDS, SECTIONS } from "@/lib/nav";
 
 export type CommandGroup = "pages" | "actions" | "rooms" | "ask";
 
@@ -32,8 +32,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   "/pomodoro": "بومودورو مؤقت تركيز pomodoro timer",
   "/chat": "محادثة اسأل لوائح أنظمة chat",
   "/advisor": "مرشد تسجيل مواد تخرج خطة advisor",
-  "/study": "ملخص بطاقات اختبار pdf محاضرة study",
-  "/tutor": "شرح دروس اتقان tutor",
+  "/study": "ملخص بطاقات اختبار pdf محاضرة study المذاكرة الذكية شرح دروس اتقان tutor",
   "/record": "معدل ساعات gpa",
   "/gpa": "حاسبة محاكي درجات معدل gpa calculator",
   "/transcript": "سجل كشف درجات transcript",
@@ -43,15 +42,12 @@ const PAGE_KEYWORDS: Record<string, string> = {
   "/admin": "إدارة admin",
 };
 
-const LABEL_OVERRIDE: Record<string, string> = { "/locations": "الخريطة والقاعات" };
-
 function pageCommands(): Command[] {
   const seen = new Set<string>();
   const out: Command[] = [];
   for (const section of SECTIONS) {
     for (const page of section.pages) {
-      // /plan only forwards to /time
-      if (page.href === "/plan" || seen.has(page.href)) continue;
+      if (FORWARDS.has(page.href) || seen.has(page.href)) continue;
       seen.add(page.href);
       out.push({
         id: `page:${page.href}`,
@@ -67,7 +63,7 @@ function pageCommands(): Command[] {
     out.push({
       id: `page:${link.href}`,
       group: "pages",
-      label: LABEL_OVERRIDE[link.href] ?? link.label,
+      label: link.label,
       keywords: PAGE_KEYWORDS[link.href],
       href: link.href,
       adminOnly: link.adminOnly,
