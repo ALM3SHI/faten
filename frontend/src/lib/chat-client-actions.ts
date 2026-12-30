@@ -18,6 +18,7 @@ import { useProfileStore } from "@/store/profileStore";
 import { usePlanStore, taskKey, type PlanTask, type PlanPriority } from "@/store/planStore";
 import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { profileWithRecord } from "@/lib/record";
 import { clampGpa } from "@/lib/grade-scale";
 
 export type ClientActionType =
@@ -265,8 +266,8 @@ const AR_DAYS = [
 export function buildClientContext(): ClientContextSnapshot {
   // Read via getState so this works from a plain function (no hooks).
   // Pull-once snapshots — we want a coherent view, not a live subscription.
-  const profile = useProfileStore.getState();
   const transcript = useTranscriptStore.getState();
+  const profile = profileWithRecord(useProfileStore.getState(), transcript);
   const plan = usePlanStore.getState();
 
   const today = AR_DAYS[new Date().getDay()];

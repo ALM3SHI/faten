@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EnrichedCourse } from "@/lib/transcript-parser";
 import type { ScheduleSlot } from "@/store/scheduleStore";
-import { useTranscriptStore } from "@/store/transcriptStore";
+import { saveRecord } from "@/lib/record";
 import { useScheduleStore } from "@/store/scheduleStore";
-import { useProfileStore } from "@/store/profileStore";
 import { Step1Transcript } from "./Step1Transcript";
 import { Step2Schedule } from "./Step2Schedule";
 import { Step3Complete } from "./Step3Complete";
@@ -50,7 +49,6 @@ export function SetupWizard({ isOpen, onClose, onComplete }: SetupWizardProps) {
   const [scheduleSlots, setScheduleSlots] = useState<ScheduleSlot[]>([]);
   const [scheduleSource, setScheduleSource] = useState<ScheduleSource | null>(null);
 
-  const setTranscript = useTranscriptStore((s) => s.setTranscript);
   const setSchedule = useScheduleStore((s) => s.setSchedule);
 
   // ── Step transitions ────────────────────────────────────────────────
@@ -70,37 +68,10 @@ export function SetupWizard({ isOpen, onClose, onComplete }: SetupWizardProps) {
 
   const handleFinalCommit = () => {
     if (transcriptRaw) {
-      setTranscript(transcriptRaw);
-      // Auto-sync identity + current GPA into the profile store so the
-      // dashboard / profile page don't sit empty after a fresh upload.
-      // We only patch the fields the transcript can supply, leaving
-      // targetGpa, preferences, and any other profile fields untouched.
-      const profile = useProfileStore.getState();
-      const basicPatch: Partial<{
-        name: string;
-        major: string;
-        studentId: string;
-        totalPlanHours: number | "";
-      }> = {};
-      const displayName: string | null =
-        transcriptRaw.name || transcriptRaw.nameEn || null;
-      if (displayName) basicPatch.name = displayName;
-      if (transcriptRaw.major) basicPatch.major = transcriptRaw.major;
-      if (transcriptRaw.studentId) basicPatch.studentId = transcriptRaw.studentId;
-      if (typeof transcriptRaw.planHours === "number" && transcriptRaw.planHours > 0) {
-        basicPatch.totalPlanHours = transcriptRaw.planHours;
-      } else {
-        // Drop a plan total that an older upload copied from the attempted-hours footer.
-        const previous = useTranscriptStore.getState().planHours;
-        if (previous && profile.basic.totalPlanHours === previous) basicPatch.totalPlanHours = "";
-      }
-      if (Object.keys(basicPatch).length > 0) profile.setBasic(basicPatch);
-
-      if (typeof transcriptRaw.gpa === "number" && transcriptRaw.gpa > 0) {
-        profile.setGoals({ currentGpa: transcriptRaw.gpa });
-      }
+      saveRecord(transcriptRaw);
     }
-    setSchedule(scheduleSlots);
+    // No current courses: the schedule step was skipped, so keep the saved one.
+    if (scheduleSource) setSchedule(scheduleSlots);
     onComplete?.();
     onClose();
   };

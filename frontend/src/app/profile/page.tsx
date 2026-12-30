@@ -40,6 +40,7 @@ const SmartPreferencesModal = dynamic(() => import("@/components/profile/SmartPr
 import { summarizePreferences } from "@/components/profile/preferenceOptions";
 import { cn } from "@/lib/utils";
 import { count, formatDay } from "@/lib/format-date";
+import { profileWithRecord } from "@/lib/record";
 
 type ProfileDraft = {
   basic: ProfileBasic;
@@ -69,6 +70,11 @@ export default function ProfilePage() {
   const storeBasic = useProfileStore((s) => s.basic);
   const storeGoals = useProfileStore((s) => s.goals);
   const storePreferences = useProfileStore((s) => s.preferences);
+  const recordName = useTranscriptStore((s) => s.name);
+  const recordNameEn = useTranscriptStore((s) => s.nameEn);
+  const recordId = useTranscriptStore((s) => s.studentId);
+  const recordMajor = useTranscriptStore((s) => s.major);
+  const recordGpa = useTranscriptStore((s) => s.gpa);
   const setBasic = useProfileStore((s) => s.setBasic);
   const setGoals = useProfileStore((s) => s.setGoals);
   const setPreferences = useProfileStore((s) => s.setPreferences);
@@ -76,13 +82,14 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!dirty) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- mirror the store into the form until the user edits
-      setDraft({
-        basic: storeBasic,
-        goals: storeGoals,
-        preferences: storePreferences,
-      });
+      setDraft(
+        profileWithRecord(
+          { basic: storeBasic, goals: storeGoals, preferences: storePreferences },
+          { name: recordName, nameEn: recordNameEn, studentId: recordId, major: recordMajor, gpa: recordGpa },
+        ),
+      );
     }
-  }, [storeBasic, storeGoals, storePreferences, dirty]);
+  }, [storeBasic, storeGoals, storePreferences, dirty, recordName, recordNameEn, recordId, recordMajor, recordGpa]);
 
   const summaryChips = summarizePreferences(draft.preferences);
 
@@ -354,6 +361,8 @@ export default function ProfilePage() {
                   type="number"
                   step="0.01"
                   value={draft.goals.currentGpa}
+                  readOnly={!!recordGpa}
+                  aria-describedby={recordGpa ? "profile-gpa-source" : undefined}
                   onChange={(e) => {
                     setDraft((d) => ({
                       ...d,
@@ -366,6 +375,7 @@ export default function ProfilePage() {
                   }}
                   className="rounded-control border border-line bg-surface shadow-card"
                 />
+                {recordGpa ? <p id="profile-gpa-source" className="text-caption text-ink-muted">من سجلك الأكاديمي.</p> : null}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="profile-target">المعدل المستهدف</Label>

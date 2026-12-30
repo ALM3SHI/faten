@@ -6,18 +6,30 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Upload, FileText, CheckCircle2, AlertCircle, BarChart3, ArrowLeft, ArrowRight, Sparkles, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
 import { parseTranscriptPDF, type ParsedTranscript } from "@/lib/transcript-parser";
 import { assessRecord } from "@/lib/record-status";
 import { RecordStatusNote } from "@/components/record-status-note";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { saveRecord } from "@/lib/record";
+import { safeNextPath } from "@/lib/routes";
+import { formatDay } from "@/lib/format-date";
 
 // What the UI works with: the parsed transcript + optional AI analysis
 // that arrives moments later. `error` is for the local-parse failure
 // case (no network involved); `analysisError` is for the AI call.
-type UIState = (ParsedTranscript & {
+type RecordView = Pick<
+  ParsedTranscript,
+  | "name" | "nameEn" | "studentId" | "university" | "major" | "faculty" | "degree" | "gpa" | "earnedHours" | "planHours"
+  | "confidence" | "completedCourses" | "registeredCourses"
+> &
+  Partial<Pick<ParsedTranscript, "majorEn" | "totalPoints" | "semesters" | "attemptedHours">>;
+
+type UIState = (RecordView & {
+  /** The full parse of a file just picked; absent when showing the saved record. */
+  fresh?: ParsedTranscript;
   analysis?: { strengths: string[]; needs_focus: string[]; recommendations: string[] };
   analysisError?: string;
   // Sprint-4 Bug #2: surfaced when the advisor call hits a Gemini
@@ -31,10 +43,85 @@ export default function TranscriptParserPage() {
   const [isParsing, setIsParsing] = useState(false);
   const [parsedData, setParsedData] = useState<UIState>(null);
   const router = useRouter();
+  // The student asked to replace the saved record with a newer file.
+  const [replacing, setReplacing] = useState(false);
+  const record = useTranscriptStore();
+  const saved = useMemo<RecordView | null>(
+    () => (record.completedCourses.length > 0 ? { ...record, registeredCourses: record.currentCourses } : null),
+    [record],
+  );
+  // A file just parsed wins; otherwise the record already in the account.
+  const shown: UIState = parsedData ?? (replacing ? null : saved);
+  const isSaved = !!shown && !("error" in shown) && !shown.fresh;
+
+  const pickFile = (picked: File | undefined) => {
+    if (picked) setFile(picked);
+  };
+  const startOver = () => {
+    setParsedData(null);
+    setFile(null);
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
+    pickFile(e.target.files?.[0]);
+  };
+
+  const analyze = async (view: Exclude<UIState, { error: string } | null>) => {
+    setParsedData({ ...view, isAnalyzing: true, analysisError: undefined });
+    // Step 2 — Send the clean structured data to the backend advisor.
+    // The backend's only job is to produce the strengths / needs_focus /
+    // recommendations block. No PDF bytes cross the wire.
+    try {
+      const response = await fetchWithAuth("/api/transcript/analyze", {
+        method: "POST",
+        body: JSON.stringify({
+          name: view.name,
+          nameEn: view.nameEn,
+          studentId: view.studentId,
+          university: view.university,
+          major: view.major,
+          majorEn: view.majorEn,
+          faculty: view.faculty,
+          degree: view.degree,
+          gpa: view.gpa,
+          earnedHours: view.earnedHours,
+          planHours: view.planHours,
+          totalPoints: view.totalPoints,
+          confidence: view.confidence,
+          completedCourses: view.completedCourses,
+          registeredCourses: view.registeredCourses,
+          semesters: view.semesters,
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      setParsedData((prev) =>
+        prev && !("error" in prev)
+          ? { ...prev, analysis: response.analysis, isAnalyzing: false }
+          : prev,
+      );
+    } catch (err: unknown) {
+      console.error("Advisor error:", err);
+      // Sprint-4 Bug #2: explicitly catch Gemini quota exhaustion and
+      // surface a graceful Arabic message + manual-entry fallback,
+      // instead of leaving the user staring at a generic "تعذّر".
+      const raw = String(err instanceof Error ? err.message : err ?? "");
+      const isQuota =
+        /429|resource_exhausted|rate.?limit|quota|too many requests/i.test(raw);
+      const friendly = isQuota
+        ? "الخدمة تواجه ضغطاً حالياً، يرجى استخدام الإدخال اليدوي مؤقتاً."
+        : raw ||
+          "تعذّر الاتصال بمحرّك التحليل. تم استخراج البيانات بنجاح ويمكنك المتابعة.";
+      setParsedData((prev) =>
+        prev && !("error" in prev)
+          ? {
+              ...prev,
+              isAnalyzing: false,
+              analysisError: friendly,
+              analysisQuotaHit: isQuota,
+            }
+          : prev,
+      );
     }
   };
 
@@ -48,64 +135,8 @@ export default function TranscriptParserPage() {
 
       // Show extraction results immediately so the user sees the courses
       // appear within a second, even before the AI advisory finishes.
-      setParsedData({ ...parsed, isAnalyzing: true });
       setIsParsing(false);
-
-      // Step 2 — Send the clean structured data to the backend advisor.
-      // The backend's only job is to produce the strengths / needs_focus /
-      // recommendations block. No PDF bytes cross the wire.
-      try {
-        const response = await fetchWithAuth("/api/transcript/analyze", {
-          method: "POST",
-          body: JSON.stringify({
-            name: parsed.name,
-            nameEn: parsed.nameEn,
-            studentId: parsed.studentId,
-            university: parsed.university,
-            major: parsed.major,
-            majorEn: parsed.majorEn,
-            faculty: parsed.faculty,
-            degree: parsed.degree,
-            gpa: parsed.gpa,
-            earnedHours: parsed.earnedHours,
-            planHours: parsed.planHours,
-            totalPoints: parsed.totalPoints,
-            confidence: parsed.confidence,
-            completedCourses: parsed.completedCourses,
-            registeredCourses: parsed.registeredCourses,
-            semesters: parsed.semesters,
-          }),
-          headers: { "Content-Type": "application/json" },
-        });
-
-        setParsedData((prev) =>
-          prev && !("error" in prev)
-            ? { ...prev, analysis: response.analysis, isAnalyzing: false }
-            : prev,
-        );
-      } catch (err: unknown) {
-        console.error("Advisor error:", err);
-        // Sprint-4 Bug #2: explicitly catch Gemini quota exhaustion and
-        // surface a graceful Arabic message + manual-entry fallback,
-        // instead of leaving the user staring at a generic "تعذّر".
-        const raw = String(err instanceof Error ? err.message : err ?? "");
-        const isQuota =
-          /429|resource_exhausted|rate.?limit|quota|too many requests/i.test(raw);
-        const friendly = isQuota
-          ? "الخدمة تواجه ضغطاً حالياً، يرجى استخدام الإدخال اليدوي مؤقتاً."
-          : raw ||
-            "تعذّر الاتصال بمحرّك التحليل. تم استخراج البيانات بنجاح ويمكنك المتابعة.";
-        setParsedData((prev) =>
-          prev && !("error" in prev)
-            ? {
-                ...prev,
-                isAnalyzing: false,
-                analysisError: friendly,
-                analysisQuotaHit: isQuota,
-              }
-            : prev,
-        );
-      }
+      void analyze({ ...parsed, fresh: parsed });
     } catch (error: unknown) {
       console.error("Local parsing error:", error);
       setIsParsing(false);
@@ -118,18 +149,10 @@ export default function TranscriptParserPage() {
   };
 
   const saveAndContinue = () => {
-    if (!parsedData || "error" in parsedData) return;
-
-    // Commit to transcriptStore → PATCH /api/workspace/transcript → syncTranscript safety net.
-    const {
-      analysis: _analysis,
-      analysisError: _analysisError,
-      analysisQuotaHit: _analysisQuotaHit,
-      isAnalyzing: _isAnalyzing,
-      ...transcript
-    } = parsedData;
-    useTranscriptStore.getState().setTranscript(transcript as ParsedTranscript);
-    router.push("/dashboard");
+    if (!parsedData || "error" in parsedData || !parsedData.fresh) return;
+    // Record + profile together → PATCH /api/workspace (lib/record.ts).
+    saveRecord(parsedData.fresh);
+    router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")));
   };
 
   return (
@@ -151,13 +174,19 @@ export default function TranscriptParserPage() {
             <h1 className="text-title font-bold flex items-center gap-3">
               محلل السجل الأكاديمي
             </h1>
-            <p className="text-ink-muted text-small">ارفع سجلك من البوابة الأكاديمية (PDF) ونستخرج منه موادك ودرجاتك تلقائياً.</p>
+            <p className="text-ink-muted text-small">{isSaved
+                ? `سجلك محفوظ في حسابك${record.lastUpdated ? `، آخر تحديث ${formatDay(record.lastUpdated)}` : ""}. حدّثه إذا نزلت درجات جديدة.`
+                : "ارفع سجلك من البوابة الأكاديمية (PDF) ونستخرج منه موادك ودرجاتك تلقائياً."}
+            </p>
           </div>
         </div>
 
-        {!parsedData && !isParsing ? (
-          <Card className="border border-line bg-surface shadow-card border-dashed rounded-card p-12 text-center flex flex-col items-center gap-6 group hover:border-info-line transition-all cursor-pointer relative overflow-hidden" onClick={() => document.getElementById('file-upload')?.click()}>
-            <div className="aurora-blob blob-1 opacity-5 scale-150" />
+        {!shown && !isParsing ? (
+          <Card className="border border-line bg-surface shadow-card border-dashed rounded-card p-12 text-center flex flex-col items-center gap-6 group hover:border-info-line transition-all cursor-pointer relative overflow-hidden" onClick={() => document.getElementById('file-upload')?.click()}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files?.[0]); }}
+          >
+            <div className="aurora-blob blob-1 opacity-5 scale-150 pointer-events-none" />
             <div className="w-24 h-24 rounded-card bg-info-soft flex items-center justify-center group-hover:scale-110 transition-transform">
               <Upload className="w-10 h-10 text-info-ink" />
             </div>
@@ -172,8 +201,13 @@ export default function TranscriptParserPage() {
               <div className="flex items-center gap-2 px-4 py-2 rounded-control bg-surface-sunken border border-line animate-in zoom-in-95">
                 <FileText className="w-4 h-4 text-info-ink" />
                 <span className="text-small font-medium">{file.name}</span>
-                <Button onClick={(e) => { e.stopPropagation(); parseTranscript(); }} className="mr-4 rounded-control bg-brand hover:bg-brand-hover">تحليل الآن</Button>
+                <Button onClick={(e) => { e.stopPropagation(); void parseTranscript(); }} className="mr-4 rounded-control bg-brand hover:bg-brand-hover">تحليل الآن</Button>
               </div>
+            )}
+            {saved && (
+              <Button variant="outline" onClick={(e) => { e.stopPropagation(); setFile(null); setReplacing(false); }} className="rounded-control">
+                رجوع لسجلي المحفوظ
+              </Button>
             )}
           </Card>
         ) : isParsing ? (
@@ -190,37 +224,37 @@ export default function TranscriptParserPage() {
         ) : (
           <div className="space-y-8 animate-in fade-in slide-in-from-bottom-8">
             {/* Local-parse failure */}
-            {parsedData && "error" in parsedData && (
+            {shown && "error" in shown && (
               <Card className="p-6 border-danger-line bg-danger-soft text-danger-ink rounded-card flex items-center gap-4">
                 <AlertCircle className="w-8 h-8 shrink-0" />
                 <div>
                   <h4 className="font-bold">فشل التحليل</h4>
-                  <p className="text-small opacity-90">{parsedData.error}</p>
+                  <p className="text-small opacity-90">{shown.error}</p>
                 </div>
-                <Button onClick={() => setParsedData(null)} variant="outline" className="mr-auto rounded-control border-danger-line text-danger-ink">إعادة المحاولة</Button>
+                <Button onClick={() => startOver()} variant="outline" className="mr-auto rounded-control border-danger-line text-danger-ink">إعادة المحاولة</Button>
               </Card>
             )}
 
             {/* Successful local parse — render immediately, AI advisory streams in */}
-            {parsedData && !("error" in parsedData) && (
+            {shown && !("error" in shown) && (
               <>
-                <RecordStatusNote assessment={assessRecord(parsedData)} />
+                <RecordStatusNote assessment={assessRecord(shown)} />
                 <div className="grid md:grid-cols-4 gap-4">
                   <div className="border border-line bg-surface shadow-card p-6 rounded-card">
                     <div className="text-caption text-ink-muted uppercase font-bold mb-1">المعدل التراكمي</div>
-                    <div className="text-title font-bold text-info-ink">{parsedData.gpa?.toFixed(2) || "0.00"}</div>
+                    <div className="text-title font-bold text-info-ink">{shown.gpa?.toFixed(2) || "0.00"}</div>
                   </div>
                   <div className="border border-line bg-surface shadow-card p-6 rounded-card">
                     <div className="text-caption text-ink-muted uppercase font-bold mb-1">الساعات المكتسبة</div>
-                    <div className="text-title font-bold text-info-ink">{parsedData.earnedHours ?? "0"}</div>
+                    <div className="text-title font-bold text-info-ink">{shown.earnedHours ?? "0"}</div>
                   </div>
                   <div className="border border-line bg-surface shadow-card p-6 rounded-card">
-                    <div className="text-caption text-ink-muted uppercase font-bold mb-1">الساعات المعتمدة (المسجلة)</div>
-                    <div className="text-title font-bold text-ink">{parsedData.attemptedHours ?? "---"}</div>
+                    <div className="text-caption text-ink-muted uppercase font-bold mb-1">{isSaved ? "مواد هذا الفصل" : "الساعات المعتمدة (المسجلة)"}</div>
+                    <div className="text-title font-bold text-ink">{isSaved ? shown.registeredCourses.length : (shown.attemptedHours ?? "---")}</div>
                   </div>
                   <div className="border border-line bg-surface shadow-card p-6 rounded-card">
                     <div className="text-caption text-ink-muted uppercase font-bold mb-1">عدد المواد</div>
-                    <div className="text-title font-bold text-success-ink">{parsedData.completedCourses?.length || 0}</div>
+                    <div className="text-title font-bold text-success-ink">{shown.completedCourses?.length || 0}</div>
                   </div>
                 </div>
 
@@ -229,28 +263,28 @@ export default function TranscriptParserPage() {
                     <h3 className="text-heading font-bold mb-4 flex items-center gap-2">
                       <Sparkles className="w-5 h-5 text-info-ink" />
                       التحليل الذكي للسجل
-                      {parsedData.isAnalyzing && (
+                      {shown.isAnalyzing && (
                         <Loader2 className="w-4 h-4 text-info-ink animate-spin mr-auto" />
                       )}
                     </h3>
 
-                    {parsedData.isAnalyzing ? (
+                    {shown.isAnalyzing ? (
                       <p className="text-small text-ink-muted leading-relaxed">
-                        جاري إعداد التحليل الأكاديمي... ({parsedData.completedCourses.length} مادة تم استخراجها بدقة 100%).
+                        جاري إعداد التحليل الأكاديمي... ({shown.completedCourses.length} مادة تم استخراجها بدقة 100%).
                       </p>
-                    ) : parsedData.analysisError ? (
+                    ) : shown.analysisError ? (
                       <div className="space-y-3">
                         <p
                           className={
                             "text-small leading-relaxed " +
-                            (parsedData.analysisQuotaHit
+                            (shown.analysisQuotaHit
                               ? "text-warning-ink "
                               : "text-danger-ink")
                           }
                         >
-                          {parsedData.analysisError}
+                          {shown.analysisError}
                         </p>
-                        {parsedData.analysisQuotaHit && (
+                        {shown.analysisQuotaHit && (
                           // Sprint-4 Bug #2 fallback: keep the user
                           // moving — they can still get value from the
                           // manual GPA planner without the AI advisor.
@@ -264,12 +298,17 @@ export default function TranscriptParserPage() {
                           </Button>
                         )}
                       </div>
+                    ) : !shown.analysis ? (
+                      <div className="space-y-3">
+                        <p className="text-small text-ink-muted leading-relaxed">نحلّل سجلك المحفوظ ونطلع لك نقاط قوتك وما يحتاج تركيز، بدون ما ترفعه مرة ثانية.</p>
+                        <Button onClick={() => void analyze(shown)} className="rounded-control bg-brand hover:bg-brand-hover">حلّل سجلي</Button>
+                      </div>
                     ) : (
                       <div className="space-y-4">
                         <div className="space-y-2">
                           <span className="text-caption font-bold text-info-ink">💪 نقاط القوة:</span>
                           <div className="flex flex-wrap gap-2">
-                            {parsedData.analysis?.strengths?.map((s, i) => (
+                            {shown.analysis?.strengths?.map((s, i) => (
                               <Badge key={`strength-${i}`} variant="outline" className="bg-success-soft text-success-ink border-success-line">{s}</Badge>
                             ))}
                           </div>
@@ -277,7 +316,7 @@ export default function TranscriptParserPage() {
                         <div className="space-y-2">
                           <span className="text-caption font-bold text-danger-ink">⚠️ تحتاج تركيز:</span>
                           <div className="flex flex-wrap gap-2">
-                            {parsedData.analysis?.needs_focus?.map((w, i) => (
+                            {shown.analysis?.needs_focus?.map((w, i) => (
                               <Badge key={`focus-${i}`} variant="outline" className="bg-danger-soft text-danger-ink border-danger-line">{w}</Badge>
                             ))}
                           </div>
@@ -290,17 +329,19 @@ export default function TranscriptParserPage() {
                     <h3 className="text-heading font-bold mb-4 flex items-center gap-2">
                       <CheckCircle2 className="w-5 h-5 text-success-ink" />
                       توصيات الأكاديمي
-                      {parsedData.isAnalyzing && (
+                      {shown.isAnalyzing && (
                         <Loader2 className="w-4 h-4 text-success-ink animate-spin mr-auto" />
                       )}
                     </h3>
-                    {parsedData.isAnalyzing ? (
+                    {shown.isAnalyzing ? (
                       <p className="text-small text-ink-muted">جاري إعداد التوصيات...</p>
-                    ) : parsedData.analysisError ? (
+                    ) : shown.analysisError ? (
                       <p className="text-small text-danger-ink">—</p>
+                    ) : !shown.analysis ? (
+                      <p className="text-small text-ink-muted">تظهر هنا بعد التحليل.</p>
                     ) : (
                       <ul className="space-y-3">
-                        {parsedData.analysis?.recommendations?.map((r, i) => (
+                        {shown.analysis?.recommendations?.map((r, i) => (
                           <li key={`rec-${i}`} className="text-small flex items-start gap-3">
                             <div className="w-1.5 h-1.5 rounded-full bg-brand mt-1.5 shrink-0" />
                             {r}
@@ -315,21 +356,27 @@ export default function TranscriptParserPage() {
                   <div className="p-8 border-b border-line flex items-center justify-between bg-surface-sunken">
                     <h3 className="font-bold flex items-center gap-2">
                       <BarChart3 className="w-5 h-5 text-info-ink" />
-                      المواد المكتشفة
+                      {isSaved ? "موادك المكتملة" : "المواد المكتشفة"}
                       <Badge variant="outline" className="bg-success-soft text-success-ink border-success-line mr-2">
-                        دقة {parsedData.confidence}%
+                        دقة {shown.confidence}%
                       </Badge>
                     </h3>
                     <div className="flex gap-2">
-                      <Button variant="outline" size="sm" onClick={() => setParsedData(null)} className="rounded-control border border-line bg-surface shadow-card">إلغاء</Button>
-                      <Button onClick={saveAndContinue} size="sm" className="rounded-control bg-brand hover:bg-brand-hover">حفظ ومتابعة</Button>
+                      {isSaved ? (
+                        <Button variant="outline" size="sm" onClick={() => { startOver(); setReplacing(true); }} className="rounded-control border border-line bg-surface shadow-card">حدّث السجل</Button>
+                      ) : (
+                        <>
+                          <Button variant="outline" size="sm" onClick={() => startOver()} className="rounded-control border border-line bg-surface shadow-card">إلغاء</Button>
+                          <Button onClick={saveAndContinue} size="sm" className="rounded-control bg-brand hover:bg-brand-hover">حفظ ومتابعة</Button>
+                        </>
+                      )}
                     </div>
                   </div>
                   <div className="p-8">
                     <div className="space-y-3">
                       {/* A retaken course appears once per attempt (same code, other term):
                           the key needs the position, not only the code. */}
-                      {parsedData.completedCourses.slice(0, 10).map((c, i) => (
+                      {shown.completedCourses.slice(0, 10).map((c, i) => (
                         <div key={`${c.code}-${c.semester ?? ""}-${i}`} className="flex items-center justify-between p-4 rounded-card bg-surface-sunken border border-line">
                           <div className="flex items-center gap-4">
                             <div className="w-10 h-10 rounded-control bg-surface-sunken flex items-center justify-center font-bold text-caption">
@@ -351,8 +398,8 @@ export default function TranscriptParserPage() {
                           </div>
                         </div>
                       ))}
-                      {parsedData.completedCourses.length > 10 && (
-                        <p className="text-center text-caption text-ink-muted pt-4">+ {parsedData.completedCourses.length - 10} مواد أخرى تم تحليلها بنجاح</p>
+                      {shown.completedCourses.length > 10 && (
+                        <p className="text-center text-caption text-ink-muted pt-4">+ {shown.completedCourses.length - 10} مواد أخرى تم تحليلها بنجاح</p>
                       )}
                     </div>
                   </div>

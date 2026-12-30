@@ -152,7 +152,7 @@ export default function AdvisorPage() {
                   نحتاج سجلك الأكاديمي أولاً لنعرف المقررات اللي اجتزتها. ارفعه مرة وحدة، ونرجعك هنا.
                 </p>
                 <Link
-                  href="/transcript"
+                  href="/transcript?next=/advisor"
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-brand px-5 font-bold text-on-brand hover:bg-brand-hover"
                 >
                   ارفع سجلك الأكاديمي

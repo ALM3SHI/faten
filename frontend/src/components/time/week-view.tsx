@@ -107,6 +107,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
   const currentCourses = useTranscriptStore((s) => s.currentCourses);
   const hasGradedRecord = useTranscriptStore((s) => s.completedCourses.length > 0);
   const studentName = useTranscriptStore((s) => s.name || s.nameEn);
+  const recordGpa = useTranscriptStore((s) => s.gpa);
   const schedule = useScheduleStore((s) => s.schedule);
   const exams = useExamsStore((s) => s.exams);
   const basic = useProfileStore((s) => s.basic);
@@ -192,7 +193,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
         dayOff: preferences.dayOff,
       },
       studentName: studentName || basic.name || null,
-      currentGpa: goals.currentGpa || null,
+      currentGpa: recordGpa || goals.currentGpa || null,
       targetGpa: goals.targetGpa || null,
     };
     await generatePlan(payload);
