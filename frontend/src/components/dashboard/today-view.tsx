@@ -32,6 +32,7 @@ import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useProfileStore } from "@/store/profileStore";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { CourseLink } from "@/components/course/course-link";
 import { LectureAbsence } from "@/components/time/parts";
 import { WeekStrip } from "@/components/time/week-view";
 
@@ -221,7 +222,9 @@ function TimelineRow({
         {item.kind === "lecture" && (
           <div className="space-y-1.5">
             <p className="text-body">
-              <span className="font-semibold">{item.slot.course_name || item.slot.course_code}</span>
+              <span className="font-semibold">
+                <CourseLink code={item.slot.course_code}>{item.slot.course_name || item.slot.course_code}</CourseLink>
+              </span>
               <span className="text-ink-muted"> محاضرة حتى {formatMinutes(item.end)}{item.slot.room ? `، قاعة ${item.slot.room}` : ""}</span>
             </p>
             <LectureAbsence code={item.slot.course_code} date={today} today={today} compact />

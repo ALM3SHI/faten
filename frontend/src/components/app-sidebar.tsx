@@ -5,13 +5,14 @@ import { usePathname } from "next/navigation";
 import {
   AlarmClock,
   BookOpenCheck,
+  Calculator,
   CalendarCheck,
   CalendarDays,
-  Calculator,
   ClipboardList,
   Compass,
   FileText,
   GraduationCap,
+  Library,
   MapPin,
   MessageSquare,
   MessagesSquare,
@@ -29,6 +30,7 @@ import { cn } from "@/lib/utils";
 
 const PAGE_ICONS: Record<string, LucideIcon> = {
   "/time": CalendarDays,
+  "/course": Library,
   "/schedule": ClipboardList,
   "/exams": AlarmClock,
   "/attendance": CalendarCheck,

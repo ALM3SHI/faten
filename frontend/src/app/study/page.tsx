@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button as DsButton } from "@/components/ds/button";
 import { ArrowRight, CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import { Navbar } from "@/components/navbar";
@@ -10,8 +12,9 @@ import { Card } from "@/components/ui/card";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useStudyStore, type StudyPack } from "@/store/studyStore";
-import { Flashcards } from "@/components/study/flashcards";
 import { StudyHome } from "@/components/study/study-home";
+
+const Flashcards = dynamic(() => import("@/components/study/flashcards").then((m) => m.Flashcards), { ssr: false });
 
 type Tab = "summary" | "terms" | "cards" | "quiz";
 
@@ -22,9 +25,25 @@ type Tab = "summary" | "terms" | "cards" | "quiz";
  * in /tutor.
  */
 export default function StudyPage() {
+  // useSearchParams needs a Suspense boundary in a static export
+  return (
+    <Suspense fallback={<StudyContent course={null} pack={null} />}>
+      <FromAddress />
+    </Suspense>
+  );
+}
+
+/** ?course= (from a course's page) and ?pack= (a quick review opened from it). */
+function FromAddress() {
+  const params = useSearchParams();
+  const pack = params.get("pack");
+  return <StudyContent key={pack} course={params.get("course")} pack={pack} />;
+}
+
+function StudyContent({ course, pack }: { course: string | null; pack: string | null }) {
   const mounted = useHydrated();
   const packs = useStudyStore((s) => s.packs);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(pack);
   const active = packs.find((p) => p.id === activeId) ?? null;
 
   return (
@@ -46,7 +65,7 @@ export default function StudyPage() {
               <h1 className="text-heading md:text-title font-bold">ذاكر محاضرة</h1>
               <p className="text-ink-muted text-small mt-1">ارفع الملف مرة وحدة، واختر: درس خطوة بخطوة أو مراجعة سريعة.</p>
             </div>
-            {mounted ? <StudyHome onOpenPack={setActiveId} /> : null}
+            {mounted ? <StudyHome onOpenPack={setActiveId} course={course} /> : null}
           </>
         )}
       </main>

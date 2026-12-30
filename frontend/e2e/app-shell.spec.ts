@@ -14,7 +14,7 @@ test("desktop sidebar: the spaces, the pages of the current space, and the tools
 
   // every page of «وقتي» is one click away, and the current one is marked
   const inSpace = page.getByRole("navigation", { name: "صفحات وقتي" });
-  await expect(inSpace.getByRole("link")).toHaveText(["وقتي", "الجدول", "الاختبارات", "الغياب", "جلسة تركيز"]);
+  await expect(inSpace.getByRole("link")).toHaveText(["وقتي", "موادي", "الجدول", "الاختبارات", "الغياب", "جلسة تركيز"]);
   await expect(inSpace.getByRole("link", { name: "الاختبارات" })).toHaveAttribute("aria-current", "page");
   await inSpace.getByRole("link", { name: "الغياب" }).click();
   await expect(page).toHaveURL(/\/attendance\/?$/);

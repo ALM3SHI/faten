@@ -8,7 +8,7 @@ describe("spaces", () => {
     const all = [...pages, ...account];
     expect(new Set(all).size).toBe(all.length);
     for (const href of [
-      "/dashboard", "/time", "/schedule", "/plan", "/exams", "/attendance", "/pomodoro",
+      "/dashboard", "/time", "/course", "/schedule", "/plan", "/exams", "/attendance", "/pomodoro",
       "/chat", "/study", "/tutor", "/record", "/gpa", "/advisor", "/transcript",
       "/profile", "/locations", "/community", "/admin",
     ]) {

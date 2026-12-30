@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,7 +12,8 @@ import {
 } from "@/components/ui/dialog";
 import { DEFAULT_EXAM_MINUTES, EXAM_TYPE_LABELS, findConflicts, type Exam, type ExamType } from "@/lib/exams";
 import type { ExamInput } from "@/store/examsStore";
-import { useTranscriptStore } from "@/store/transcriptStore";
+import { findCourse } from "@/lib/courses";
+import { useCurrentCourses } from "@/lib/use-courses";
 
 const OTHER = "__other__";
 const DURATIONS = [60, 90, 120, 150, 180];
@@ -25,6 +26,7 @@ export function ExamFormDialog({
   onOpenChange,
   initial,
   others,
+  course,
   onSave,
 }: {
   open: boolean;
@@ -32,6 +34,8 @@ export function ExamFormDialog({
   initial: Exam | null;
   /** The student's other exams, to warn about clashes. */
   others: Exam[];
+  /** Chosen when adding an exam from the course's own page. */
+  course?: string;
   onSave: (input: ExamInput) => void;
 }) {
   return (
@@ -42,19 +46,15 @@ export function ExamFormDialog({
           <DialogDescription>أدخل الموعد كما في جدول الاختبارات الرسمي.</DialogDescription>
         </DialogHeader>
         {/* key: reset the fields whenever a different exam is opened */}
-        <ExamFields key={initial?.id ?? "new"} initial={initial} others={others} onSave={(v) => { onSave(v); onOpenChange(false); }} />
+        <ExamFields key={initial?.id ?? "new"} initial={initial} others={others} preset={course} onSave={(v) => { onSave(v); onOpenChange(false); }} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function ExamFields({ initial, others, onSave }: { initial: Exam | null; others: Exam[]; onSave: (input: ExamInput) => void }) {
-  const courses = useTranscriptStore((s) => s.currentCourses);
-  const options = useMemo(
-    () => courses.filter((c) => c.code).map((c) => ({ code: c.code, name: c.nameAr || c.nameEn || c.code })),
-    [courses],
-  );
-  const knownCode = initial?.course_code && options.some((o) => o.code === initial.course_code) ? initial.course_code : null;
+function ExamFields({ initial, others, preset, onSave }: { initial: Exam | null; others: Exam[]; preset?: string; onSave: (input: ExamInput) => void }) {
+  const options = useCurrentCourses();
+  const knownCode = findCourse(options, initial?.course_code ?? preset)?.code ?? null;
 
   const [course, setCourse] = useState<string>(knownCode ?? (initial ? OTHER : options[0]?.code ?? OTHER));
   const [subject, setSubject] = useState(initial && !knownCode ? initial.subject : "");

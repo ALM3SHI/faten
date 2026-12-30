@@ -30,6 +30,8 @@ export interface StudyPack {
   reviews?: Record<string, CardState>;
   /** Set when the pack was made from a lecture in the smart study mode (/tutor). */
   lectureId?: string;
+  /** The course it belongs to (lib/courses.ts courseKey). */
+  courseCode?: string | null;
 }
 
 interface StudyState {
@@ -41,6 +43,8 @@ interface StudyState {
   ownerUid: string | null;
   addPack: (p: Omit<StudyPack, "id" | "createdAt">) => StudyPack;
   removePack: (id: string) => void;
+  /** Link a pack to a course; null unlinks it. */
+  setPackCourse: (id: string, courseCode: string | null) => void;
   /** Add key terms to an existing pack (skips terms it already has). */
   addTerms: (packId: string, terms: { term: string; definition: string }[]) => void;
   /** Save a flashcard rating (spaced repetition) inside its pack. */
@@ -72,6 +76,10 @@ export const useStudyStore = create<StudyState>()(
           deletedIds: capTombstones([...s.deletedIds, id]),
           lastUpdated: new Date().toISOString(),
         })),
+      setPackCourse: (id, courseCode) => {
+        const now = new Date().toISOString();
+        set((s) => ({ packs: s.packs.map((p) => (p.id === id ? { ...p, courseCode, updatedAt: now } : p)), lastUpdated: now }));
+      },
       addTerms: (packId, terms) => {
         const now = new Date().toISOString();
         set((s) => ({

@@ -298,6 +298,7 @@ export function handleTutor(req, p, body, send, res, raw) {
   }
   if (p === "/api/tutor/lectures" && req.method === "POST") {
     s = s ?? newSession();
+    s.course = raw?.toString("latin1").match(/name="course"\r\n\r\n([^\r]*)/)?.[1] || s.course || null;
     if (!sessions.has(key)) {
       sessions.set(key, s);
       say(s, "tutor", [{ type: "text", md: "أهلاً 👋 قرأت المحاضرة ورتّبتها في موضوعات." }]);
@@ -306,8 +307,13 @@ export function handleTutor(req, p, body, send, res, raw) {
     } else send(res, 200, { ...publicSession(s), reused: "mine" });
     return true;
   }
+  if (p.endsWith("/course") && req.method === "PUT" && s) {
+    s.course = body?.course || null;
+    send(res, 200, { courseCode: s.course });
+    return true;
+  }
   if (p === "/api/tutor/lectures" && req.method === "GET") {
-    const list = s ? [{ id: LECTURE.id, title: LECTURE.title, fileName: LECTURE.fileName, fileHash: LECTURE.fileHash, pageCount: 6, topics: 2, estMinutes: 30, phase: s.state.phase, counts: { mastered: s.state.topics.t1.status === "mastered" ? 1 : 0, review_due: 0, not_started: 1, in_progress: 0, needs_review: 0 }, reviewDue: 0, finalScore: null, updatedAt: null }] : [];
+    const list = s ? [{ id: LECTURE.id, title: LECTURE.title, fileName: LECTURE.fileName, fileHash: LECTURE.fileHash, courseCode: s.course ?? null, pageCount: 6, topics: 2, estMinutes: 30, phase: s.state.phase, counts: { mastered: s.state.topics.t1.status === "mastered" ? 1 : 0, review_due: 0, not_started: 1, in_progress: 0, needs_review: 0 }, reviewDue: 0, finalScore: null, updatedAt: null }] : [];
     send(res, 200, { lectures: list });
     return true;
   }

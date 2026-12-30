@@ -114,6 +114,14 @@ export default function CommunityPage() {
     return () => clearTimeout(t);
   }, [user, query, loadCourses]);
 
+  // /community?course=CS2352 (from the course's own page) opens that course.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("course");
+    if (!user || !code) return;
+    const t = setTimeout(() => void openCourse(code), 0);
+    return () => clearTimeout(t);
+  }, [user, openCourse]);
+
   if (!authLoading && !user) {
     return (
       <Shell onBack={() => router.back()}>

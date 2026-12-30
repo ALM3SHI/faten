@@ -480,6 +480,7 @@
     ],
     "body": [
       "background",
+      "course",
       "file"
     ],
     "response": []
@@ -498,6 +499,16 @@
       "path:lid"
     ],
     "body": [],
+    "response": []
+  },
+  "PUT /api/tutor/lectures/{lid}/course": {
+    "params": [
+      "header:authorization",
+      "path:lid"
+    ],
+    "body": [
+      "course"
+    ],
     "response": []
   },
   "PUT /api/tutor/lectures/{lid}/focus": {

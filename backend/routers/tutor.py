@@ -9,6 +9,7 @@ Dynamic study mode — «المذاكرة الذكية الديناميكية».
   GET    /api/tutor/lectures/{id}/mistakes   the mistakes notebook (questions missed on the first try)
   GET    /api/tutor/lectures/{id}/job        progress of a lecture being prepared in the background
   PUT    /api/tutor/lectures/{id}/focus      save the study timer
+  PUT    /api/tutor/lectures/{id}/course     link the lecture to one of the student's courses
   POST   /api/tutor/lectures/{id}/reset      start the lecture over (keeps the analysis)
   DELETE /api/tutor/lectures/{id}
 
@@ -26,7 +27,7 @@ from fastapi.responses import JSONResponse
 from common.log_text import one_line
 from auth.dependencies import get_current_user
 import db.firestore as dbmod
-from schemas.tutor import FocusState, StepRequest
+from schemas.tutor import CourseLink, FocusState, StepRequest, course_key
 from services.quota import COST_TUTOR_INGEST, CreditLedger
 from services.tutor import analytics, engine, mastery, prepare, store
 from services.tutor.ingest import ESTIMATE_VERSION, IngestError, build_lecture, file_hash, lecture_id_for, refresh_estimates
@@ -120,11 +121,17 @@ async def _apply(db, uid: str, lecture: dict, progress: dict, action: str, paylo
 
 
 @router.post("/lectures")
-async def upload_lecture(file: UploadFile = File(...), background: bool = Form(False), user_id: str = Depends(get_current_user)):
+async def upload_lecture(
+    file: UploadFile = File(...),
+    background: bool = Form(False),
+    course: str = Form("", max_length=80),
+    user_id: str = Depends(get_current_user),
+):
     """Upload a lecture. A file already prepared (by this student or anyone)
     opens at once. A new one, with `background=true`, answers 202 {job} right
     away and is prepared in the background (GET /lectures/{id}/job for
-    progress); without it, the request waits for the preparation (older pages)."""
+    progress); without it, the request waits for the preparation (older pages).
+    `course` is the code of the course the lecture belongs to, if known."""
     data = await file.read(MAX_PDF_BYTES + 1)
     if not data.startswith(b"%PDF"):
         raise HTTPException(status_code=400, detail="يجب رفع ملف PDF صالح.")
@@ -134,11 +141,15 @@ async def upload_lecture(file: UploadFile = File(...), background: bool = Form(F
     digest = file_hash(data)
     lid = lecture_id_for(digest)
     now = _now().isoformat()
+    course_code = course_key(course)
     lecture = store.get_lecture(db, user_id, lid)
     if lecture:
         lecture = _fresh_estimates(db, user_id, lecture)
         if store.get_job(db, user_id, lid):
             store.delete_job(db, user_id, lid)  # a preparation that ended without tidying up
+        if course_code and lecture.get("courseCode") != course_code:
+            lecture["courseCode"] = course_code
+            store.touch_lecture(db, user_id, lid, {"courseCode": course_code})
     reused = "mine" if lecture else None
     if not lecture:
         if len(store.list_lectures(db, user_id)) >= store.MAX_LECTURES:
@@ -148,7 +159,7 @@ async def upload_lecture(file: UploadFile = File(...), background: bool = Form(F
             reused = "shared"
             lecture = {**cached, "id": lid}
         elif background:
-            job = await prepare.start(db, user_id, lid, data, file.filename or "lecture.pdf")
+            job = await prepare.start(db, user_id, lid, data, file.filename or "lecture.pdf", course=course_code)
             if job["status"] == "failed":
                 raise HTTPException(status_code=400, detail=job.get("error") or prepare.INGEST_MESSAGES["unreadable"])
             if job["status"] != "ready":
@@ -169,6 +180,8 @@ async def upload_lecture(file: UploadFile = File(...), background: bool = Form(F
         lecture["fileName"] = (file.filename or "lecture.pdf")[:200]
         lecture["createdAt"] = now
         lecture["updatedAt"] = now
+        if course_code:
+            lecture["courseCode"] = course_code
         store.save_lecture(db, user_id, lecture)
 
     progress = store.load_progress(db, user_id, lid)
@@ -196,6 +209,7 @@ async def my_lectures(user_id: str = Depends(get_current_user)):
             "fileName": lec.get("fileName"),
             "fileHash": lec.get("fileHash"),
             "pageCount": lec.get("pageCount"),
+            "courseCode": lec.get("courseCode") or None,
             "topics": len(tids),
             "estMinutes": lec.get("estMinutes"),
             "phase": prog.get("phase") or "overview",
@@ -289,6 +303,17 @@ async def save_focus(lid: str, body: FocusState, user_id: str = Depends(get_curr
     data["updatedAt"] = _now().isoformat()
     store.save_focus(db, user_id, lecture["id"], data)
     return {"focus": _focus_view(data)}
+
+
+@router.put("/lectures/{lid}/course")
+async def set_course(lid: str, body: CourseLink, user_id: str = Depends(get_current_user)):
+    """Link a lecture to a course, move it, or unlink it (empty code). Leaves
+    `updatedAt` alone: tidying up is not studying."""
+    db = dbmod.get_db()
+    lecture = _load(db, user_id, lid)
+    code = course_key(body.course) or None
+    store.touch_lecture(db, user_id, lecture["id"], {"courseCode": code})
+    return {"courseCode": code}
 
 
 @router.post("/lectures/{lid}/reset")

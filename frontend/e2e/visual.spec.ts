@@ -20,7 +20,7 @@ test.skip(process.env.VISUAL !== "1", "visual suite runs only with VISUAL=1");
 
 const PUBLIC = ["/", "/login/", "/privacy/", "/locations/"];
 const SIGNED_IN = [
-  "/dashboard/", "/time/", "/schedule/", "/exams/", "/attendance/", "/pomodoro/",
+  "/dashboard/", "/time/", "/course/", "/schedule/", "/exams/", "/attendance/", "/pomodoro/",
   "/chat/", "/advisor/", "/study/", "/tutor/",
   "/record/", "/gpa/", "/transcript/",
   "/profile/", "/community/", "/admin/", "/admin/design/",
