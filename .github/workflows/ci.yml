@@ -18,8 +18,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -33,13 +33,16 @@ jobs:
     name: Dependencies (known vulnerabilities)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       # The pinned backend packages against the Python advisory database.
-      - run: pipx run pip-audit -r backend/requirements.txt --progress-spinner off
-      - uses: actions/setup-node@v6
+      # Ignored: CVE-2026-137940 (pillow, via pdfplumber). No fixed release as of
+      # 2026-12-29; it needs ImageMath division, which nothing here calls.
+      # Remove the flag once a pillow release fixes it.
+      - run: pipx run pip-audit -r backend/requirements.txt --progress-spinner off --ignore-vuln CVE-2026-137940
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # What ships to students' browsers; dev tools are left out. "high" and
@@ -54,8 +57,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -82,8 +85,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -95,7 +98,7 @@ jobs:
       # The suite includes the accessibility ratchet (e2e/a11y.spec.ts).
       - run: npm run build:e2e
       - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
