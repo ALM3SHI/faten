@@ -366,15 +366,17 @@ def iso_seconds(text: str) -> int:
 async def youtube_candidates(client: httpx.AsyncClient, query: str, key: str) -> list[dict]:
     """Embeddable public videos of a useful length for a search."""
     arabic = bool(re.search(r"[؀-ۿ]", query))
+    # in a header, not the address: a failed request is logged with its address
+    auth = {"X-Goog-Api-Key": key}
     r = await client.get(f"{YOUTUBE_API}/search", params={
         "part": "id", "type": "video", "q": query, "maxResults": VIDEOS_PER_QUERY, "safeSearch": "strict",
-        "videoEmbeddable": "true", "relevanceLanguage": "ar" if arabic else "en", "key": key,
-    })
+        "videoEmbeddable": "true", "relevanceLanguage": "ar" if arabic else "en",
+    }, headers=auth)
     r.raise_for_status()
     ids = [i["id"]["videoId"] for i in r.json().get("items") or [] if (i.get("id") or {}).get("videoId")]
     if not ids:
         return []
-    r = await client.get(f"{YOUTUBE_API}/videos", params={"part": "snippet,contentDetails,status", "id": ",".join(ids), "key": key})
+    r = await client.get(f"{YOUTUBE_API}/videos", params={"part": "snippet,contentDetails,status", "id": ",".join(ids)}, headers=auth)
     r.raise_for_status()
     out = []
     for v in r.json().get("items") or []:
@@ -454,7 +456,7 @@ def schedule_video(db, file_hash: str, tid: str, lesson: dict, heading: str) -> 
     s = get_settings()
     if not s.COURSE_BACKGROUND or not s.YOUTUBE_API_KEY or lesson.get("videoResult") or not (lesson.get("video") or {}).get("queries"):
         return False
-    if not _video_budget_ok():
+    if is_running(f"video:{file_hash}:{tid}") or not _video_budget_ok():  # one lookup counts once
         return False
     return _spawn(f"video:{file_hash}:{tid}", resolve_video(db, file_hash, tid, lesson, heading))
 

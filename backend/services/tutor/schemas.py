@@ -136,6 +136,57 @@ REVIEW = {
     "required": ["parts"],
 }
 
+# A lesson part's teaching tools (services/tutor/tools.py). One flat shape for
+# every kind: each kind reads its own fields, and code validates them.
+TOOL = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": ["diagram", "steps", "terminal", "code", "table", "chart", "try"]},
+        "title": _STR,
+        "after": {"type": "string", "enum": PART_ROLES},
+        "diagram_type": {"type": "string", "enum": ["flow", "sequence", "cycle"]},
+        "direction": {"type": "string", "enum": ["lr", "tb"]},
+        "nodes": _STRS,
+        "edges": _STRS,
+        "story": _STRS,
+        "layout": {"type": "string", "enum": ["row", "stack"]},
+        "steps": _STRS,
+        "runs": {"type": "array", "items": {"type": "object", "properties": {"command": _STR, "output": _STR, "note": _STR}, "required": ["command", "output", "note"]}},
+        "language": _STR,
+        "code": _STR,
+        "notes": _STRS,
+        "columns": _STRS,
+        "rows": _STRS,
+        "bars": _STRS,
+        "unit": _STR,
+        "question": _STR,
+        "hint": _STR,
+        "solution": _STR,
+    },
+    "required": ["kind", "title", "after"],
+}
+
+TOOLS = {
+    "type": "object",
+    "properties": {"segments": {"type": "array", "items": {"type": "object", "properties": {"index": _INT, "tools": {"type": "array", "items": TOOL}}, "required": ["index", "tools"]}}},
+    "required": ["segments"],
+}
+
+CHECK_TOOLS = {
+    "type": "object",
+    "properties": {
+        "tools": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"index": _INT, "problem": _STR, "correct": {"type": "boolean"}, "evidence": _STR, "in_pages": {"type": "boolean"}},
+                "required": ["index", "correct", "in_pages"],
+            },
+        }
+    },
+    "required": ["tools"],
+}
+
 QUESTIONS = {"type": "object", "properties": {"questions": {"type": "array", "items": QUESTION}}, "required": ["questions"]}
 
 TEACH = {

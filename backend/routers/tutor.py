@@ -6,6 +6,7 @@ Dynamic study mode — «المذاكرة الذكية الديناميكية».
   GET    /api/tutor/lectures/{id}            full session: lecture, state, messages, timer
   POST   /api/tutor/lectures/{id}/step       one tutor step {action, payload, version}
   GET    /api/tutor/lectures/{id}/visual     one lesson part's picture (photo looked up in the background)
+  GET    /api/tutor/lectures/{id}/tools      one lesson part's teaching tools (written in the background)
   GET    /api/tutor/lectures/{id}/mistakes   the mistakes notebook (questions missed on the first try)
   GET    /api/tutor/lectures/{id}/job        progress of a lecture being prepared in the background
   PUT    /api/tutor/lectures/{id}/focus      save the study timer
@@ -29,7 +30,7 @@ from auth.dependencies import get_current_user
 import db.firestore as dbmod
 from schemas.tutor import CourseLink, FocusState, StepRequest, course_key
 from services.quota import COST_TUTOR_INGEST, CreditLedger
-from services.tutor import analytics, engine, mastery, prepare, store
+from services.tutor import analytics, engine, mastery, prepare, store, tools
 from services.tutor.ingest import ESTIMATE_VERSION, IngestError, build_lecture, file_hash, lecture_id_for, refresh_estimates
 
 logger = logging.getLogger(__name__)
@@ -275,6 +276,15 @@ async def get_visual(lid: str, topic: str, segment: int, user_id: str = Depends(
     lecture = _load(db, user_id, lid)
     ctx = _ctx(db, user_id, lecture, {})
     return {"visual": engine.visual_of(ctx, topic[:40], segment)}
+
+
+@router.get("/lectures/{lid}/tools")
+async def get_tools(lid: str, topic: str, segment: int, user_id: str = Depends(get_current_user)):
+    """One lesson part's teaching tools (services/tutor/tools.py). A lesson
+    without any gets them written in the background: `pending`, ask again."""
+    db = dbmod.get_db()
+    lecture = _load(db, user_id, lid)
+    return tools.tools_of(_ctx(db, user_id, lecture, {}), topic[:40], segment)
 
 
 @router.get("/lectures/{lid}/mistakes")

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ExternalLink, Play } from "lucide-react";
-import { Button } from "@/components/ds/button";
+import { Button, buttonClass } from "@/components/ds/button";
 import type { LessonVideo as Video } from "@/lib/tutor";
 
 function minutes(s: number): string {
@@ -60,5 +60,27 @@ export function LessonVideo({ video }: { video: Video }) {
         </a>
       </figcaption>
     </figure>
+  );
+}
+
+/** No video chosen for the lesson: YouTube, already searching for its topic. */
+export function VideoSearch({ searches }: { searches: string[] }) {
+  if (searches.length === 0) return null;
+  return (
+    <section aria-label="فيديوهات عن الموضوع" className="rounded-card border border-line p-4">
+      <h3 className="flex items-center gap-2 text-subheading font-bold">
+        <Play className="size-4 text-info-ink" aria-hidden /> تبغى تشوفه بفيديو؟
+      </h3>
+      <p className="mt-1 text-small leading-6 text-ink-muted">بحث جاهز في يوتيوب بكلمات هذا الدرس. النتائج من يوتيوب، ما اخترناها.</p>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {searches.map((q) => (
+          <li key={q}>
+            <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`} target="_blank" rel="noopener noreferrer" className={buttonClass({ size: "sm" })}>
+              <bdi>{q}</bdi> <ExternalLink aria-hidden />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

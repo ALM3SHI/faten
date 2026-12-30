@@ -466,3 +466,85 @@ test("a process plays step by step, and the lesson's video loads only when playe
   await page.getByRole("button", { name: "شغّل الفيديو: شرح الطابور Queue" }).click();
   await expect(page.locator('iframe[src^="https://www.youtube-nocookie.com/embed/abc123XYZ00"]')).toHaveCount(1);
 });
+
+/** The first lesson of a new course, with its tools ready (the server writes them after the lesson). */
+async function openLesson(page: Page, name: string) {
+  await asNewStudent(page, name);
+  await page.goto("/study/");
+  await page.locator("#study-file").setInputFiles({ name: "ds.pdf", mimeType: "application/pdf", buffer: TINY_PDF });
+  await page.getByRole("button", { name: "ابدأ الدرس" }).click();
+  await page.getByRole("button", { name: "ابدأ الموضوع الأول" }).click();
+  await page.getByRole("button", { name: "ابدأ الشرح" }).click();
+  await expect(page.getByText("نجهّز لهذا الجزء أدوات تجربها بنفسك")).toBeVisible();
+  await page.reload();
+}
+
+test("a lesson part has tools to play, run and try, each under the piece it explains", async ({ page }) => {
+  await openLesson(page, "tools");
+  // a flow of data, arrow by arrow
+  const flow = page.getByRole("region", { name: "تتبّع التدفق: رحلة العنصر في المكدس" });
+  await expect(flow.getByText("من محاضرتك")).toBeVisible();
+  await flow.getByRole("button", { name: "الخطوة التالية" }).click();
+  await expect(flow.getByText("push يضع العنصر فوق كل ما قبله")).toBeVisible();
+  await flow.getByRole("button", { name: "الخطوة التالية" }).click();
+  await expect(flow.getByText("pop يأخذ الأعلى، وهو آخر ما دخل")).toBeVisible();
+  await expect(flow.getByRole("button", { name: "الخطوة التالية" })).toBeDisabled();
+
+  // symbols and code are not mirrored inside Arabic («>» must not be drawn as «<»)
+  await expect(page.getByRole("region", { name: "الفكرة" }).locator("code")).toHaveCSS("direction", "ltr");
+  // an arrow without a story of its own is still told in words, the right way round
+  const picture = page.getByRole("group", { name: "تتبّع: الدفع يضيف للأعلى والسحب يأخذ من الأعلى" });
+  await picture.getByRole("button", { name: "الخطوة التالية" }).click();
+  await expect(picture.getByText(/من .push. إلى .المكدس.: .يضيف للأعلى./)).toBeVisible();
+
+  // commands one at a time; what ran stays on screen
+  const shell = page.getByRole("region", { name: "جرّب الأوامر: المكدس في بايثون" });
+  await expect(shell.getByRole("log")).toContainText("[1, 2]");
+  await expect(shell.getByRole("log")).not.toContainText("s.pop()");
+  await shell.getByRole("button", { name: "الخطوة التالية" }).click();
+  await expect(shell.getByRole("log")).toContainText("s.pop()");
+  await expect(shell.getByRole("log")).toContainText("[1, 2]");
+
+  // a problem first; its solution only when asked for
+  const problem = page.getByRole("region", { name: "جرّب بنفسك: أقواس متوازنة" });
+  await expect(problem.getByText("الحل خطوة بخطوة")).toHaveCount(0);
+  await problem.getByRole("button", { name: "عطني بداية" }).click();
+  await expect(problem.getByText("وش تسوي لما تشوف قوس فتح؟")).toBeVisible();
+  await problem.getByRole("button", { name: "شوف الحل" }).click();
+  await expect(problem.getByText("الحل خطوة بخطوة")).toBeVisible();
+
+  // no video was chosen: YouTube opens already searching for the topic
+  await expect(page.getByRole("region", { name: "فيديوهات عن الموضوع" }).getByRole("link", { name: "شرح المكدس" })).toHaveAttribute("href", /youtube\.com\/results\?search_query=/);
+
+  // under the code, and the problem after the summary
+  const order = await page.locator("article section[aria-label]:not([aria-label^=فيديوهات])").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  expect(order.indexOf("جرّب الأوامر: المكدس في بايثون")).toBe(order.indexOf("الكود خطوة بخطوة") + 1);
+  expect(order.at(-1)).toBe("جرّب بنفسك: أقواس متوازنة");
+});
+
+test("a lesson opens at its title, with a way down to its question", async ({ page }) => {
+  await openLesson(page, "reading");
+  await expect(page.getByRole("heading", { level: 2, name: "الفكرة" })).toBeInViewport();
+  const question = page.getByText("بعد push(1) ثم push(2)");
+  await expect(question).not.toBeInViewport();
+  await page.getByRole("button", { name: "جاهز للسؤال؟" }).click();
+  await expect(question).toBeInViewport();
+  await expect(page.getByRole("button", { name: "جاهز للسؤال؟" })).toHaveCount(0);
+});
+
+test("a unit opens from the lecture's map", async ({ page }) => {
+  await asNewStudent(page, "map");
+  await page.goto("/study/");
+  await page.locator("#study-file").setInputFiles({ name: "ds.pdf", mimeType: "application/pdf", buffer: TINY_PDF });
+  await page.getByRole("button", { name: "ابدأ الدرس" }).click();
+  await page.getByRole("button", { name: "افتح الطابور (Queue)" }).click();
+  await expect(page.getByText("الموضوع 2 من 2")).toBeVisible();
+  await page.getByRole("button", { name: "ابدأ الشرح" }).click();
+  await expect(page.getByText("نجهّز لهذا الجزء أدوات تجربها بنفسك")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "مقارنة: المكدس والطابور" }).getByRole("row")).toHaveCount(3);
+  await expect(page.getByRole("region", { name: "بالأرقام: زمن السحب من الأمام" })).toContainText("1,200");
+  const code = page.getByRole("region", { name: "الكود سطر بسطر: طابور في بايثون" });
+  await code.getByRole("button", { name: "الخطوة التالية" }).click();
+  await expect(code.getByText("الأسطر 3–4: الإضافة من الخلف.")).toBeVisible();
+});

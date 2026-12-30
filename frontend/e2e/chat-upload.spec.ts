@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./helpers";
+import { STUDENT, signIn } from "./helpers";
 import { makePdf, schedulePdf, transcriptPdf } from "./pdf";
 
 /** A transcript or timetable given in the chat: read, confirmed, then used by the whole site. */
@@ -10,8 +10,8 @@ const SLOTS = [
   { course_code: "CS4401", course_name: "أمن المعلومات", day: "الأربعاء", start_time: "13:00", end_time: "14:40", type: "عملي", room: "", building: "" },
 ];
 
-async function openChat(page: Page, { verified = true } = {}) {
-  await signIn(page);
+async function openChat(page: Page, { verified = true, student = STUDENT } = {}) {
+  await signIn(page, student);
   await page.route("**/api/community/verification", (route) =>
     route.fulfill({ json: route.request().method() === "GET" ? { verified, count: 0, verifiedAt: null } : { verified: true, count: 5, verifiedAt: null } }),
   );
@@ -128,8 +128,9 @@ async function expectPicked(page: Page, name: string) {
   await expect(page.getByRole("button", { name: "ابدأ الدرس" })).toBeEnabled();
 }
 
-test("a lecture sent in the chat goes to «ذاكر» with the student", async ({ page }) => {
-  await openChat(page);
+test("a lecture sent in the chat goes to «ذاكر» with the student", async ({ page }, info) => {
+  // a student of its own: the course it opens would be found by other tests
+  await openChat(page, { student: { ...STUDENT, uid: `e2e-chat-lecture-${info.project.name}` } });
   await attach(page, "CS3301_ch2.pdf", LECTURE);
   await card(page).getByRole("button", { name: "إيه، اشرحها لي" }).click();
   await expectPicked(page, "CS3301_ch2");

@@ -111,6 +111,11 @@ def save_lesson(db, file_hash: str, tid: str, lesson: dict) -> None:
     cache_ref(db, file_hash).collection("lessons").document(tid).set(lesson)
 
 
+def merge_lesson(db, file_hash: str, tid: str, fields: dict) -> None:
+    """Change some of a lesson's fields and leave the rest alone."""
+    cache_ref(db, file_hash).collection("lessons").document(tid).set(fields, merge=True)
+
+
 # Measured difficulty of each shared question (Elo, mastery.elo_update):
 #   tutor_cache/{fileHash}/ratings/{topicId}   {questionId: {"b": rating, "n": answers}}
 # Anonymous — counts and a number per question, no student data.
