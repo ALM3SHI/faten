@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRecord, looksLikeSchedule, recordWarning, slotsByDay, typedAnswer } from "@/lib/chat-upload";
+import { asksToStudy, isRecord, looksLikeSchedule, recordWarning, slotsByDay, typedAnswer } from "@/lib/chat-upload";
 import type { ParsedTranscript } from "@/lib/transcript-parser";
 
 const course = (code: string, grade: string | null = "A") => ({ code, grade }) as ParsedTranscript["allCourses"][number];
@@ -13,6 +13,11 @@ describe("typedAnswer", () => {
   it.each(["ايه", "إيه", "نعم!", "أيوه ثبّته", "ثبته", "تمام", "اوكي", "ايه هذا جدولي"])("«%s» is yes", (t) => expect(typedAnswer(t)).toBe("yes"));
   it.each(["لا", "لا شكراً", "لا تثبته", "الغ"])("«%s» is no", (t) => expect(typedAnswer(t)).toBe("no"));
   it.each(["كم معدلي؟", "لا أدري كم معدلي", "ايه بس كم باقي لي غياب؟", "", "؟", "السجل"])("«%s» is not an answer", (t) => expect(typedAnswer(t)).toBeNull());
+});
+
+describe("asksToStudy", () => {
+  it.each(["اشرحها لي", "نعم اشرح لي الملف", "ايه لخصها", "ذاكرها", "لا، هذي محاضرة", "هذي محاضرة"])("«%s» is about the file", (t) => expect(asksToStudy(t)).toBe(true));
+  it.each(["نعم", "لا", "لا تشرحها", "اشرح لي الفرق بين المكدس والطابور", "كم معدلي؟", ""])("«%s» is not", (t) => expect(asksToStudy(t)).toBe(false));
 });
 
 describe("what kind of file it is", () => {

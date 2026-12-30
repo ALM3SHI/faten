@@ -39,6 +39,7 @@ import { courseOfFile, courseKey, findCourse } from "@/lib/courses";
 import { useCurrentCourses } from "@/lib/use-courses";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
+import { studyFile } from "@/lib/study-file";
 import { useStudyStore } from "@/store/studyStore";
 import { useExamsStore } from "@/store/examsStore";
 import { dayKey, daysBetween, upcomingExams, whenLabel } from "@/lib/exams";
@@ -56,13 +57,19 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
   const removePack = useStudyStore((s) => s.removePack);
   const setPackCourse = useStudyStore((s) => s.setPackCourse);
   const courses = useCurrentCourses();
-  const [course, setCourse] = useState(courseKey(preset));
+  const guessCourse = (f: File | null) => courseKey(preset) || (f && courseOfFile(f.name, courses)?.key) || "";
+  const [course, setCourse] = useState(() => guessCourse(studyFile.current));
 
   const [lectures, setLectures] = useState<LectureSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<LectureSummary | null>(null);
 
-  const [file, setFile] = useState<File | null>(null);
+  // sent in the chat, or picked here before leaving the page
+  const [file, showFile] = useState<File | null>(() => studyFile.current);
+  const setFile = (f: File | null) => {
+    studyFile.current = f;
+    showFile(f);
+  };
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"tutor" | "quick" | null>(null);
@@ -159,7 +166,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
     if (f.size > MAX_PDF_MB * 1024 * 1024) return setError(`حجم الملف أكبر من ${MAX_PDF_MB} ميجابايت.`);
     setFile(f);
     // the course of the page it was opened from, or the one the file name states
-    setCourse(courseKey(preset) || (courseOfFile(f.name, courses)?.key ?? ""));
+    setCourse(guessCourse(f));
   };
 
   const teach = async () => {
@@ -180,6 +187,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
         return;
       }
       if (res.lecture.fileHash !== hash) await saveLectureFile(res.lecture.fileHash, file, file.name);
+      studyFile.current = null;
       if (res.reused === "mine") toast.info("هذه المحاضرة عندك من قبل — نكمل من حيث توقفت.");
       openSession(res);
     } catch (e) {

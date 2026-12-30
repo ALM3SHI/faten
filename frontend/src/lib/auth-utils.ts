@@ -33,6 +33,7 @@ import { useAttendanceStore } from "@/store/attendanceStore";
 import { useStudyStore } from "@/store/studyStore";
 import { useExamsStore } from "@/store/examsStore";
 import { STORAGE_KEYS } from "@/lib/core";
+import { studyFile } from "@/lib/study-file";
 
 /** Tab-scoped last Firebase UID — survives refresh, cleared on logout tracking reset. */
 const AUTH_UID_SESSION_KEY = "uqu_last_auth_uid";
@@ -242,6 +243,7 @@ export function clearAuthenticatedUidTracking(): void {
 }
 
 export function clearAllAppData(): void {
+  studyFile.current = null;
   if (typeof window === "undefined") return;
 
   // 1 + 2. Per-store wipe.

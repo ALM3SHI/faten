@@ -16,12 +16,12 @@ async function openChat(page: Page, { verified = true } = {}) {
     route.fulfill({ json: route.request().method() === "GET" ? { verified, count: 0, verifiedAt: null } : { verified: true, count: 5, verifiedAt: null } }),
   );
   await page.goto("/chat/");
-  await expect(page.getByRole("button", { name: "أرفق سجلك أو جدولك (PDF)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "أرفق ملف PDF: سجلك أو جدولك أو محاضرة" })).toBeVisible();
 }
 
 async function attach(page: Page, name: string, buffer: Buffer) {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "أرفق سجلك أو جدولك (PDF)" }).click();
+  await page.getByRole("button", { name: "أرفق ملف PDF: سجلك أو جدولك أو محاضرة" }).click();
   await (await chooser).setFiles({ name, mimeType: "application/pdf", buffer });
   await expect(card(page)).toBeVisible();
   // The first file also loads the PDF reader, slow when many tests share the machine.
@@ -116,7 +116,61 @@ test("a lecture is recognised as neither, and never uploaded", async ({ page }) 
   await openChat(page);
   const sent = watchUploads(page);
   await attach(page, "lecture.pdf", makePdf(Array.from({ length: 6 }, (_, i) => [[30, 800, `Slide ${i + 1}`]])));
-  await expect(card(page).getByRole("link", { name: "ذاكر محاضرة" })).toHaveAttribute("href", /\/study/);
+  await expect(card(page).getByRole("button", { name: "إيه، اشرحها لي" })).toBeVisible();
+  expect(sent).toEqual([]);
+});
+
+const LECTURE = makePdf(Array.from({ length: 6 }, (_, i) => [[30, 800, `Slide ${i + 1}`]]));
+/** «ذاكر محاضرة» with the chat's file already picked: only the way to study it is left to choose. */
+async function expectPicked(page: Page, name: string) {
+  await expect(page).toHaveURL(/\/study\/?$/);
+  await expect(page.getByRole("region", { name: "ملف المحاضرة" }).getByText(name)).toBeVisible();
+  await expect(page.getByRole("button", { name: "ابدأ الدرس" })).toBeEnabled();
+}
+
+test("a lecture sent in the chat goes to «ذاكر» with the student", async ({ page }) => {
+  await openChat(page);
+  await attach(page, "CS3301_ch2.pdf", LECTURE);
+  await card(page).getByRole("button", { name: "إيه، اشرحها لي" }).click();
+  await expectPicked(page, "CS3301_ch2");
+  await expect(page.getByLabel("لأي مادة؟")).toHaveValue("CS3301");
+
+  // the chat remembers what happened, and the file is still there on the way back
+  await page.goBack();
+  await expect(page.getByText("أرفقت ملف: CS3301_ch2.pdf")).toBeVisible();
+  await page.goForward();
+  await expectPicked(page, "CS3301_ch2");
+  await page.getByRole("button", { name: "ابدأ الدرس" }).click();
+  await expect(page).toHaveURL(/\/tutor/);
+});
+
+for (const said of ["نعم", "ايه اشرحها لي"]) {
+  test(`typing «${said}» takes the file too`, async ({ page }) => {
+    await openChat(page);
+    await attach(page, "lecture.pdf", LECTURE);
+    await expect(card(page).getByRole("button", { name: "إيه، اشرحها لي" })).toBeVisible();
+    await page.getByRole("textbox").first().fill(said);
+    await page.keyboard.press("Enter");
+    await expectPicked(page, "lecture");
+  });
+}
+
+test("the file follows even through the page's own tab, and can be removed", async ({ page }) => {
+  await openChat(page);
+  await attach(page, "lecture.pdf", LECTURE);
+  await expect(card(page).getByRole("button", { name: "إيه، اشرحها لي" })).toBeVisible();
+  await page.getByRole("navigation", { name: "وضع فطن" }).getByRole("link", { name: "ذاكر محاضرة" }).click();
+  await expectPicked(page, "lecture");
+  await page.getByRole("button", { name: "اختر ملفاً آخر" }).click();
+  await expect(page.getByText("اختر ملف المحاضرة (PDF)")).toBeVisible();
+});
+
+test("a short unclear file can be a lecture as well", async ({ page }) => {
+  await openChat(page);
+  const sent = watchUploads(page);
+  await attach(page, "handout.pdf", makePdf([[]]));
+  await card(page).getByRole("button", { name: "لا، هذي محاضرة" }).click();
+  await expectPicked(page, "handout");
   expect(sent).toEqual([]);
 });
 
