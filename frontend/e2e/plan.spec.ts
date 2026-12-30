@@ -53,3 +53,22 @@ test("rebuilding asks first, and keeps the week", async ({ page }) => {
   await dialog.getByRole("button", { name: "أعد البناء" }).click();
   await expect(page.getByText(/أنجزت 0 من 4 جلسات/)).toBeVisible();
 });
+
+test("a new week starts clean, and what was done stays with its own week", async ({ page }) => {
+  // a Tuesday, then the Tuesday after
+  await page.clock.setFixedTime(new Date("2027-01-05T09:00:00+03:00"));
+  await page.goto("/time/?day=0");
+  await page.getByRole("button", { name: "ابنِ خطة الأسبوع" }).click();
+  await page.getByRole("button", { name: /^تم: مراجعة الذكاء الاصطناعي/ }).click();
+  await expect(page.getByText(/أنجزت 1 من 4 جلسات/)).toBeVisible();
+
+  await page.clock.setFixedTime(new Date("2027-01-12T09:00:00+03:00"));
+  await page.goto("/time/?day=0");
+  await expect(page.getByText(/أنجزت 0 من 4 جلسات/)).toBeVisible();
+  await page.getByRole("button", { name: /^تم: مراجعة الذكاء الاصطناعي/ }).click();
+  await expect(page.getByText(/أنجزت 1 من 4 جلسات/)).toBeVisible();
+
+  // both weeks are remembered
+  const marks = await page.evaluate(() => JSON.parse(localStorage.getItem("uqu_ai_plan_v1")!).state.completed);
+  expect(marks).toEqual(["الأحد|16:00|CS3301|@2027-01-03", "الأحد|16:00|CS3301|@2027-01-10"]);
+});

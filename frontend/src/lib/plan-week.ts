@@ -7,7 +7,7 @@
 
 import { buildAgenda, type AgendaInput, type AgendaItem } from "@/lib/agenda";
 import { courseKey } from "@/lib/courses";
-import { taskKey, type PlanTask } from "@/store/planStore";
+import { isTaskDone, weekOf, type PlanTask } from "@/store/planStore";
 
 /** One hue per course: distinct in hue and lightness, readable in both themes. */
 export const COURSE_PALETTE = ["#6d5ae6", "#0f9b8e", "#d97a06", "#d9466f", "#2f80d1", "#5b9a2f", "#a855c7", "#b45309"];
@@ -78,6 +78,7 @@ export function courseShares(
   reviews: { code: string; name: string; minutes: number; done: boolean }[] = [],
 ): CourseShare[] {
   const done = new Set(completed);
+  const week = weekOf(new Date());
   const rows = new Map<string, CourseShare>();
   for (const c of courses) {
     if (!c.code || rows.has(c.code)) continue;
@@ -90,7 +91,7 @@ export function courseShares(
     const min = Math.max(0, t.durationMinutes || 0);
     row.sessions += 1;
     row.plannedMin += min;
-    if (done.has(taskKey(t))) row.doneMin += min;
+    if (isTaskDone(done, t, week)) row.doneMin += min;
     rows.set(code, row);
   }
   for (const r of reviews) {

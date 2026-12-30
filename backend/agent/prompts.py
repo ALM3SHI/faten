@@ -6,14 +6,28 @@ Builds a deeply personalized system prompt that makes the Agent
 feel like it truly "knows" the student.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
 from common.grade_scale import GRADE_POINTS
+from services.student_tools import AR_WEEKDAYS, today_riyadh
 from agent.prompt_texts import prompt_text
 
 
 # Grade-point mapping — official UQU 4.00 scale (common/grade_scale.py).
 GP_MAP = GRADE_POINTS
+
+
+def today_name_ar(day: date) -> str:
+    return AR_WEEKDAYS[(day.weekday() + 1) % 7]  # Python counts from Monday, the list from Sunday
+
+
+def _days_until(value: str, today: date) -> int:
+    """Whole days from today to a date: tomorrow is 1, whatever the hour."""
+    return (datetime.fromisoformat(value).date() - today).days
+
+
+def _in_days(days: int) -> str:
+    return "اليوم" if days == 0 else "بكرة" if days == 1 else f"بعد {days} يوم"
 
 
 def _student_display_name(
@@ -105,7 +119,7 @@ def build_system_prompt(
     client_context = client_context or {}
     req_blocks = required_blocks if required_blocks is not None else ["all"]
 
-    today = datetime.now()
+    today = today_riyadh()
     today_str = today.strftime("%Y-%m-%d")
     today_ar = today.strftime("%A, %Y-%m-%d")
 
@@ -343,9 +357,11 @@ def build_system_prompt(
             exam_date = c.get("examDate") or c.get("exam_date")
             if exam_date:
                 try:
-                    days = (datetime.fromisoformat(exam_date) - today).days
+                    days = _days_until(exam_date, today)
                     if days <= 0:
                         line += f" | الاختبار اليوم أو فات!"
+                    elif days == 1:
+                        line += " | اختبار بكرة!"
                     elif days <= 3:
                         line += f" | اختبار بعد {days} أيام!"
                     elif days <= 7:
@@ -552,9 +568,8 @@ def build_system_prompt(
 
         for e in upcoming_exams[:10]:
             try:
-                exam_date = datetime.fromisoformat(e["date"])
-                days_left = (exam_date - today).days
-                entry = f"{e.get('subject', '?')} — {e['date']} (بعد {days_left} يوم)"
+                days_left = _days_until(e["date"], today)
+                entry = f"{e.get('subject', '?')} — {e['date']} ({_in_days(days_left)})"
 
                 if days_left <= 3:
                     critical_exams.append(entry)
@@ -609,14 +624,10 @@ def build_system_prompt(
 
         if pending:
             # Show today's tasks first (legacy `date` or canonical `suggestedDay`)
-            ar_days = [
-                "الأحد", "الإثنين", "الثلاثاء", "الأربعاء",
-                "الخميس", "الجمعة", "السبت",
-            ]
-            today_ar = ar_days[today.weekday()]
+            day_name = today_name_ar(today)
             today_tasks = [
                 t for t in pending
-                if t.get("date") == today_str or t.get("suggestedDay") == today_ar
+                if t.get("date") == today_str or t.get("suggestedDay") == day_name
             ]
             if today_tasks:
                 prompt += "  مهام اليوم:\n"
@@ -627,7 +638,7 @@ def build_system_prompt(
 
             other = [
                 t for t in pending
-                if t.get("date") != today_str and t.get("suggestedDay") != today_ar
+                if t.get("date") != today_str and t.get("suggestedDay") != day_name
             ][:5]
             if other:
                 prompt += "  قادمة:\n"

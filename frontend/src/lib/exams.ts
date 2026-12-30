@@ -7,6 +7,10 @@
  * is the Python twin of the helpers here).
  */
 
+import { addDays, dayKey, daysBetween, parseDay } from "@/lib/day";
+
+export { addDays, dayKey, daysBetween, parseDay };
+
 export type ExamType = "final" | "midterm" | "quiz" | "exam" | "assignment";
 
 export interface Exam {
@@ -42,28 +46,6 @@ const AR_WEEKDAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأ
 const AR_DIGITS: Record<string, string> = { "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9" };
 
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, (d) => AR_DIGITS[d]);
-
-/** "2026-12-27" → local Date at midnight (no UTC shift). */
-export function parseDay(day: string): Date {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
-/** Local Date → "YYYY-MM-DD". */
-export function dayKey(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-export function addDays(day: string, n: number): string {
-  const d = parseDay(day);
-  d.setDate(d.getDate() + n);
-  return dayKey(d);
-}
-
-export function daysBetween(from: string, to: string): number {
-  return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000);
-}
 
 export function weekdayAr(day: string): string {
   return AR_WEEKDAYS[parseDay(day).getDay()];

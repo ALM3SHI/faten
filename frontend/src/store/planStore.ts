@@ -16,6 +16,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api } from "@/lib/api";
+import { dayKey, parseDay } from "@/lib/day";
 
 // ── Types (mirror backend/schemas/plan_ai.py) ─────────────────────────
 
@@ -116,6 +117,53 @@ export function taskKey(t: PlanTask): string {
     : `${t.suggestedDay}|${t.suggestedTime}|${t.courseCode}`;
 }
 
+/** The Sunday a date's week starts on, "YYYY-MM-DD". */
+export function weekOf(date: Date): string {
+  return dayKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay()));
+}
+
+const WEEK_MARK = "|@";
+/** Marks saved before they carried a week count for this one: the week weeks were added. */
+const FIRST_MARKED_WEEK = "2026-12-27";
+/** Older marks are dropped, so the list does not grow for ever. */
+const WEEKS_KEPT = 13;
+
+/**
+ * What `completed` holds for a session done in a week. A weekly session comes
+ * back every week, so its mark names the week («…|@2027-01-03»); a dated item
+ * is done once, under its own key. (Backend: services/workspace.py.)
+ */
+export function doneKey(t: PlanTask, week: string): string {
+  return isDatedEvent(t) ? taskKey(t) : taskKey(t) + WEEK_MARK + week;
+}
+
+/** Whether a session was done in the week that starts on `week`. */
+export function isTaskDone(completed: Iterable<string>, t: PlanTask, week: string): boolean {
+  const marks = completed instanceof Set ? completed : new Set(completed);
+  return marks.has(doneKey(t, week)) || (week === FIRST_MARKED_WEEK && marks.has(taskKey(t)));
+}
+
+const baseOf = (key: string) => key.split(WEEK_MARK)[0];
+const weekIn = (key: string): string | null => key.split(WEEK_MARK)[1] ?? null;
+
+/** A plain weekly key («الأحد|16:00|CS1», as the assistant sends it) means this week. */
+function stamped(key: string): string {
+  const dated = /\|\d{4}-\d{2}-\d{2}$/.test(key);
+  return dated || weekIn(key) ? key : key + WEEK_MARK + weekOf(new Date());
+}
+
+/** Drop marks too old to matter. */
+function recent(keys: string[]): string[] {
+  const now = new Date();
+  const oldest = weekOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7 * WEEKS_KEPT));
+  return keys.filter((k) => (weekIn(k) ?? oldest) >= oldest);
+}
+
+export function isKeyDone(completed: string[], key: string): boolean {
+  const k = stamped(key);
+  return completed.includes(k) || (weekIn(k) === FIRST_MARKED_WEEK && completed.includes(baseOf(k)));
+}
+
 /** A task is a user-registered dated event when it carries a targetDate. */
 export function isDatedEvent(t: PlanTask): boolean {
   return typeof t.targetDate === "string" && t.targetDate.trim().length > 0;
@@ -131,7 +179,7 @@ interface PlanState {
   generatedAt: string | null;
   isGenerating: boolean;
   error: string | null;
-  /** Set of taskKey()s the student has marked done. */
+  /** What the student has done: doneKey() of each session, with its week. */
   completed: string[];
 
   generatePlan: (payload: GeneratePlanPayload) => Promise<void>;
@@ -183,13 +231,18 @@ export const usePlanStore = create<PlanState>()(
         // Done here (rather than at every call site) so the chat agent,
         // the /plan page, and the dashboard rollover modal all benefit.
         const cur = get();
-        const completedSet = new Set(cur.completed);
+        // A plan carried into a new week has nothing done yet: what last week
+        // finished is not backlog, only what it missed.
+        const week = weekOf(new Date());
+        const lastWeek = weekOf(new Date(parseDay(week).getTime() - 86_400_000));
+        const carried = !!cur.generatedAt && weekOf(new Date(cur.generatedAt)) < week;
+        const wasDone = (t: PlanTask) => isTaskDone(cur.completed, t, week) || (carried && isTaskDone(cur.completed, t, lastWeek));
         const backlog =
           (cur.plan?.tasks ?? [])
             // Dated events are user-owned, not AI review sessions — never feed
             // them into the regeneration prompt.
             .filter((t) => !isDatedEvent(t))
-            .filter((t) => !completedSet.has(taskKey(t)))
+            .filter((t) => !wasDone(t))
             .map((t) => ({
               title: t.title,
               courseCode: t.courseCode,
@@ -222,9 +275,9 @@ export const usePlanStore = create<PlanState>()(
             plan: { ...data.plan, tasks: mergedTasks },
             model: data.model,
             generatedAt: data.generatedAt,
-            // Reset AI-task completions (their keys change anyway) but keep
-            // completion state for any preserved dated events.
-            completed: cur.completed.filter((k) => preservedKeys.has(k)),
+            // This week starts over with the new sessions; earlier weeks and
+            // the preserved dated events keep their marks.
+            completed: recent(cur.completed.filter((k) => preservedKeys.has(k) || (weekIn(k) ?? week) < week)),
             isGenerating: false,
           });
         } catch (err) {
@@ -236,8 +289,10 @@ export const usePlanStore = create<PlanState>()(
 
       toggleTaskDone: (key) => {
         const cur = get().completed;
+        const mark = stamped(key);
+        const old = weekIn(mark) === FIRST_MARKED_WEEK ? baseOf(mark) : mark;
         set({
-          completed: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key],
+          completed: isKeyDone(cur, mark) ? cur.filter((k) => k !== mark && k !== old) : recent([...cur, mark]),
         });
       },
 
@@ -247,7 +302,7 @@ export const usePlanStore = create<PlanState>()(
         // Set-union dedup; preserves existing order so the UI's
         // "newest first" semantics aren't disturbed for keys already
         // present.
-        const merged = Array.from(new Set([...cur, ...keys]));
+        const merged = Array.from(new Set([...cur, ...keys.map(stamped)]));
         if (merged.length === cur.length) return; // nothing new
         set({ completed: merged });
       },
@@ -272,13 +327,10 @@ export const usePlanStore = create<PlanState>()(
         const nextTasks = cur.tasks.slice();
         nextTasks[idx] = updatedTask;
         const newKey = taskKey(updatedTask);
-        let nextCompleted = get().completed;
-        if (newKey !== oldKey && nextCompleted.includes(oldKey)) {
-          nextCompleted = [
-            ...nextCompleted.filter((k) => k !== oldKey),
-            newKey,
-          ];
-        }
+        // Its marks move with it. Between weekly and dated they would mean
+        // something else, so there they are dropped.
+        const sameKind = isDatedEvent(cur.tasks[idx]) === isDatedEvent(updatedTask);
+        const nextCompleted = get().completed.flatMap((k) => (baseOf(k) !== oldKey ? [k] : sameKind ? [newKey + k.slice(oldKey.length)] : []));
         set({
           plan: { ...cur, tasks: nextTasks },
           completed: nextCompleted,
@@ -293,7 +345,7 @@ export const usePlanStore = create<PlanState>()(
             ...cur,
             tasks: cur.tasks.filter((t) => taskKey(t) !== key),
           },
-          completed: get().completed.filter((k) => k !== key),
+          completed: get().completed.filter((k) => baseOf(k) !== key),
         });
       },
 

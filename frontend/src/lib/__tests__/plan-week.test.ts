@@ -28,7 +28,7 @@ describe("plan week", () => {
       task({ suggestedTime: "20:00", durationMinutes: 45, courseCode: "CS3601" }),
       task({ suggestedTime: "16:00", targetDate: "2026-10-15", taskType: "exam" }),
     ];
-    const [, , , , thu] = weekPlan(weekDates(THU), { schedule: [lecture], tasks, completed: ["الخميس|14:00|CS2301"], exams: [] });
+    const [, , , , thu] = weekPlan(weekDates(THU), { schedule: [lecture], tasks, completed: ["الخميس|14:00|CS2301|@2026-10-11"], exams: [] });
     expect(thu.load.lectureMin).toBe(100);
     expect(thu.load.studyMin).toBe(105);
     expect(thu.load.doneMin).toBe(60);
