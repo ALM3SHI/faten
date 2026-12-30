@@ -8,15 +8,16 @@ export const STUDENT = { uid: "e2e-omar", email: "omar@test.local", displayName:
  * wipes local- and sessionStorage, and re-seeding would sign the user back in.
  * The welcome tour is marked as seen unless `tour: true` (it would cover the page).
  */
-export async function signIn(page: Page, user = STUDENT, { tour = false }: { tour?: boolean } = {}): Promise<void> {
+export async function signIn(page: Page, user = STUDENT, { tour = false, fennec = false }: { tour?: boolean; fennec?: boolean } = {}): Promise<void> {
   await page.addInitScript(
-    ({ u, tour }) => {
+    ({ u, tour, fennec }) => {
       if (window.name.includes("e2e-auth")) return;
       localStorage.setItem("firebase:authUser:e2e:[DEFAULT]", JSON.stringify(u));
       if (!tour) localStorage.setItem("uqu_tour_done_v1", `${u.uid}:1`);
+      if (!fennec) localStorage.setItem("faten-companion", JSON.stringify({ state: { mode: "off", awayDay: null, said: {} }, version: 0 }));
       window.name += " e2e-auth";
     },
-    { u: user, tour },
+    { u: user, tour, fennec },
   );
 }
 

@@ -175,7 +175,6 @@ export default function TranscriptParserPage() {
           <Stage
             art="transcript"
             title="السجل الأكاديمي"
-            hold="scroll"
             text={
               isSaved
                 ? `سجلك محفوظ في حسابك${record.lastUpdated ? `، آخر تحديث ${formatDay(record.lastUpdated)}` : ""}.`
@@ -185,7 +184,7 @@ export default function TranscriptParserPage() {
         </div>
 
         {!shown && !isParsing ? (
-          <Card className="border border-line bg-surface shadow-card border-dashed rounded-card p-12 text-center flex flex-col items-center gap-6 group hover:border-info-line transition-all cursor-pointer relative overflow-hidden" onClick={() => document.getElementById('file-upload')?.click()}
+          <Card data-fennec="upload-record" className="border border-line bg-surface shadow-card border-dashed rounded-card p-12 text-center flex flex-col items-center gap-6 group hover:border-info-line transition-all cursor-pointer relative overflow-hidden" onClick={() => document.getElementById('file-upload')?.click()}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files?.[0]); }}
           >
@@ -214,7 +213,7 @@ export default function TranscriptParserPage() {
           </Card>
         ) : isParsing ? (
           <div className="border border-line bg-surface shadow-card rounded-card p-20 text-center flex flex-col items-center gap-8">
-            <FennecFigure mood="think" hold="scroll" />
+            <FennecFigure mood="think" />
             <div className="space-y-2">
               <h2 className="text-heading font-bold">نقرأ سجلك…</h2>
               <p className="text-ink-muted">نطلّع موادك وتقديراتك ومعدلك. لحظات.</p>

@@ -1,17 +1,20 @@
-import { FennecPerch } from "@/components/fennec/perch";
-import type { Hold } from "@/components/fennec/puppet";
+"use client";
+
+import dynamic from "next/dynamic";
+import type { PoseName } from "@/lib/fennec-pose";
 import type { Mood } from "@/store/fennecStore";
 import { cn } from "@/lib/utils";
 
+const SpotCanvas = dynamic(() => import("@/components/fennec/spot-canvas"), { ssr: false });
+
 /**
- * فطن standing alone, where a page has nothing else to show: he walks in and
- * sits, or sleeps when there is nothing to do. Hidden on a page whose opening
- * picture already has him (globals.css), so he is never there twice.
+ * فطن standing alone, where a page has nothing else to show. Hidden on a page
+ * whose opening picture is his (globals.css), so he is never there twice.
  */
-export function FennecFigure({ mood = "neutral", hold, size = 116, className }: { mood?: Mood; hold?: Hold; size?: number; className?: string }) {
+export function FennecFigure({ mood = "neutral", pose, size = 116, className }: { mood?: Mood; pose?: PoseName; size?: number; className?: string }) {
   return (
-    <div data-fennec-figure aria-hidden className={cn("relative w-56 overflow-hidden", className)} style={{ height: Math.round(size * 1.22) }}>
-      <FennecPerch edge="floor" hold={hold} idle={mood} nap={mood === "sleepy"} from={0.5} to={0.5} size={size} />
+    <div data-fennec-figure aria-hidden className={cn("flex w-fit justify-center", className)} style={{ width: size * 1.5, height: size * 1.16 }}>
+      <SpotCanvas mood={mood} pose={pose ?? (mood === "sleepy" ? "sleep" : mood === "proud" ? "wave" : "sit")} size={size} />
     </div>
   );
 }

@@ -57,7 +57,7 @@ export default function AttendancePage() {
       <main className={cn(PAGE, "space-y-6")}>
         <div className="space-y-4">
           <SectionTabs />
-          <Stage art="attendance" title="الغياب" hold="lantern" text={mounted && courses.length > 0 ? <Closest courses={courses} term={term} /> : "كل فانوس غياب مسموح. خلّها مولّعة."} />
+          <Stage art="attendance" title="الغياب" text={mounted && courses.length > 0 ? <Closest courses={courses} term={term} /> : "كل فانوس غياب مسموح. خلّها مولّعة."} />
         </div>
 
         {/* The rule in one line; the full text opens on demand. */}

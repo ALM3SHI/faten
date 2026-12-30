@@ -1,0 +1,168 @@
+/**
+ * فطن's body as numbers. A pose says where his hips, chest, head and paws are,
+ * which way he looks and what his face does; draw.ts turns it into a picture
+ * and actor.ts moves between poses. Units: he is 100 tall from paws to ear
+ * tips, stands on y = 0 with y down, and faces right.
+ */
+export const TALL = 100;
+
+const REST = {
+  // the spine: hips, chest, and the head from the chest
+  hx: -19, hy: -28, cx: 11, cy: -30.5, nx: 12, ny: -28,
+  /** Head: turned (0 faces us, + the way he walks), nodded (+ down), tilted. */
+  yaw: 0.62, nod: 0, tilt: 0,
+  // paws: near front, far front, near hind, far hind
+  nfx: 12, nfy: 0, ffx: 17, ffy: 0, nhx: -22, nhy: 0, fhx: -16, fhy: 0,
+  /** Tail: its angle at the root (0 straight back, + up) and how it bends on. */
+  tail: 0.1, curl: 0.1,
+  /** Ears, near and far: 0 up, + laid back; their spread. */
+  earN: 0, earF: 0, spread: 0,
+  /** Eyes: how open, the lower lid of a smile, brows (− worried, + firm), the pupils. */
+  lid: 1, low: 0, brow: 0, pupil: 1, gx: 0, gy: 0,
+  /** Mouth: its corners, and how open. */
+  smile: 0.35, open: 0,
+  /** The whole of him: height off the ground, turning over, stretch (+ tall). */
+  lift: 0, spin: 0, stretch: 0,
+};
+export type Pose = typeof REST;
+export type Joint = keyof Pose;
+export const JOINTS = Object.keys(REST) as Joint[];
+
+const pose = (p: Partial<Pose>): Pose => ({ ...REST, ...p });
+
+export const POSES = {
+  stand: pose({}),
+  sit: pose({ hx: -9, hy: -12.5, cx: 5, cy: -34, nx: 5, ny: -28, yaw: 0.35, nfx: 11, ffx: 15, nhx: 1, fhx: 5, tail: -0.55, curl: -0.42 }),
+  /** Curled up, his tail over his paws. */
+  sleep: pose({ hx: -13, hy: -11.5, cx: 9, cy: -12, nx: 8, ny: -5.5, yaw: 0.45, nod: 0.1, tilt: 0.12, nfx: 20, ffx: 24, nhx: -3, fhx: 1, tail: -0.9, curl: -0.5, earN: 0.85, earF: 0.7, lid: 0, smile: 0.4 }),
+  /** Down on his chest, head up: watching something for a while. */
+  lie: pose({ hx: -17, hy: -11.5, cx: 9, cy: -13, nx: 9, ny: -27, yaw: 0.4, nfx: 25, ffx: 29, nhx: -8, fhx: -4, tail: -0.12, curl: 0.05 }),
+  /** Front low, tail up: play. */
+  bow: pose({ hx: -18, hy: -31, cx: 11, cy: -15, nx: 14, ny: -18, yaw: 0.35, nfx: 28, ffx: 32, nhx: -21, fhx: -15, tail: 0.95, curl: 0.18, earN: -0.1, earF: -0.1, smile: 1, open: 0.6 }),
+  /** Before a jump. */
+  crouch: pose({ hx: -17, hy: -18, cx: 11, cy: -19, nx: 13, ny: -22, nod: 0.05, tail: -0.05, curl: 0.1, earN: 0.35, earF: 0.3 }),
+  leap: pose({ hx: -18, hy: -30, cx: 13, cy: -36, nx: 15, ny: -22, nfx: 36, nfy: -30, ffx: 38, ffy: -36, nhx: -42, nhy: -10, fhx: -38, fhy: -5, tail: 0.0, curl: 0.05, earN: 0.7, earF: 0.6, open: 0.35, smile: 0.7 }),
+  land: pose({ hx: -17, hy: -20, cx: 11, cy: -16, nx: 13, ny: -22, nfx: 19, ffx: 24, tail: 0.8, curl: 0.1, earN: 0.5, earF: 0.45, stretch: -0.06 }),
+  /** Sitting tall, one paw out towards what he means. */
+  point: pose({ hx: -9, hy: -12.5, cx: 5, cy: -34.5, nx: 6, ny: -28, yaw: 0.5, nfx: 33, nfy: -33, ffx: 13, nhx: 1, fhx: 5, tail: 0.12, curl: 0.06, earN: -0.08, earF: -0.08, smile: 0.7 }),
+  /** The same, at something under him. */
+  pointDown: pose({ hx: -18, hy: -30, cx: 10, cy: -25, nx: 15, ny: -20, yaw: 0.45, nod: 0.3, nfx: 25, nfy: 3, ffx: 13, tail: 0.75, curl: 0.15, earN: -0.05, earF: -0.05, smile: 0.7 }),
+  wave: pose({ hx: -9, hy: -12.5, cx: 5, cy: -34.5, nx: 4, ny: -28, yaw: 0.05, tilt: 0.1, nfx: 28, nfy: -50, ffx: 13, nhx: 1, fhx: 5, tail: 0.25, curl: 0.12, smile: 1, open: 0.45 }),
+  /** Held up by the scruff. */
+  held: pose({ hx: -7, hy: -14, cx: 0, cy: -40, nx: 6, ny: -24, yaw: 0.2, nod: 0.05, nfx: 14, nfy: -20, ffx: 19, ffy: -23, nhx: -2, nhy: 8, fhx: 6, fhy: 6, tail: -1.1, curl: -0.05, earN: 0.75, earF: 0.7, pupil: 0.7, smile: -0.5, brow: -0.5 }),
+  /** Turning over in the air. */
+  tumble: pose({ hx: -13, hy: -26, cx: 9, cy: -28, nx: 10, ny: -17, yaw: 0.3, nfx: 20, nfy: -12, ffx: 24, ffy: -17, nhx: -14, nhy: -6, fhx: -8, fhy: -4, tail: 0.5, curl: -0.5, earN: 1, earF: 0.95, pupil: 0.55, smile: -0.4, open: 0.5 }),
+  shake: pose({ yaw: 0.4, cy: -28, earN: 0.4, earF: 0.4, lid: 0.05, tail: 0.3 }),
+  /** Head under the page's edge: only looking over it. */
+  peek: pose({ hx: -8, hy: -10, cx: 0, cy: -26, nx: 0, ny: -28, yaw: 0, nfx: -13, nfy: -26, ffx: 13, ffy: -26, nhx: -6, fhx: 6, earN: 0.05, earF: 0.05 }),
+} satisfies Record<string, Pose>;
+export type PoseName = keyof typeof POSES;
+
+export type Face = "calm" | "listen" | "think" | "happy" | "proud" | "sleepy" | "worried" | "surprised" | "firm" | "love";
+/** What a feeling adds to whatever pose he is in. */
+export const FACES: Record<Face, Partial<Pose>> = {
+  calm: {},
+  listen: { earN: -0.16, earF: -0.16, pupil: 1.08, smile: 0.5 },
+  think: { earN: 0.05, earF: 0.75, tilt: -0.13, gx: 0.6, gy: -0.8, smile: 0.05, lid: 0.8, brow: 0.25 },
+  happy: { low: 0.75, smile: 1, earN: 0.12, earF: 0.12 },
+  proud: { low: 0.55, smile: 1, open: 0.8, earN: -0.12, earF: -0.12, nod: -0.12 },
+  sleepy: { lid: 0.42, earN: 0.45, earF: 0.4, smile: 0.3 },
+  worried: { brow: -1, earN: 0.62, earF: 0.55, smile: -0.55, pupil: 1.05 },
+  surprised: { pupil: 0.62, earN: -0.25, earF: -0.25, open: 0.55, smile: 0 },
+  firm: { brow: 0.9, lid: 0.86, smile: 0.1, earN: -0.05, earF: -0.05 },
+  love: { low: 0.4, pupil: 1.16, smile: 1, tilt: 0.12, earN: 0.2, earF: 0.2 },
+};
+
+/** A pose with a feeling on its face. A shut eye stays shut. */
+export function withFace(base: Pose, face: Face): Pose {
+  const add = FACES[face];
+  const out = { ...base };
+  for (const j of Object.keys(add) as Joint[]) {
+    const v = add[j] as number;
+    if (j === "lid" || j === "pupil") out[j] = base[j] * v;
+    else if (j === "smile" || j === "open" || j === "low" || j === "brow" || j === "gx" || j === "gy") out[j] = v;
+    else out[j] = base[j] + v;
+  }
+  return out;
+}
+
+const TAU = Math.PI * 2;
+const wrap = (n: number) => ((n % 1) + 1) % 1;
+
+export interface Gait {
+  /** Ground covered in one full stride. */
+  length: number;
+  /** Part of the stride each paw is down. */
+  stance: number;
+  step: number;
+  bob: number;
+  /** When each paw starts: near hind, near front, far hind, far front. */
+  at: [number, number, number, number];
+}
+export const GAITS = {
+  sneak: { length: 26, stance: 0.68, step: 5, bob: 0.5, at: [0, 0.24, 0.5, 0.74] },
+  walk: { length: 38, stance: 0.62, step: 7, bob: 1.1, at: [0, 0.22, 0.5, 0.72] },
+  trot: { length: 58, stance: 0.48, step: 11, bob: 2.4, at: [0, 0.5, 0.5, 0] },
+  run: { length: 104, stance: 0.32, step: 15, bob: 5, at: [0, 0.52, 0.1, 0.62] },
+} satisfies Record<string, Gait>;
+export type GaitName = keyof typeof GAITS;
+
+/** One paw: planted it goes back exactly as fast as he goes forward, so it never slides. */
+export function paw(phase: number, g: Gait): [x: number, y: number] {
+  const p = wrap(phase);
+  const reach = g.length * g.stance;
+  if (p < g.stance) return [reach / 2 - g.length * p, 0];
+  const k = (p - g.stance) / (1 - g.stance);
+  const s = k * k * (3 - 2 * k);
+  return [-reach / 2 + reach * s, -g.step * Math.sin(Math.PI * Math.min(1, k * 1.04)) ** 1.2];
+}
+
+/** The body at `phase` of a stride. */
+export function stride(phase: number, name: GaitName): Pose {
+  const g = GAITS[name];
+  const [nh, nf, fh, ff] = g.at.map((a) => paw(phase + a, g));
+  const p = { ...POSES.stand };
+  const run = name === "run";
+  const beat = Math.sin(phase * TAU * (run ? 1 : 2));
+  const back = Math.cos(phase * TAU);
+  [p.nhx, p.nhy, p.nfx, p.nfy, p.fhx, p.fhy, p.ffx, p.ffy] = [-20 + nh[0], nh[1], 13 + nf[0], nf[1], -16 + fh[0], fh[1], 17 + ff[0], ff[1]];
+  p.hy += beat * g.bob + (run ? back * 3 : 0) + (name === "sneak" ? 7 : 0);
+  p.cy += beat * g.bob * 0.7 - (run ? back * 3 : 0) + (name === "sneak" ? 8 : 0);
+  // a gallop folds and opens the back
+  if (run) {
+    p.hx += back * 3.5;
+    p.cx -= back * 2;
+    p.nx += 4;
+    p.ny += 6;
+  }
+  if (name === "trot") p.nx += 1.5;
+  if (name === "sneak") {
+    p.ny += 8;
+    p.nx += 5;
+    p.earN = p.earF = 0.3;
+  }
+  p.ny -= Math.sin(phase * TAU * (run ? 1 : 2) + 0.9) * g.bob * 0.6;
+  p.nod = Math.sin(phase * TAU * (run ? 1 : 2)) * 0.03;
+  p.tail = (run ? 0.05 : name === "trot" ? 0.25 : 0.12) + Math.sin(phase * TAU + 1) * 0.12;
+  p.curl = 0.08 + Math.sin(phase * TAU - 0.4) * 0.07;
+  if (run) p.earN = p.earF = 0.55;
+  return p;
+}
+
+export function mixPose(a: Pose, b: Pose, k: number): Pose {
+  const out = { ...a };
+  for (const j of JOINTS) out[j] = a[j] + (b[j] - a[j]) * k;
+  return out;
+}
+
+/** Where a two-bone limb bends, given both ends. `side` picks which way. */
+export function bend(ax: number, ay: number, bx: number, by: number, l1: number, l2: number, side: 1 | -1): [number, number] {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const d = Math.min(l1 + l2 - 0.01, Math.max(Math.abs(l1 - l2) + 0.01, Math.hypot(dx, dy)));
+  const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const off = Math.sqrt(Math.max(0, l1 * l1 - along * along)) * side;
+  const ux = dx / (Math.hypot(dx, dy) || 1);
+  const uy = dy / (Math.hypot(dx, dy) || 1);
+  return [ax + ux * along - uy * off, ay + uy * along + ux * off];
+}

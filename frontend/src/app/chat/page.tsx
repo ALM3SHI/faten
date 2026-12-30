@@ -48,7 +48,7 @@ import { handoffFor } from "@/lib/faten-handoff";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { Fennec } from "@/components/fennec/fennec";
-import { FennecFigure } from "@/components/fennec/figure";
+import { FennecHome } from "@/components/fennec/home";
 
 export default function ChatPage() {
   return (
@@ -617,7 +617,9 @@ function ChatPageContent() {
             {!isLoading && !upload && !messages.some((m) => m.role === "user") && (
               <div className="mt-auto pt-6">
                 {/* he waits, and his ears go up when the question starts */}
-                <FennecFigure size={116} className="mx-auto mb-3 [@media(max-height:760px)]:hidden" />
+                <div className="relative mx-auto mb-3 h-32 w-60 [@media(max-height:760px)]:hidden">
+                  <FennecHome from={0.45} to={0.55} />
+                </div>
                 <p className="mb-3 text-center text-small font-semibold text-ink-muted">جرّب تسأل:</p>
                 <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
                   {mounted && (!hasRecord || !hasSchedule) && (
@@ -639,6 +641,10 @@ function ChatPageContent() {
 
           {/* Floating Input Pill */}
           <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-canvas from-60% to-transparent px-2 pt-6 pb-4 sm:px-4">
+            {/* once they talk, he sits on the box */}
+            <div className="relative mx-auto h-0 max-w-3xl">
+              <FennecHome from={0.03} to={0.1} />
+            </div>
             <input
               ref={fileRef}
               type="file"

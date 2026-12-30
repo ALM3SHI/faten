@@ -24,6 +24,7 @@ export function BottomNav() {
     <>
       <div className="h-[var(--bottom-nav-h)] lg:hidden" aria-hidden />
       <nav
+        data-bottom-nav
         aria-label="التنقل الرئيسي"
         className="fixed bottom-0 inset-x-0 z-40 lg:hidden border-t border-border bg-background/90 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
       >

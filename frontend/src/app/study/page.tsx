@@ -63,7 +63,7 @@ function StudyContent({ course, pack }: { course: string | null; pack: string | 
           </div>
         ) : (
           <>
-            <Stage art="study" title="ذاكر محاضرة" hold="book" text="ارفع الملف مرة وحدة، واختر: درس خطوة بخطوة أو مراجعة سريعة." className="mb-8" />
+            <Stage art="study" title="ذاكر محاضرة" text="ارفع الملف مرة وحدة، واختر: درس خطوة بخطوة أو مراجعة سريعة." className="mb-8" />
             {mounted ? <StudyHome onOpenPack={setActiveId} course={course} /> : null}
           </>
         )}

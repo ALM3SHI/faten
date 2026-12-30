@@ -255,7 +255,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
             onGo={(href) => router.push(href)}
           />
           {plan && (
-            <Button variant="bare"
+            <Button data-fennec="rebuild" variant="bare"
               type="button"
               onClick={() => setConfirmRebuild(true)}
               disabled={isGenerating}
@@ -1023,7 +1023,7 @@ function BuildPanel({
           </Button>
         </li>
       </ul>
-      <Button variant="bare" type="button" onClick={onBuild} className="h-12 rounded-control bg-white px-6 text-subheading font-bold text-brand hover:bg-white/90 focus-ring">
+      <Button data-fennec="build-week" variant="bare" type="button" onClick={onBuild} className="h-12 rounded-control bg-white px-6 text-subheading font-bold text-brand hover:bg-white/90 focus-ring">
         ابنِ خطة الأسبوع
       </Button>
     </section>

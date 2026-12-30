@@ -23,14 +23,9 @@
 .lamps { position: absolute; left: var(--lamp-x); bottom: var(--lamp-y); width: 14%; aspect-ratio: 2; translate: -50% 50%; opacity: var(--night); background: radial-gradient(closest-side, rgb(255 201 77 / 0.6), rgb(255 170 60 / 0.22) 45%, transparent); }
 @media (prefers-reduced-motion: no-preference) { .lamps { animation: lamps 4.1s ease-in-out infinite; } }
 @keyframes lamps { 23%, 71% { scale: 1.05; } 42% { scale: 0.94; } }
-.floor { z-index: 4; }
-/* the perch says where he stands (--fennec-x) */
-.fox { position: absolute; z-index: 4; bottom: 0; left: var(--fennec-x, 20%); translate: -50%; width: 6.5rem; height: 8rem; border-radius: 3rem; }
-.say { position: absolute; z-index: 5; bottom: 9.25rem; left: clamp(5rem, var(--fennec-x, 20%), 100% - 5rem); width: max-content; max-width: 14rem; padding: 0.4rem 0.9rem; border-radius: 0.9rem; background: #fff; color: #17152b; opacity: 0; translate: -50% 8px; scale: 0.9; transition: opacity 0.25s, translate 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); pointer-events: none; }
-.say::after { content: ""; position: absolute; left: 50%; top: 100%; translate: -50%; border: 7px solid transparent; border-top-color: #fff; }
-.say[data-on] { opacity: 1; translate: -50% 0; scale: 1; }
+.floor { bottom: 2px; }
 :global([data-look="desert"]) .sky { padding-bottom: 26px; }
-:global([data-look="desert"]) :is(.fox, .floor) { bottom: 26px; }
+:global([data-look="desert"]) .floor { bottom: 26px; }
 :global([data-look="desert"]) .land { bottom: 22px; }
 @media (max-width: 640px) {
   .sky { min-height: 33rem; }
@@ -39,6 +34,5 @@
   .arc { inset: auto 0 11.5rem; height: 8rem; }
   /* a longer text makes the sky taller instead of running into the sun */
   .words { padding: 1.25rem 1.25rem 18.75rem; }
-  .say { bottom: 8.25rem; }
 }
-@media (prefers-reduced-motion: reduce) { .mark, .sun, .say { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mark, .sun { transition: none; } }

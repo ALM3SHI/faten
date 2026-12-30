@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { FennecPerch } from "@/components/fennec/perch";
+import { FennecFigure } from "@/components/fennec/figure";
 import { Scene } from "@/components/look/scene";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +17,7 @@ export function WelcomeScene({ away, className, children }: { away: boolean; cla
   return (
     <Scene minute={minute} sun={sun} band className={cn("[--land-min:52rem]", className)}>
       {children}
-      <FennecPerch edge="floor" size={150} from={0.12} to={0.55} idle={away ? "happy" : "neutral"} className="max-lg:bottom-[3.7rem] lg:[[data-look=desert]_&]:bottom-6" />
+      <FennecFigure size={150} mood={away ? "happy" : "neutral"} className="absolute bottom-[3.7rem] left-[14%] lg:bottom-0 lg:[[data-look=desert]_&]:bottom-6" />
     </Scene>
   );
 }

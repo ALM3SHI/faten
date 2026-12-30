@@ -1,0 +1,223 @@
+/**
+ * فطن's mind: from what the student's account already says, what is worth
+ * telling them now, and where on the page it is. No model is asked and nothing
+ * leaves the browser; every line can be traced to a rule here.
+ *
+ * He is a guide, not an advert, so he is held to these:
+ *   - one thing at a time, the most pressing first;
+ *   - a «must» (a lecture about to start, an exam tomorrow, the last absence)
+ *     may bring him out by himself, a «tip» only once ever;
+ *   - what was waved away does not come back until its time has passed;
+ *   - thrown off the page, he returns that day only for a «must».
+ */
+import { count } from "@/lib/format-date";
+import { whenLabel } from "@/lib/exams";
+import type { Face } from "@/lib/fennec-pose";
+
+export type Weight = "must" | "useful" | "tip";
+
+export interface Situation {
+  path: string;
+  /** The account's data has arrived. */
+  ready: boolean;
+  hour: number;
+  hasRecord: boolean;
+  hasSchedule: boolean;
+  /** Today's lecture in progress or next. */
+  lecture: { name: string; inMin: number; room: string | null; roomHref: string } | null;
+  lecturesLeft: number;
+  exam: { subject: string; days: number; studied: boolean } | null;
+  exams: number;
+  /** The course closest to being barred from its final. */
+  absence: { name: string; remaining: number; over: boolean } | null;
+  /** Study sessions of this week whose day has passed undone. */
+  missed: number;
+  sessionsToday: number;
+  hasPlan: boolean;
+  focusing: boolean;
+  gpa: number;
+  target: number;
+  /** What can be pointed at on this page: the names in data-fennec. */
+  here: ReadonlySet<string>;
+}
+
+export interface Hint {
+  id: string;
+  weight: Weight;
+  face: Face;
+  text: string;
+  /** What he goes to and points at (data-fennec), when it is on this page. */
+  at?: string;
+  /** Where it is otherwise. */
+  go?: string;
+  /** The button in his bubble; it presses `at`, or goes to `go`. */
+  label?: string;
+  /** Hours before it may be said again. Tips are said once. */
+  again: number;
+}
+
+/** «جلسة وحدة», not «1 جلسة»: he is talking. */
+const many = (n: number, one: string, plural: string, two: string) => (n === 1 ? `${one} وحدة` : count(n, one, plural, two));
+const soon = (m: number) => many(m, "دقيقة", "دقايق", "دقيقتين");
+
+/** A room's code in one piece, read left to right inside the sentence. */
+const room = (code: string) => `\u2066${code.replace(/-/g, "\u2011")}\u2069`;
+
+/** Everything true right now, most pressing first. */
+export function thoughts(s: Situation): Hint[] {
+  if (!s.ready) return [];
+  const out: Hint[] = [];
+  const add = (when: unknown, hint: Hint) => {
+    if (when) out.push(hint);
+  };
+  const at = (name: string) => (s.here.has(name) ? name : undefined);
+  const { lecture, exam, absence } = s;
+
+  // ── must: it costs the student something to miss it ──
+  add(lecture && lecture.inMin > 0 && lecture.inMin <= 40, {
+    id: `lecture:${lecture?.name}`,
+    weight: "must",
+    face: "listen",
+    text: `محاضرة ${lecture?.name} بعد ${soon(lecture?.inMin ?? 0)}${lecture?.room ? `، قاعة ${room(lecture.room)}. تبغى تعرف الطريق؟` : "."}`,
+    at: lecture?.room ? at("room") : undefined,
+    go: lecture?.room ? lecture.roomHref : undefined,
+    label: lecture?.room ? "ورّني القاعة" : undefined,
+    again: 6,
+  });
+  add(exam && exam.days >= 0 && exam.days <= 1, {
+    id: `exam-now:${exam?.subject}`,
+    weight: "must",
+    face: "firm",
+    text: exam?.days === 0 ? `اليوم اختبار ${exam.subject}. راجع النقاط الأخيرة، وأنا معك.` : `بكرة اختبار ${exam?.subject}. خلنا نسوي مراجعة أخيرة.`,
+    at: at("study-drop"),
+    go: "/study",
+    label: "نراجع الحين",
+    again: 8,
+  });
+  add(absence && (absence.over || absence.remaining === 0), {
+    id: `absence:${absence?.name}:${absence?.over ? "over" : "last"}`,
+    weight: "must",
+    face: "worried",
+    text: absence?.over ? `تعدّيت حد الغياب في ${absence.name}. كلّم أستاذ المادة قبل لا يفوت الوقت.` : `انتبه! ما بقى لك ولا غياب في ${absence?.name}. الجاي يحرمك من النهائي.`,
+    at: at("absence"),
+    go: "/attendance",
+    label: s.here.has("absence") ? undefined : "شوف غيابك",
+    again: 72,
+  });
+
+  // ── the first steps: nothing else works without them ──
+  add(!s.hasRecord && s.path !== "/profile", {
+    id: "start-record",
+    weight: "useful",
+    face: "happy",
+    text: "أهلاً! ارفع سجلك مرة وحدة، وأنا أعبّي لك الموقع كله.",
+    at: at("upload-record"),
+    go: "/transcript",
+    label: "أرفع سجلي",
+    again: 20,
+  });
+  add(s.hasRecord && !s.hasSchedule, {
+    id: "start-schedule",
+    weight: "useful",
+    face: "happy",
+    text: "باقي جدولك بس. ارفعه وأذكّرك بمحاضراتك وأحسب لك غيابك.",
+    at: at("upload-schedule"),
+    go: "/schedule",
+    label: "أرفع جدولي",
+    again: 20,
+  });
+
+  // ── useful: the next good move ──
+  add(exam && exam.days >= 2 && exam.days <= 7 && !exam.studied && s.path !== "/study", {
+    id: `exam-week:${exam?.subject}`,
+    weight: "useful",
+    face: "think",
+    text: `اختبار ${exam?.subject} ${whenLabel(exam?.days ?? 0)}، وما بدينا فيه. نبدأ بمحاضرة وحدة؟`,
+    at: at("exam-next"),
+    go: "/study",
+    label: "يلا نبدأ",
+    again: 20,
+  });
+  add(exam && exam.days >= 2 && exam.days <= 7 && s.path === "/study", {
+    id: `exam-drop:${exam?.subject}`,
+    weight: "useful",
+    face: "listen",
+    text: `عندك ${exam?.subject} ${whenLabel(exam?.days ?? 0)}. حط ملف محاضرتها هنا وأشرحها لك.`,
+    at: at("study-drop"),
+    again: 20,
+  });
+  add(s.missed >= 2, {
+    id: "missed",
+    weight: "useful",
+    face: "think",
+    text: `فاتتك ${many(s.missed, "جلسة", "جلسات", "جلستين")} هذا الأسبوع. عادي، أعيد ترتيب الباقي لك؟`,
+    at: at("rebuild"),
+    go: "/time",
+    label: s.here.has("rebuild") ? "رتّبها" : "نشوف أسبوعي",
+    again: 30,
+  });
+  add(s.hasRecord && s.hasSchedule && !s.hasPlan, {
+    id: "no-plan",
+    weight: "useful",
+    face: "listen",
+    text: "مواد وجدول وكل شي جاهز. أبني لك أسبوع مذاكرة على وقتك؟",
+    at: at("build-week"),
+    go: "/time",
+    label: "ابنِ أسبوعي",
+    again: 48,
+  });
+  add(s.hasSchedule && s.exams === 0 && (s.path === "/exams" || s.path === "/dashboard" || s.path === "/time"), {
+    id: "no-exams",
+    weight: "useful",
+    face: "listen",
+    text: "ما عندي مواعيد اختباراتك. سجّلها هنا وأوزّع لك المراجعة قبلها.",
+    at: at("add-exam"),
+    go: "/exams",
+    label: "أضيف اختبار",
+    again: 72,
+  });
+  add(s.sessionsToday > 0 && s.hour >= 16 && s.hour < 23 && !s.focusing && (s.path === "/dashboard" || s.path === "/time"), {
+    id: "session-today",
+    weight: "useful",
+    face: "happy",
+    text: `باقي لك ${many(s.sessionsToday, "جلسة", "جلسات", "جلستين")} اليوم. أول وحدة أصعبها، والباقي أهون.`,
+    at: at("session"),
+    label: s.here.has("session") ? "ابدأها" : undefined,
+    again: 20,
+  });
+
+  // ── tips: how a page works, said once ──
+  const tip = (path: string, id: string, face: Face, text: string, target?: string, label?: string) =>
+    add(s.path === path && (!target || s.here.has(target)), { id: `tip:${id}`, weight: "tip", face, text, at: target, label, again: Infinity });
+  tip("/dashboard", "sun", "happy", "اسحب الشمس على يومك، وأنا أركض تحتها وأقول لك وش عندك.");
+  tip("/gpa", "grades", "happy", "غيّر أي درجة هنا، وشوفني كيف أطلع الجبل أو أنزل.", "grades");
+  tip("/locations", "map", "listen", "اكتب رقم القاعة، وأمشي قدامك لين بابها.", "map-search");
+  tip("/advisor", "advisor", "think", "اضغط هنا، وأحسب لك وش تسجّل الفصل الجاي ومتى تتخرج.", "advisor-run");
+  tip("/pomodoro", "focus", "calm", "إذا بديت أسكت وأقعد جنبك لين يخلص الوقت.", "focus-start");
+  tip("/attendance", "lanterns", "listen", "كل فانوس مولّع غياب باقي لك. إذا غبت سجّله هنا.", "absence-add");
+  tip("/study", "study", "listen", "حط أي محاضرة هنا، وأشرحها لك خطوة خطوة.", "study-drop");
+  return out;
+}
+
+export interface Memory {
+  /** When each hint was last said or waved away, in ms. */
+  said: Record<string, number>;
+}
+
+/** The one to say, or nothing. `only`: he was sent away and may come for a must. */
+export function pick(all: Hint[], { said }: Memory, now: number, only: Weight[] = ["must", "useful", "tip"]): Hint | null {
+  return all.find((h) => only.includes(h.weight) && (said[h.id] === undefined || now - said[h.id] > h.again * 3_600_000)) ?? null;
+}
+
+/** What he answers when he is asked how things stand. */
+export function brief(s: Situation): string {
+  if (!s.ready) return "لحظة، أجيب بياناتك…";
+  if (!s.hasRecord && !s.hasSchedule) return "ما أعرف عنك شي للحين. ارفع سجلك وجدولك ونبدأ.";
+  const parts: string[] = [];
+  if (s.lecturesLeft) parts.push(`باقي لك ${many(s.lecturesLeft, "محاضرة", "محاضرات", "محاضرتين")} اليوم`);
+  if (s.sessionsToday) parts.push(`${many(s.sessionsToday, "جلسة", "جلسات", "جلستين")} للمذاكرة`);
+  const day = parts.length ? parts.join(" و") : "يومك فاضي من المحاضرات والجلسات";
+  const exam = s.exam ? `، وأقرب اختبار ${s.exam.subject} ${whenLabel(s.exam.days)}` : "";
+  const risk = s.absence && (s.absence.over || s.absence.remaining <= 1) ? `. وانتبه لغياب ${s.absence.name}` : "";
+  return `${day}${exam}${risk}.`;
+}

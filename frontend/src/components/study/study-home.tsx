@@ -301,6 +301,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
         {!file ? (
           <label
             htmlFor="study-file"
+            data-fennec="study-drop"
             onDragOver={(e) => {
               e.preventDefault();
               setDrag(true);

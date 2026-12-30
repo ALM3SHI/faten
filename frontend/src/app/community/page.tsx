@@ -229,7 +229,7 @@ function Shell({ children, onBack }: { children: React.ReactNode; onBack: () => 
     <div className="ds-page min-h-screen bg-canvas text-ink pb-20" dir="rtl">
       <Navbar />
       <main className={cn(PAGE, "space-y-8")}>
-        <Stage art="reviews" title="تقييمات المواد" text="وش قالوا عنها اللي درسوها قبلك." hold="telescope">
+        <Stage art="reviews" title="تقييمات المواد" text="وش قالوا عنها اللي درسوها قبلك." >
           <DsButton variant="picture" onClick={onBack}>
             <ArrowRight className="size-4" aria-hidden /> رجوع
           </DsButton>

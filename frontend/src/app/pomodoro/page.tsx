@@ -242,7 +242,6 @@ export default function PomodoroPage() {
     minutesDraft ?? String(secondsToMinutes(timeLeft));
 
   // ── Visual mode tokens ────────────────────────────────────────────
-  const isBreak = mode !== "focus";
   // a length typed in by hand is longer than the mode's own: the day is as long as the session
   const progress = hydrated ? Math.min(1, Math.max(0, 1 - timeLeft / Math.max(modeDuration(mode), timeLeft, 1))) : 0;
 
@@ -252,7 +251,7 @@ export default function PomodoroPage() {
       <main className={cn(PAGE, "space-y-10")}>
         <div className="space-y-4">
           <SectionTabs />
-          <Stage art="focus" title="جلسة تركيز" hold={isBreak ? undefined : "book"} nap={isBreak} className="sm:min-h-[34rem]">
+          <Stage art="focus" title="جلسة تركيز" className="sm:min-h-[34rem]">
             {/* What this session is for */}
             {activeTask && mode === "focus" ? (
               <div className="mb-5 flex items-start justify-between gap-3 rounded-control bg-white/15 px-4 py-3">
@@ -287,7 +286,7 @@ export default function PomodoroPage() {
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Button size="lg" onClick={toggleTimer} variant="picture" className="px-7">
+              <Button data-fennec="focus-start" size="lg" onClick={toggleTimer} variant="picture" className="px-7">
                 {isRunning ? <Pause className="fill-current" aria-hidden /> : <Play className="fill-current" aria-hidden />}
                 {isRunning ? "وقّف" : "ابدأ"}
               </Button>

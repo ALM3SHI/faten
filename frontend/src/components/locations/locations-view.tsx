@@ -22,7 +22,7 @@ import {
 import { NavEngine, type PathResult } from "@/lib/navEngine";
 import { GROUP_ORDER, GroupedList, SearchResults } from "@/components/locations/room-list";
 import { SelectedRoomCard, ActiveRoutePanel, PickStart } from "@/components/locations/route-panels";
-import { FennecPerch } from "@/components/fennec/perch";
+import { FennecHome } from "@/components/fennec/home";
 import { cn } from "@/lib/utils";
 
 // ── Page ──────────────────────────────────────────────────────────────
@@ -252,7 +252,7 @@ export function LocationsContent() {
               owns the full sidebar width. */}
           {mode === "browse" && !selectedRoom && !navRoute && (
             <div className="px-6 sticky top-0 shrink-0 z-10 bg-transparent">
-              <div className="relative">
+              <div data-fennec="map-search" className="relative">
                 <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
                 <Input
                   value={searchQuery}
@@ -387,7 +387,7 @@ export function LocationsContent() {
             onMapClick={handleMapClick}
           />
           {/* he waits on the edge of the panel, then leads the way himself */}
-          {!navRoute && <FennecPerch edge="floor" hold="map" from={0.4} to={0.86} size={88} />}
+          {!navRoute && <FennecHome from={0.4} to={0.86} />}
 
 
           {/* Zoom controls */}

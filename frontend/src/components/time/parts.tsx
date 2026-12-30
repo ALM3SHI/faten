@@ -33,7 +33,7 @@ export function NextExam({ today, className }: { today: string; className?: stri
   if (!exam) return null;
   const days = daysBetween(today, exam.date);
   return (
-    <Link
+    <Link data-fennec="exam-next"
       href="/exams"
       prefetch={false}
       className={cn(

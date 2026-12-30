@@ -111,7 +111,6 @@ export default function AdvisorPage() {
           <Stage
             art="advisor"
             title="المرشد الأكاديمي"
-            hold="telescope"
             text={
               run && planOk
                 ? `تخرّجك المحسوب ${run.scenarios[run.recommended_strategy].graduation_label ?? "غير محدد"}.`
@@ -120,7 +119,7 @@ export default function AdvisorPage() {
           >
             {status === "ready" && (
               <div className="flex flex-wrap gap-2">
-                <DsButton onClick={analyze} loading={busy} variant="picture">
+                <DsButton data-fennec={run ? undefined : "advisor-run"} onClick={analyze} loading={busy} variant="picture">
                   {!busy && <RefreshCw aria-hidden />}
                   {run ? "أعد التحليل" : "حلّل وضعي"}
                 </DsButton>

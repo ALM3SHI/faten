@@ -77,7 +77,7 @@ export function NextUpBody({
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
           {input.schedule.length === 0 && (
-            <Link href="/schedule" prefetch={false} className={buttonClass({ variant: "picture" })}>
+            <Link data-fennec="upload-schedule" href="/schedule" prefetch={false} className={buttonClass({ variant: "picture" })}>
               ارفع جدولك
             </Link>
           )}
@@ -124,7 +124,7 @@ export function NextUpBody({
       <div className="flex flex-wrap items-center gap-2">
         {item.kind === "lecture" && (
           <>
-            <Link href={roomHref(item.slot.room)} prefetch={false} className={buttonClass({ variant: "picture" })}>
+            <Link data-fennec="room" href={roomHref(item.slot.room)} prefetch={false} className={buttonClass({ variant: "picture" })}>
               <MapPin aria-hidden /> وين القاعة؟
             </Link>
             {next.dayOffset === 0 && (

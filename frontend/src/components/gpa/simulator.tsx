@@ -170,6 +170,7 @@ function GradePicker({
       )}
     >
       <select
+        data-fennec="grades"
         value={value}
         onChange={(e) => onChange(e.target.value as SelectableGrade)}
         aria-label="التقدير المتوقع"

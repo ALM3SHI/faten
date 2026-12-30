@@ -58,7 +58,7 @@ export function AttendanceCard({ course, estimated, titled = true }: { course: T
   const totalFill = st.maxTotal ? Math.min(100, ((st.excused + st.unexcused) / st.maxTotal) * 100) : 0;
 
   return (
-    <Card className="gap-0 rounded-card border border-line bg-surface p-5 shadow-none">
+    <Card data-fennec={st.level === "danger" || st.level === "deprived" ? "absence" : undefined} className="gap-0 rounded-card border border-line bg-surface p-5 shadow-none">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="min-w-0 text-subheading font-bold">{titled ? <CourseLink code={course.code}>{course.name}</CourseLink> : "الغياب"}</h2>
         {st.level !== "safe" && <span className={cn("shrink-0 text-small font-bold", ui.ink)}>{ui.label}</span>}
@@ -76,7 +76,7 @@ export function AttendanceCard({ course, estimated, titled = true }: { course: T
       <Lanterns allowed={st.maxUnexcused} used={st.unexcused} />
 
       <div className="mt-4 flex items-center gap-2">
-        <DsButton size="sm" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
+        <DsButton data-fennec="absence-add" size="sm" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
           سجّل غياب
         </DsButton>
         <DsButton size="sm" variant="quiet" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-ink-muted">

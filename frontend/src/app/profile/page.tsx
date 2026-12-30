@@ -37,6 +37,7 @@ import { summarizePreferences } from "@/components/profile/preferenceOptions";
 import { cn } from "@/lib/utils";
 import { count, formatDay } from "@/lib/format-date";
 import { profileWithRecord } from "@/lib/record";
+import { CompanionCard } from "@/components/profile/companion-card";
 import { LookCard } from "@/components/profile/look-card";
 import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
@@ -348,6 +349,7 @@ export default function ProfilePage() {
               content: (
                 <div className="grid gap-6">
           <LookCard />
+          <CompanionCard />
           {/* Smart Preferences — compact summary; opens full hub in a modal */}
           <Card className="border border-line bg-surface shadow-card p-6 md:p-7 rounded-card relative overflow-hidden">
             <div className="relative flex items-start justify-between gap-4 flex-wrap">

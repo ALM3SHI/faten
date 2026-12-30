@@ -117,7 +117,6 @@ export default function SchedulePage() {
           <Stage
             art="schedule"
             title="الجدول"
-            hold="satchel"
             text={
               slotsToRender.length > 0
                 ? `${count(slotsToRender.length, "محاضرة محفوظة", "محاضرات محفوظة", "محاضرتان محفوظتان")}${lastUpdated ? `، آخر تحديث ${formatDayTime(lastUpdated)}` : ""}.`
@@ -191,7 +190,7 @@ export default function SchedulePage() {
             </div>
 
             {file && parseState.kind !== "success" && (
-              <Card className="border border-line bg-surface shadow-card rounded-card p-4 flex items-center gap-3">
+              <Card data-fennec="upload-schedule" className="border border-line bg-surface shadow-card rounded-card p-4 flex items-center gap-3">
                 <FileText className="w-4 h-4 text-info-ink" />
                 <span className="text-small">{file.name}</span>
                 <Button onClick={uploadAndAnalyze} size="sm" className="mr-auto rounded-control bg-brand hover:bg-brand-hover">

@@ -66,12 +66,11 @@ test("the look is chosen in the profile, changes the whole site, and is remember
   await expect(page.locator("html")).not.toHaveAttribute("data-look");
 });
 
-test("with reduced motion he stands still, and his words are still there", async ({ page }) => {
+test("with reduced motion nothing on the page keeps moving", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await signIn(page);
+  await signIn(page, undefined, { fennec: true });
   await page.goto("/dashboard/");
-  await page.getByRole("button", { name: "سلّم على فطن" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "هلا!" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "أهلاً عمر" })).toBeVisible();
   const moving = await page.evaluate(() => document.querySelector("main")!.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity && a.playState === "running").length);
   expect(moving).toBe(0);
 });

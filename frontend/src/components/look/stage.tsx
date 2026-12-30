@@ -1,28 +1,23 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { FennecPerch } from "@/components/fennec/perch";
-import type { Hold } from "@/components/fennec/puppet";
+import { FennecHome } from "@/components/fennec/home";
 import { STAGE_ART, type StageArt } from "@/components/look/stage-art";
 import css from "./stage.module.css";
 
 /**
  * How a page opens: its own painting, its title, the one thing the student came
- * to know, and فطن walking along the floor with what he carries here.
+ * to know, and a floor for فطن.
  */
 export function Stage({
   art,
   title,
   text,
-  hold,
-  nap,
   children,
   className,
 }: {
   art: StageArt;
   title: string;
   text?: ReactNode;
-  hold?: Hold;
-  nap?: boolean;
   /** The page's main fact and its one action. */
   children?: ReactNode;
   className?: string;
@@ -49,7 +44,7 @@ export function Stage({
         {text && <p className="mt-1.5 text-body text-white/90">{text}</p>}
         {children && <div className="mt-5">{children}</div>}
       </div>
-      <FennecPerch edge="floor" hold={hold} nap={nap} from={0.5} to={0.9} />
+      <FennecHome from={0.42} to={0.92} className="bottom-1" />
     </header>
   );
 }
