@@ -106,7 +106,11 @@ const K = 0.236;
 /** How thick the tail is along its length. */
 const BRUSH = [3.4, 4.6, 6.4, 7.9, 8.5, 7.8, 5.4, 1.4];
 
-export function drawFox(g: G, p: Pose, coat: Coat, t = 0) {
+export function drawFox(g: G, from: Pose, coat: Coat, t = 0) {
+  // turning round, his length shortens towards us while his head comes about: a
+  // body turning, not a picture being flipped
+  const q = Math.max(0.16, Math.min(1, from.side));
+  const p = q === 1 ? from : { ...from, hx: from.hx * q, cx: from.cx * q, nx: from.nx * q, nfx: from.nfx * q + (1 - q) * 4, ffx: from.ffx * q - (1 - q) * 4, nhx: from.nhx * q + (1 - q) * 6, fhx: from.fhx * q - (1 - q) * 6, yaw: from.yaw * q };
   g.save();
   g.translate(0, p.lift);
   if (p.spin) {
@@ -122,12 +126,12 @@ export function drawFox(g: G, p: Pose, coat: Coat, t = 0) {
 
   // ── tail, behind everything (over his paws when it comes round) ──
   const spine: P[] = [];
-  let [x, y] = [hip[0] - 6, hip[1] - 2.5];
+  let [x, y] = [hip[0] - 6 * q, hip[1] - 2.5];
   let a = p.tail;
   spine.push([x, y]);
   for (let i = 0; i < 7; i++) {
     a += p.curl + Math.sin(t * 1.7 - i * 0.55) * 0.028 * (i + 1);
-    x -= Math.cos(a) * 6.4;
+    x -= Math.cos(a) * 6.4 * q;
     y -= Math.sin(a) * 6.4;
     // it lies on the ground, not in it
     if (!p.lift && !p.spin) y = Math.min(y, -BRUSH[i + 1]);
@@ -165,14 +169,14 @@ export function drawFox(g: G, p: Pose, coat: Coat, t = 0) {
     const s: P = [chest[0] + 1.5, chest[1] + 4];
     const e = bend(s[0], s[1], px, py - 3, 13.8, 14.6, 1);
     e[1] = Math.min(e[1], Math.max(py, 0) - 4.6);
-    return [s, e, [px - 0.6, py - 4.2], [px + 1.8, py - 2.7]];
+    return [s, e, [px - 0.6 * q, py - 4.2], [px + 1.8 * q, py - 2.7]];
   };
   const hind = (px: number, py: number): P[] => {
     const s: P = [hip[0] + 1, hip[1] + 1.5];
-    const hock: P = [px - 4.4, py - 9.6];
+    const hock: P = [px - 4.4 * q, py - 9.6];
     const k = bend(s[0], s[1], hock[0], hock[1], 12.4, 12.6, -1);
     k[1] = Math.min(k[1], Math.max(py, 0) - 6);
-    return [s, k, hock, [px - 1.2, py - 3.2], [px + 1.8, py - 2.7]];
+    return [s, k, hock, [px - 1.2 * q, py - 3.2], [px + 1.8 * q, py - 2.7]];
   };
   const FRONT = [6, 4, 2.9, 2.7];
   const HIND = [8.2, 5.4, 2.9, 2.8, 2.7];

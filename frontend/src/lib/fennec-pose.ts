@@ -23,6 +23,8 @@ const REST = {
   smile: 0.35, open: 0,
   /** The whole of him: height off the ground, turning over, stretch (+ tall). */
   lift: 0, spin: 0, stretch: 0,
+  /** How much of his length shows: 1 from the side, near 0 while he turns round. */
+  side: 1,
 };
 export type Pose = typeof REST;
 export type Joint = keyof Pose;
@@ -39,6 +41,25 @@ export const POSES = {
   lie: pose({ hx: -17, hy: -11.5, cx: 9, cy: -13, nx: 9, ny: -27, yaw: 0.4, nfx: 25, ffx: 29, nhx: -8, fhx: -4, tail: -0.12, curl: 0.05 }),
   /** Front low, tail up: play. */
   bow: pose({ hx: -18, hy: -31, cx: 11, cy: -15, nx: 14, ny: -18, yaw: 0.35, nfx: 28, ffx: 32, nhx: -21, fhx: -15, tail: 0.95, curl: 0.18, earN: -0.1, earF: -0.1, smile: 1, open: 0.6 }),
+  /** Stopping hard: weight back, arms braced. */
+  skid: pose({ hx: -20, hy: -20, cx: 7, cy: -28, nx: 9, ny: -28, nod: -0.06, nfx: 25, ffx: 30, nhx: -12, fhx: -6, tail: 0.75, curl: 0.12, earN: -0.15, earF: -0.1, spread: 0.2 }),
+  /** In the middle of a leap: legs drawn up. */
+  tuck: pose({ hx: -15, hy: -28, cx: 11, cy: -33, nx: 13, ny: -23, nfx: 23, nfy: -19, ffx: 27, ffy: -23, nhx: -12, nhy: -11, fhx: -6, fhy: -9, tail: 0.35, curl: 0.12, earN: 0.45, earF: 0.4 }),
+  /** Coming down: arms out for the ground. */
+  reach: pose({ hx: -20, hy: -35, cx: 11, cy: -31, nx: 14, ny: -21, nod: 0.12, nfx: 25, nfy: -3, ffx: 30, ffy: -7, nhx: -33, nhy: -20, fhx: -27, fhy: -16, tail: 0.95, curl: 0.1, earN: 0.1, earF: 0.05 }),
+  /** Looking up at what he is about to climb. */
+  lookUp: pose({ hx: -18, hy: -23, cx: 10, cy: -31, nx: 6, ny: -29, nod: -0.42, yaw: 0.5, tail: -0.15, curl: 0.16, earN: -0.1, earF: -0.1 }),
+  /** Looking over an edge before he goes down it. */
+  lookOver: pose({ hx: -19, hy: -29, cx: 12, cy: -21, nx: 18, ny: -13, nod: 0.45, nfx: 18, ffx: 21, tail: 0.85, curl: 0.14, earN: -0.12, earF: -0.12 }),
+  // On a wall, in its own terms: his feet on it, «ahead» is up it.
+  /** Just caught it: spread flat, hanging by his arms. */
+  cling: pose({ hx: -17, hy: -15, cx: 12, cy: -16, nx: 14, ny: -13, nod: -0.12, nfx: 31, ffx: 36, nhx: -14, fhx: -8, tail: -0.12, curl: -0.05, earN: 0.3, earF: 0.25, pupil: 0.85, stretch: -0.05 }),
+  /** Down it head first, arms braced, sliding. */
+  slide: pose({ hx: -18, hy: -21, cx: 10, cy: -15, nx: 14, ny: -15, nod: -0.1, nfx: 28, ffx: 33, nhx: -15, fhx: -8, tail: 0.9, curl: 0.16, earN: 0.55, earF: 0.5, pupil: 0.85, smile: 0.9, open: 0.35 }),
+  /** Arms over the top edge, chin on it, legs still hanging. */
+  hang: pose({ hx: -24, hy: -13, cx: 6, cy: -13, nx: 14, ny: -15, nod: -0.05, nfx: 26, nfy: 7, ffx: 29, ffy: 9, nhx: -26, fhx: -18, nhy: -2, tail: -0.2, curl: -0.04, earN: -0.1, earF: -0.1 }),
+  /** Hauling himself over it: chest up, one leg coming. */
+  haul: pose({ hx: -15, hy: -16, cx: 13, cy: -21, nx: 14, ny: -22, nfx: 19, ffx: 25, nhx: 2, nhy: -8, fhx: -20, fhy: -3, tail: 0.5, curl: 0.12, earN: 0.2, earF: 0.15 }),
   /** Before a jump. */
   crouch: pose({ hx: -17, hy: -18, cx: 11, cy: -19, nx: 13, ny: -22, nod: 0.05, tail: -0.05, curl: 0.1, earN: 0.35, earF: 0.3 }),
   leap: pose({ hx: -18, hy: -30, cx: 13, cy: -36, nx: 15, ny: -22, nfx: 36, nfy: -30, ffx: 38, ffy: -36, nhx: -42, nhy: -10, fhx: -38, fhy: -5, tail: 0.0, curl: 0.05, earN: 0.7, earF: 0.6, open: 0.35, smile: 0.7 }),
@@ -104,6 +125,7 @@ export const GAITS = {
   walk: { length: 38, stance: 0.62, step: 7, bob: 1.1, at: [0, 0.22, 0.5, 0.72] },
   trot: { length: 58, stance: 0.48, step: 11, bob: 2.4, at: [0, 0.5, 0.5, 0] },
   run: { length: 104, stance: 0.32, step: 15, bob: 5, at: [0, 0.52, 0.1, 0.62] },
+  climb: { length: 60, stance: 0.58, step: 12, bob: 0, at: [0.62, 0, 0.12, 0.5] },
 } satisfies Record<string, Gait>;
 export type GaitName = keyof typeof GAITS;
 
@@ -117,10 +139,41 @@ export function paw(phase: number, g: Gait): [x: number, y: number] {
   return [-reach / 2 + reach * s, -g.step * Math.sin(Math.PI * Math.min(1, k * 1.04)) ** 1.2];
 }
 
+/**
+ * Up a wall: he reaches with one arm, then hauls. The body lengthens into the
+ * reach and gathers on the pull, the hips swing after the arm that holds, and
+ * the head follows the hand.
+ */
+function climbing(phase: number, nh: [number, number], nf: [number, number], fh: [number, number], ff: [number, number]): Pose {
+  const p = { ...POSES.cling };
+  const pull = Math.sin(phase * TAU * 2 - 0.5);
+  const sway = Math.sin(phase * TAU);
+  [p.nfx, p.nfy, p.ffx, p.ffy] = [21 + nf[0] * 1.15, nf[1], 25 + ff[0] * 1.15, ff[1]];
+  [p.nhx, p.nhy, p.fhx, p.fhy] = [-17 + nh[0] * 0.8, nh[1] * 0.8, -11 + fh[0] * 0.8, fh[1] * 0.8];
+  p.cx = 12 + pull * 4.8;
+  p.hx = -14 - pull * 5;
+  p.cy = -16.5 - Math.max(0, -pull) * 3.5;
+  p.hy = -16 - Math.max(0, -pull) * 7;
+  p.nx = 14 + pull * 1.5;
+  p.ny = -14 + sway * 1.2;
+  p.tilt = sway * 0.12;
+  p.nod = -0.16 - pull * 0.05;
+  // his tail hangs behind and swings against the hips
+  p.tail = -0.05 + sway * 0.26;
+  p.curl = Math.sin(phase * TAU - 0.9) * 0.1;
+  p.earN = 0.22 - pull * 0.12;
+  p.earF = 0.18 - pull * 0.12;
+  p.stretch = pull * 0.02;
+  p.pupil = 1;
+  p.smile = 0.2;
+  return p;
+}
+
 /** The body at `phase` of a stride. */
 export function stride(phase: number, name: GaitName): Pose {
   const g = GAITS[name];
   const [nh, nf, fh, ff] = g.at.map((a) => paw(phase + a, g));
+  if (name === "climb") return climbing(phase, nh, nf, fh, ff);
   const p = { ...POSES.stand };
   const run = name === "run";
   const beat = Math.sin(phase * TAU * (run ? 1 : 2));
@@ -147,6 +200,17 @@ export function stride(phase: number, name: GaitName): Pose {
   p.curl = 0.08 + Math.sin(phase * TAU - 0.4) * 0.07;
   if (run) p.earN = p.earF = 0.55;
   return p;
+}
+
+/** How fast he goes at this moment of a climb, about 1: slow while he reaches, quick on the pull. */
+export const surge = (phase: number) => 0.45 + 1.1 * Math.max(0, Math.sin(phase * TAU * 2 - 1.2)) ** 0.8;
+
+/** Through a row of poses, evenly: a leap is one motion, not two pictures. */
+export function through(names: PoseName[], k: number): Pose {
+  const at = Math.max(0, Math.min(0.9999, k)) * (names.length - 1);
+  const i = Math.floor(at);
+  const f = at - i;
+  return mixPose(POSES[names[i]], POSES[names[i + 1] ?? names[i]], f * f * (3 - 2 * f));
 }
 
 export function mixPose(a: Pose, b: Pose, k: number): Pose {

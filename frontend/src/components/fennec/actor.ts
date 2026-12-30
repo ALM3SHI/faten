@@ -12,7 +12,7 @@ export const FACE_OF: Record<Mood, Face> = { neutral: "calm", listen: "listen", 
 /** Stiffness and damping of each joint: ears bounce, the tail trails, the face is quick. */
 const SPRING: Partial<Record<Joint, [number, number]>> = {
   earN: [210, 11], earF: [190, 10.5], spread: [200, 13], tail: [80, 10], curl: [70, 10], lid: [900, 55], low: [500, 40], pupil: [240, 24], gx: [260, 30], gy: [260, 30],
-  brow: [320, 32], smile: [320, 32], open: [380, 34], yaw: [150, 21], nod: [170, 20], tilt: [130, 15], stretch: [420, 15], spin: [9999, 200], lift: [9999, 200],
+  brow: [320, 32], smile: [320, 32], open: [380, 34], yaw: [150, 21], nod: [170, 20], tilt: [130, 15], stretch: [420, 15], side: [9999, 200], spin: [9999, 200], lift: [9999, 200],
 };
 const PAWS = new Set<Joint>(["nfx", "nfy", "ffx", "ffy", "nhx", "nhy", "fhx", "fhy"]);
 
@@ -20,12 +20,14 @@ export class Actor {
   now: Pose = { ...POSES.stand };
   private speedOf = Object.fromEntries(JOINTS.map((j) => [j, 0])) as Pose;
   posture: PoseName = "stand";
+  /** A pose worked out by whoever moves him (a leap, a haul over an edge); it stands before the posture. */
+  shape: Pose | null = null;
   face: Face = "calm";
   gait: GaitName | null = null;
   /** 1 faces right. */
   dir: 1 | -1 = 1;
   private facing = 1;
-  private phase = 0;
+  phase = 0;
   private walking = 0;
   /** What he looks at, from his head, in his own units. */
   gaze: { x: number; y: number } | null = null;
@@ -47,6 +49,11 @@ export class Actor {
     this.facing = this.dir;
   }
 
+  /** How far he is from facing the way he means to go: 0 there, 1 facing us. */
+  get turning() {
+    return Math.min(1, Math.abs(this.dir - this.facing));
+  }
+
   blink() {
     this.blinkAt = 0.14;
   }
@@ -57,17 +64,16 @@ export class Actor {
     const g = this.gait ? GAITS[this.gait] : null;
     if (g) this.phase += (Math.abs(speed) * dt) / g.length;
     this.walking += ((g ? 1 : 0) - this.walking) * Math.min(1, dt * (g ? 14 : 9));
-    const goal = withFace(this.gait ? stride(this.phase, this.gait) : POSES[this.posture], this.face);
+    const goal = withFace(this.shape ?? (this.gait ? stride(this.phase, this.gait) : POSES[this.posture]), this.face);
 
-    // turning round: his head goes first, then he passes edge-on
+    // turning round (draw.ts, `side`): through facing us, on light feet
     if (this.turnNow && this.dir !== Math.sign(this.facing)) {
       this.facing = this.dir;
       this.turnNow = false;
     }
-    this.facing += (this.dir - this.facing) * Math.min(1, dt * 13);
-    if (Math.abs(this.dir - this.facing) < 0.02) this.facing = this.dir;
-    const turning = 1 - Math.abs(this.facing);
-    goal.yaw *= 1 - turning * 0.9;
+    const before = this.facing;
+    this.facing += Math.max(-dt * 8.5, Math.min(dt * 8.5, this.dir - this.facing));
+    if (before !== this.dir && !g && !this.shape) goal.stretch += 0.05 * (1 - Math.abs(this.facing));
 
     const asleep = this.posture === "sleep" && !g;
     if (this.gaze && !asleep) {
@@ -132,11 +138,12 @@ export class Actor {
     g.translate(x, y);
     // on the side of a box: the whole of him turns about his feet
     if (lean) g.rotate(lean);
-    const f = Math.abs(this.facing) < 0.14 ? 0.14 * (Math.sign(this.facing) || this.dir) : this.facing;
+    const f = Math.sign(this.facing) || this.dir;
     g.scale(scale * f, scale);
     const p = this.now;
+    p.side = Math.sin((Math.min(1, Math.abs(this.facing)) * Math.PI) / 2);
     p.lift = lift;
-    p.spin = spin * Math.sign(f);
+    p.spin = spin * f;
     drawFox(g, p, coat, this.t);
     g.restore();
   }

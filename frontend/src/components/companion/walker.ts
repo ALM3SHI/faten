@@ -7,7 +7,7 @@
  */
 import { Actor } from "@/components/fennec/actor";
 import { coatOf, type Coat } from "@/components/fennec/draw";
-import type { Face, GaitName, PoseName } from "@/lib/fennec-pose";
+import { surge, through, type Face, type GaitName, type PoseName } from "@/lib/fennec-pose";
 import { INSET, route, under, type Box, type Side, type Step } from "@/lib/terrain";
 
 const GRAVITY = 2600;
@@ -30,7 +30,7 @@ export interface WalkerEvents {
   onLand: (hard: boolean) => void;
 }
 
-type State = "away" | "ground" | "crouch" | "air" | "held" | "thrown" | "fall";
+type State = "away" | "ground" | "crouch" | "air" | "held" | "thrown" | "fall" | "corner";
 
 export class Walker {
   readonly actor = new Actor();
@@ -61,8 +61,14 @@ export class Walker {
   private ids = new WeakMap<Element, number>();
   private known = new Map<number, Element>();
   private lastId = 0;
-  private walk: { to: number; gait: GaitName; done?: () => void } | null = null;
-  private leap: { place: Place; to: number; left: number; done?: () => void } | null = null;
+  private walk: { to: number; gait: GaitName; slide?: boolean; done?: () => void } | null = null;
+  private leap: { place: Place; to: number; left: number; total: number; done?: () => void } | null = null;
+  /** Round the top corner of a box: up over the edge, or off it and down the side. */
+  private corner: { el: Element; side: Side; up: boolean; t: number; total: number; from: number; lean: number; done: () => void } | null = null;
+  /** The speed he has now: he gathers it and loses it. */
+  private pace = 0;
+  private dust: { x: number; y: number; vx: number; vy: number; r: number; age: number }[] = [];
+  private puff = 0;
   private wait = 0;
   private after: (() => void) | null = null;
   private grip: { dx: number; dy: number; id: number; moved: boolean; sx: number; sy: number } | null = null;
@@ -323,7 +329,8 @@ export class Walker {
 
   vanish() {
     this.state = "away";
-    this.walk = this.leap = this.after = null;
+    this.walk = this.leap = this.after = this.corner = null;
+    this.actor.shape = null;
     this.steps = [];
     this.on = null;
     this.gone = null;
@@ -339,7 +346,9 @@ export class Walker {
     this.on = on;
     this.along = along;
     this.state = "ground";
+    this.corner = null;
     this.actor.gait = null;
+    this.actor.shape = null;
     this.vx = this.vy = this.spin = 0;
     [this.x, this.y] = this.point(on, along);
   }
@@ -357,13 +366,13 @@ export class Walker {
     return (room > this.size * 0.55 ? side : -side) * (Math.PI / 2);
   }
 
-  private walkTo(to: number, gait: GaitName, done?: () => void) {
+  private walkTo(to: number, gait: GaitName, done?: () => void, slide = false) {
     this.pose = null;
     if (Math.abs(to - this.along) < 5) {
       this.walk = null;
       return done?.();
     }
-    this.walk = { to, gait, done };
+    this.walk = { to, gait, slide, done };
     const ahead = to > this.along ? 1 : -1;
     // up a wall his head is up: which way he faces depends on the wall he leans on
     const lean = this.on ? this.leanOf(this.on) : 0;
@@ -377,7 +386,8 @@ export class Walker {
     this.state = "air";
     this.actor.gait = null;
     this.actor.posture = "leap";
-    this.leap = { place, to, left: Math.max(0.3, Math.min(0.75, Math.sqrt(Math.max(1, y - this.y) / 1300))), done };
+    const left = Math.max(0.3, Math.min(0.62, Math.sqrt(Math.max(1, y - this.y) / 1500)));
+    this.leap = { place, to, left, total: left, done };
   }
 
   private jump(place: Place, to: number, done?: () => void) {
@@ -385,13 +395,15 @@ export class Walker {
     this.actor.gait = null;
     this.actor.posture = "crouch";
     const [x, y] = this.point(place, to);
-    if (Math.abs(x - this.x) > 8 && !this.lean) this.actor.dir = x > this.x ? 1 : -1;
-    this.pause(this.hurry ? 0.07 : 0.14, () => {
+    if (Math.abs(x - this.x) > 8 && !this.lean && !place.side) this.actor.dir = x > this.x ? 1 : -1;
+    this.pause(this.hurry ? 0.07 : 0.17, () => {
       const far = Math.hypot(x - this.x, y - this.y);
       this.state = "air";
       this.actor.posture = "leap";
-      this.actor.nudge("stretch", 1.4);
-      this.leap = { place, to, left: Math.min(0.6, 0.27 + far / 900), done };
+      this.actor.nudge("stretch", 1.8);
+      if (!this.lean) this.kick(4);
+      const left = Math.min(0.62, 0.29 + far / 900);
+      this.leap = { place, to, left, total: left, done };
     });
   }
 
@@ -418,6 +430,15 @@ export class Walker {
 
   /** The next step of the way. Boxes move with the page, so each is measured as it comes. */
   private next1() {
+    // the page has moved on: where he was going is no longer to be seen
+    const end = this.steps[this.steps.length - 1];
+    const goal = end && this.ways.get(end.on)?.getBoundingClientRect();
+    if (!this.hold && this.on?.side === 0 && goal && (goal.top < HEADER || goal.top > this.low())) {
+      this.steps = [];
+      this.arrive = null;
+      this.hurry = false;
+      return;
+    }
     const step = this.steps.shift();
     if (!step) {
       const f = this.arrive;
@@ -437,18 +458,88 @@ export class Walker {
     }
     if (step.move === "hop") return this.jump({ el, side: 0 }, Math.max(INSET, Math.min(r.width - INSET, step.to - r.left)), go);
     const place: Place = { el, side: step.side };
-    if (step.move === "down") {
-      this.place(place, 6);
-      this.y = r.top;
-      return this.walkTo(Math.max(12, r.height - 10), this.hurry ? "run" : "trot", go);
+    if (step.move === "down") return this.over(el, step.side, () => this.walkTo(Math.max(this.size * 0.3, r.height - this.size * 0.22), "run", go, true));
+    if (this.on?.el === el && this.on.side === step.side) return this.climb(el, step.side, go);
+    // he measures it with his eyes, then goes for it
+    const foot = Math.max(this.size * 0.36, r.height - this.size * 0.42);
+    // faced the way that puts his head up once he is on it
+    this.actor.dir = this.leanOf(place) < 0 ? 1 : -1;
+    this.actor.posture = "lookUp";
+    this.actor.gaze = { x: this.actor.dir * 16, y: -90 };
+    this.state = "crouch";
+    this.pause(this.hurry ? 0.06 : 0.42, () =>
+      this.jump(place, foot, () => {
+        this.actor.posture = "cling";
+        this.actor.nudge("stretch", -1.6);
+        this.pause(this.hurry ? 0.03 : 0.16, () => this.climb(el, step.side, go));
+      }),
+    );
+  }
+
+  /** From where he hangs on a side, hand over hand to its edge, and over it. */
+  private climb(el: Element, side: Side, done: () => void) {
+    this.walkTo(this.size * 0.3, "climb", () => {
+      const lean = this.lean;
+      this.actor.gait = null;
+      this.state = "corner";
+      this.corner = { el, side, up: true, t: 0, total: this.hurry ? 0.34 : 0.66, from: this.along, lean, done };
+    });
+  }
+
+  /** At the end of a top: a look over it, then round and down. */
+  private over(el: Element, side: Side, done: () => void) {
+    this.actor.dir = side;
+    this.actor.gait = null;
+    this.actor.posture = "lookOver";
+    this.state = "crouch";
+    this.pause(this.hurry ? 0.05 : 0.34, () => {
+      this.state = "corner";
+      this.corner = { el, side, up: false, t: 0, total: this.hurry ? 0.22 : 0.36, from: this.size * 0.34, lean: this.leanOf({ el, side }), done };
+    });
+  }
+
+  /** One frame of the way round a corner; measured from the corner itself, wherever the page has moved it. */
+  private turnCorner(dt: number) {
+    const c = this.corner!;
+    if (!c.el.isConnected) return this.lost();
+    const r = c.el.getBoundingClientRect();
+    const edge = c.side < 0 ? r.left : r.right;
+    const inward = -c.side * this.size * 0.3;
+    c.t += dt;
+    const k = Math.min(1, c.t / c.total);
+    const ease = (v: number) => {
+      const n = Math.max(0, Math.min(1, v));
+      return n * n * (3 - 2 * n);
+    };
+    if (c.up) {
+      // a moment hanging by the arms, then the chest comes up, then the rest of him over it
+      const rise = ease((k - 0.22) / 0.55);
+      const across = ease((k - 0.4) / 0.6);
+      this.x = edge + inward * across;
+      this.y = r.top + c.from * (1 - rise) + Math.sin(Math.min(1, k / 0.22) * Math.PI) * 2;
+      this.lean = c.lean * (1 - ease((k - 0.28) / 0.62));
+      this.actor.shape = through(["cling", "hang", "hang", "haul", "crouch", "stand"], k);
+    } else {
+      const drop = ease((k - 0.25) / 0.75);
+      this.x = edge + inward * 0.5 * (1 - ease(k / 0.6));
+      this.y = r.top + c.from * drop - Math.sin(k * Math.PI) * this.size * 0.05;
+      this.lean = c.lean * ease(k / 0.85);
+      this.actor.shape = through(["lookOver", "tuck", "slide"], k);
     }
-    const up = () =>
-      this.walkTo(8, this.hurry ? "run" : "trot", () => {
-        this.place({ el, side: 0 }, step.side < 0 ? INSET : el.getBoundingClientRect().width - INSET);
-        go();
-      });
-    if (this.on?.el === el && this.on.side === step.side) return up();
-    return this.jump(place, Math.max(12, r.height - this.size * 0.3), up);
+    if (k < 1) return;
+    const { el, side, up, done, from } = c;
+    this.corner = null;
+    const lean = this.lean;
+    if (up) this.place({ el, side: 0 }, side < 0 ? this.size * 0.3 : r.width - this.size * 0.3);
+    else this.place({ el, side }, from);
+    this.lean = up ? 0 : lean;
+    this.actor.posture = up ? "stand" : "slide";
+    done();
+  }
+
+  /** A little dust off his feet. */
+  private kick(n: number, push = 0) {
+    for (let i = 0; i < n; i++) this.dust.push({ x: this.x + (Math.random() - 0.5) * this.size * 0.4, y: this.y - 1, vx: (Math.random() - 0.5) * 70 + push, vy: -10 - Math.random() * 34, r: 1.6 + Math.random() * 2.6, age: 0 });
   }
 
   /** The way is gone (the page changed under him): fall to what is there. */
@@ -581,7 +672,7 @@ export class Walker {
     this.state = "air";
     this.actor.posture = "leap";
     this.actor.nudge("stretch", 2);
-    this.leap = { place: this.on!, to: this.along, left: 0.44 };
+    this.leap = { place: this.on!, to: this.along, left: 0.44, total: 0.44 };
   }
 
   say(pose: PoseName | null) {
@@ -605,7 +696,8 @@ export class Walker {
     if (grip) {
       if (!grip.moved && Math.hypot(e.clientX - grip.sx, e.clientY - grip.sy) > 6) {
         grip.moved = true;
-        this.walk = this.leap = this.after = null;
+        this.walk = this.leap = this.after = this.corner = null;
+    this.actor.shape = null;
         this.steps = [];
         this.arrive = null;
         this.on = null;
@@ -759,6 +851,9 @@ export class Walker {
           else return this.vanish();
         }
       }
+    } else if (this.state === "corner" && this.corner) {
+      actor.wind = { x: 0, y: 0 };
+      this.turnCorner(dt);
     } else if (this.state === "air" && this.leap) {
       // aimed anew every frame, so a page that scrolls does not leave him in the air
       const { leap } = this;
@@ -776,39 +871,77 @@ export class Walker {
       this.y += this.vy * dt + (GRAVITY * dt * dt) / 2;
       actor.wind = { x: this.vx / this.scale, y: this.vy / this.scale };
       this.spin = Math.max(-0.4, Math.min(0.4, (Math.abs(this.vx) > 30 ? this.vy : 0) * 0.0004)) * actor.dir;
-      this.lean += (this.leanOf(leap.place) - this.lean) * Math.min(1, dt * 11);
-      if (this.vy > 200) actor.posture = "crouch";
+      const k = 1 - leap.left / leap.total;
+      const to = this.leanOf(leap.place);
+      this.lean += (to - this.lean) * Math.min(1, dt * (to ? 9 + 14 * k : 13));
+      // one motion through the whole of it: off his hind legs, legs up, arms out for the ground or the wall
+      actor.shape = through(to ? ["crouch", "leap", "leap", "cling"] : ["crouch", "leap", "tuck", "tuck", "reach", "land"], k);
       if (leap.left <= 0) {
         this.leap = null;
         this.place(leap.place, leap.to);
         if (leap.place.side || this.steps.length) {
-          actor.posture = "crouch";
+          actor.posture = leap.place.side ? "cling" : "land";
+          if (!leap.place.side) actor.nudge("stretch", -1.8);
+          this.kick(3);
           this.events.onLand(false);
         } else this.touch(false);
-        if (leap.done) this.pause(this.steps.length ? 0.05 : 0.18, leap.done);
+        if (leap.done) this.pause(this.hurry ? 0.04 : leap.place.side ? 0.02 : 0.13, leap.done);
       }
     } else if ((this.state === "ground" || this.state === "crouch") && this.on) {
       if (!this.on.el.isConnected || this.on.el.getClientRects().length === 0) this.lost();
       else {
         if (this.walk) {
-          const { to, gait } = this.walk;
-          const pace = { sneak: 45, walk: 62, trot: 150, run: 360 }[gait] * (this.hurry ? (this.y < 0 || this.y > window.innerHeight + this.size ? 6 : 2) : 1);
-          const left = Math.abs(to - this.along);
-          // through a corner he does not slow down
-          speed = this.steps.length ? pace : Math.min(pace, 40 + left * 3.2);
-          actor.gait = gait === "run" && left < 90 && !this.steps.length ? "trot" : gait;
+          const { to, gait, slide } = this.walk;
+          const left = Math.abs(to - this.along) / this.scale;
+          const rush = this.hurry ? (this.y < 0 || this.y > window.innerHeight + this.size ? 6 : 2) : 1;
+          const last = !this.steps.length;
+          let want = { sneak: 45, walk: 62, trot: 150, run: 360, climb: 170 }[gait] * rush;
+          if (slide) {
+            // faster and faster, and a brake at the foot
+            want = Math.min(520 * rush, 60 + left * 5);
+            this.pace += (want - this.pace) * Math.min(1, dt * 5);
+            actor.gait = null;
+            actor.posture = "slide";
+            this.puff -= dt;
+            if (this.puff < 0 && this.pace > 120) {
+              this.puff = 0.045;
+              this.kick(1);
+            }
+          } else if (gait === "climb") {
+            actor.gait = "climb";
+            this.pace = want * surge(actor.phase);
+          } else {
+            if (last) want = Math.min(want, 36 + left * 3.4);
+            // on his feet first, then away; a turn is finished before he goes
+            this.pace += (want * (1 - actor.turning * 0.85) - this.pace) * Math.min(1, dt * (want > this.pace ? 7 : 12));
+            const braking = last && gait === "run" && left < 62;
+            actor.gait = braking ? null : gait === "run" && this.pace < 190 ? "trot" : gait;
+            if (braking) {
+              actor.posture = "skid";
+              this.puff -= dt;
+              if (this.puff < 0) {
+                this.puff = 0.05;
+                this.kick(2, actor.dir * 60);
+              }
+            }
+          }
+          speed = Math.max(24, this.pace);
           const d = speed * this.scale * dt;
-          if (left <= d) {
+          if (left * this.scale <= d) {
             this.along = to;
             const { done } = this.walk;
             this.walk = null;
-            if (!this.steps.length) {
+            if (last) {
+              if (actor.posture !== "skid" && actor.posture !== "slide") actor.posture = "stand";
               actor.gait = null;
-              actor.posture = "stand";
+              this.pace = 0;
             }
             done?.();
           } else this.along += Math.sign(to - this.along) * d;
-        } else actor.gait = null;
+        } else {
+          actor.gait = null;
+          this.pace *= 1 - Math.min(1, dt * 10);
+        }
         if (this.on && (this.state as State) !== "fall") {
           [this.x, this.y] = this.point(this.on, this.along);
           this.lean += (this.leanOf(this.on) - this.lean) * Math.min(1, dt * 15);
@@ -819,6 +952,8 @@ export class Walker {
       }
     }
 
+    // strolling along something that has left the window
+    if (this.state === "ground" && this.walk && !this.steps.length && !this.hold && !this.gone && this.on?.side === 0 && (this.y < this.high() - 24 || this.y > this.low() + 24)) this.walk = null;
     // a long way round, all of it out of sight, is no way to keep up
     const out = this.y < HEADER || this.y > window.innerHeight + this.size * 0.5;
     this.unseen = out && this.steps.length ? this.unseen + dt : 0;
@@ -838,7 +973,8 @@ export class Walker {
 
   private touch(hard: boolean) {
     this.actor.posture = "land";
-    this.actor.nudge("stretch", hard ? -2.6 : -1.5);
+    this.actor.nudge("stretch", hard ? -2.8 : -1.9);
+    this.kick(hard ? 10 : 6);
     this.events.onLand(hard);
     this.idle = 0;
     this.next = 4 + Math.random() * 4;
@@ -877,7 +1013,7 @@ export class Walker {
     if (this.on.side) {
       // left on a wall: up it he goes
       const { el, side } = this.on;
-      return this.walkTo(8, "trot", () => this.place({ el, side: 0 }, side < 0 ? INSET : el.getBoundingClientRect().width - INSET));
+      return this.climb(el, side, () => {});
     }
     if (this.keepUp(now)) return;
     const wanted = this.chase?.() ?? null;
@@ -902,6 +1038,7 @@ export class Walker {
       this.pause(0.9, () => (actor.posture = "sit"));
       return;
     }
+    if (this.idle > 0.28 && (actor.posture === "land" || actor.posture === "skid" || actor.posture === "slide" || actor.posture === "crouch" || actor.posture === "cling")) actor.posture = "stand";
     if (this.idle > 1.6 && actor.posture !== "lie" && actor.posture !== "sit") actor.posture = "sit";
     this.next -= dt;
     if (this.next > 0 || !this.motion) return;
@@ -961,7 +1098,8 @@ export class Walker {
   /** Into the window from the side he was last seen: down from the top, or up a box from the bottom. */
   private turnUp(at: { box: Box; x: number }, above: boolean) {
     this.steps = [];
-    this.walk = this.leap = this.after = null;
+    this.walk = this.leap = this.after = this.corner = null;
+    this.actor.shape = null;
     this.arrive = null;
     this.wait = 0;
     this.hurry = false;
@@ -974,9 +1112,8 @@ export class Walker {
     this.place({ el, side }, Math.min(at.box.bottom, window.innerHeight + this.size) - at.box.top);
     this.lean = this.leanOf({ el, side });
     this.hurry = true;
-    this.walkTo(8, "run", () => {
+    this.climb(el, side, () => {
       this.hurry = false;
-      this.place({ el, side: 0 }, side < 0 ? INSET : el.getBoundingClientRect().width - INSET);
       this.walkTo(at.x - el.getBoundingClientRect().left, "trot");
     });
   }
@@ -990,7 +1127,24 @@ export class Walker {
     const { g, dpr, scale } = this;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, BOX.w * scale, BOX.h * scale);
-    const flying = this.flying || this.state === "air";
+    const flying = this.flying || this.state === "air" || this.state === "corner";
+    if (this.dust.length) {
+      const dt = 1 / 60;
+      this.dust = this.dust.filter((d) => (d.age += dt) < 0.5);
+      for (const d of this.dust) {
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.vx *= 0.94;
+        d.vy *= 0.94;
+        const k = d.age / 0.5;
+        g.globalAlpha = 0.34 * (1 - k);
+        g.fillStyle = this.coat.muzzle;
+        g.beginPath();
+        g.arc(d.x - this.x + BOX.x * scale, d.y - this.y + BOX.y * scale, d.r * (1 + k * 1.6) * scale, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    }
     if (!flying && Math.abs(this.lean) < 0.2) {
       g.fillStyle = "rgb(12 8 40 / 0.16)";
       g.beginPath();
