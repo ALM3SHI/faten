@@ -89,6 +89,11 @@ export function examsOf(course: Course, exams: Exam[]): Exam[] {
   return exams.filter((e) => (e.course_code ? courseKey(e.course_code) === course.key : plain(e.subject) === plain(course.name)));
 }
 
+/** The course an exam is in, the other way round. */
+export function courseOfExam(exam: Exam, courses: Course[]): Course | null {
+  return courses.find((c) => examsOf(c, [exam]).length > 0) ?? null;
+}
+
 /** Weekly study sessions, and dated one-off items (a deadline, a quiz). */
 export function tasksOf(course: Course, tasks: PlanTask[]): { sessions: PlanTask[]; dated: PlanTask[] } {
   const mine = tasks.filter((t) => courseKey(t.courseCode) === course.key);

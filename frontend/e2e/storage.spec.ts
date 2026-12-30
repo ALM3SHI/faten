@@ -35,6 +35,10 @@ async function seed(page: Page) {
   await page.route("**/api/analytics/dashboard", (route) => route.abort());
 }
 
+// With the server down the app retries for about 4.9 s before it shows what is
+// saved: the default 5 s wait passed or failed by chance.
+const AFTER_RETRIES = { timeout: 20_000 };
+
 test("saved data from an earlier version is still shown when the server is down", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -45,15 +49,15 @@ test("saved data from an earlier version is still shown when the server is down"
   await seed(page);
 
   await page.goto("/record/");
-  await expect(page.getByText("3.56").first()).toBeVisible();
+  await expect(page.getByText("3.56").first()).toBeVisible(AFTER_RETRIES);
   await expect(page.getByText("3.75").first()).toBeVisible();
 
   await page.goto("/time/?day=0");
-  await expect(page.getByText(/^محاضرة\s*الذكاء الاصطناعي/)).toBeVisible();
+  await expect(page.getByText(/^محاضرة\s*الذكاء الاصطناعي/)).toBeVisible(AFTER_RETRIES);
   await expect(page.getByRole("button", { name: "سُجّل غياب ✓" })).toBeVisible();
 
   await page.goto("/chat/");
-  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await page.getByRole("button", { name: "سجل الدردشات" }).click(AFTER_RETRIES);
   await expect(page.getByRole("dialog", { name: "سجل الدردشات" }).getByRole("button", { name: /^متى اختباري الجاي؟/ })).toBeVisible();
 
   expect(errors).toEqual([]);
@@ -62,7 +66,7 @@ test("saved data from an earlier version is still shown when the server is down"
 test("every saved key keeps its name, version and fields", async ({ page }) => {
   await seed(page);
   await page.goto("/dashboard/");
-  await expect(page.getByRole("heading", { name: /^أهلاً/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^أهلاً/ })).toBeVisible(AFTER_RETRIES);
 
   const now = await page.evaluate(() => {
     const out: Record<string, unknown> = {};

@@ -46,6 +46,11 @@ export interface PlanTask {
   targetDate?: string;
   /** Optional event category — only meaningful for dated events. */
   taskType?: PlanTaskType;
+  /**
+   * Set on a review before an exam: worked out from the exam's date
+   * (lib/study-plan.ts) and never stored in the plan itself.
+   */
+  review?: { examId: string; date: string };
 }
 
 export interface PlanDailySummary {

@@ -25,16 +25,17 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { usePlanStore, taskKey } from "@/store/planStore";
 import { buildCreditsResolver, extractYearKey } from "@/lib/transcript-utils";
 import { useGraduationProgress } from "@/lib/use-graduation";
+import { useLatch } from "@/lib/use-latch";
 import type { TargetCalloutStatus } from "@/components/dashboard/analytics";
 import { useDashboardAnalytics } from "@/components/dashboard/use-dashboard-analytics";
 import { CurrentGpaKpi, EarnedHoursKpi, TargetGpaKpi } from "@/components/dashboard/kpi-cards";
 import { AdherenceCard, usePlanAdherence } from "@/components/dashboard/adherence";
 import { HighRoiCard } from "@/components/dashboard/high-roi-card";
-import { MigrationBoundary } from "@/components/dashboard/migration-boundary";
 import { CumulativeGpaCard, GpaTrendInsight } from "@/components/dashboard/cumulative-gpa-card";
-import { TaskRolloverDialog } from "@/components/dashboard/task-rollover-dialog";
 import { AdvisorTeaser } from "@/components/record/advisor-teaser";
 
+const MigrationBoundary = dynamic(() => import("@/components/dashboard/migration-boundary").then((m) => m.MigrationBoundary), { ssr: false });
+const TaskRolloverDialog = dynamic(() => import("@/components/dashboard/task-rollover-dialog").then((m) => m.TaskRolloverDialog), { ssr: false });
 const AdherenceDialogContent = dynamic(
   () => import("@/components/dashboard/adherence-dialog").then((m) => m.AdherenceDialogContent),
   { ssr: false },
@@ -125,6 +126,7 @@ export function RecordView() {
 
   const { adherence, overdueTasks, perDay, hasPlan } = usePlanAdherence();
   const [rolloverOpen, setRolloverOpen] = useState(false);
+  const rolloverMounted = useLatch(rolloverOpen);
   const [roiOpened, setRoiOpened] = useState(false);
   const [adherenceOpened, setAdherenceOpened] = useState(false);
 
@@ -298,19 +300,21 @@ export function RecordView() {
         </div>
       )}
 
-      <TaskRolloverDialog
-        open={rolloverOpen}
-        onOpenChange={setRolloverOpen}
-        overdue={overdueTasks}
-        onAckAll={() => {
-          planMarkTasksDone(overdueTasks.map((t) => taskKey(t)));
-          setRolloverOpen(false);
-        }}
-        onGoToPlan={() => {
-          setRolloverOpen(false);
-          router.push("/plan");
-        }}
-      />
+      {rolloverMounted && (
+        <TaskRolloverDialog
+          open={rolloverOpen}
+          onOpenChange={setRolloverOpen}
+          overdue={overdueTasks}
+          onAckAll={() => {
+            planMarkTasksDone(overdueTasks.map((t) => taskKey(t)));
+            setRolloverOpen(false);
+          }}
+          onGoToPlan={() => {
+            setRolloverOpen(false);
+            router.push("/plan");
+          }}
+        />
+      )}
     </div>
   );
 }

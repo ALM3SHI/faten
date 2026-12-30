@@ -17,57 +17,34 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, MapPin, Play } from "lucide-react";
+import { Check, ChevronLeft, MapPin } from "lucide-react";
 import { buildAgenda, formatClock, formatMinutes, nextUp, nextUpWhen, roomHref, weekDates, type AgendaItem } from "@/lib/agenda";
 import { EXAM_TYPE_LABELS, dayKey } from "@/lib/exams";
 import { courseColors, weekPlan } from "@/lib/plan-week";
 import { prayerTimesFor } from "@/lib/prayer-times";
+import { toggleSession } from "@/lib/study-session";
+import { DAY_OFF_INDEX, useAgendaInput } from "@/lib/use-study-plan";
 import { cn } from "@/lib/utils";
 import { Button, IconButton, buttonClass } from "@/components/ds/button";
 import { EmptyState } from "@/components/ds/states";
 import { RestDayArt } from "@/components/sketch/notebook-art";
-import { useExamsStore } from "@/store/examsStore";
-import { usePlanStore, type PlanTask } from "@/store/planStore";
-import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useProfileStore } from "@/store/profileStore";
-import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { CourseLink } from "@/components/course/course-link";
+import { StartButton } from "@/components/plan/start-button";
 import { LectureAbsence } from "@/components/time/parts";
 import { WeekStrip } from "@/components/time/week-view";
 
 const TYPE_LABEL: Record<string, string> = { study: "مذاكرة", exam: "اختبار", quiz: "كويز", assignment: "تسليم", project: "مشروع", other: "موعد" };
-const DAY_OFF_INDEX: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
-
-/** The agenda input every block here reads. */
-function useAgendaInput() {
-  const schedule = useScheduleStore((s) => s.schedule);
-  const plan = usePlanStore((s) => s.plan);
-  const completed = usePlanStore((s) => s.completed);
-  const exams = useExamsStore((s) => s.exams);
-  return useMemo(() => ({ schedule, tasks: plan?.tasks ?? [], completed, exams }), [schedule, plan, completed, exams]);
-}
-
-function useStart() {
-  const router = useRouter();
-  const startTaskFromPlan = usePomodoroStore((s) => s.startTaskFromPlan);
-  return (task: PlanTask, key: string) => {
-    startTaskFromPlan(task, key);
-    router.push("/pomodoro");
-  };
-}
-
 // ── «التالي» ────────────────────────────────────────────────────────────
 
 export function NextUpCard({ now }: { now: Date }) {
   const input = useAgendaInput();
-  const toggle = usePlanStore((s) => s.toggleTaskDone);
-  const start = useStart();
   const next = useMemo(() => nextUp(now, input), [now, input]);
   const today = dayKey(now);
 
   if (!next) {
-    const nothingAtAll = input.schedule.length === 0 && input.tasks.length === 0;
+    const nothingAtAll = input.schedule.length === 0 && input.tasks.length === 0 && input.exams.length === 0;
     return (
       <section aria-labelledby="next-title" className="rounded-card bg-brand p-5 text-on-brand shadow-card md:p-7 space-y-3">
         <h2 id="next-title" className="text-small font-semibold text-white/85">التالي</h2>
@@ -138,10 +115,10 @@ export function NextUpCard({ now }: { now: Date }) {
         )}
         {item.kind === "task" && !item.task.targetDate && (
           <>
-            <Button onClick={() => start(item.task, item.key)} className="border-transparent bg-white text-brand hover:bg-white/90">
-              <Play className="fill-current" aria-hidden /> ابدأ الجلسة
-            </Button>
-            <Button onClick={() => toggle(item.key)} className="border-white/40 bg-transparent text-white hover:bg-white/10">
+            <StartButton task={item.task} sessionKey={item.key} className="border-transparent bg-white text-brand hover:bg-white/90">
+              ابدأ الجلسة
+            </StartButton>
+            <Button onClick={() => toggleSession(item.key)} className="border-white/40 bg-transparent text-white hover:bg-white/10">
               <Check aria-hidden /> خلّصتها
             </Button>
           </>
@@ -160,8 +137,6 @@ export function NextUpCard({ now }: { now: Date }) {
 
 export function TodayTimeline({ now }: { now: Date }) {
   const input = useAgendaInput();
-  const toggle = usePlanStore((s) => s.toggleTaskDone);
-  const start = useStart();
   const items = useMemo(() => buildAgenda(now, { ...input, prayers: prayerTimesFor(now, ["dhuhr", "asr", "maghrib", "isha"]) }), [now, input]);
   const dayOff = useProfileStore((s) => s.preferences.dayOff);
   const isDayOff = DAY_OFF_INDEX[dayOff] === now.getDay();
@@ -181,7 +156,7 @@ export function TodayTimeline({ now }: { now: Date }) {
       ) : (
         <ol className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface shadow-card">
           {items.map((it, i) => (
-            <TimelineRow key={`${it.kind}-${it.start}-${i}`} item={it} past={it.end <= nowMin && it.kind !== "prayer"} today={today} onToggle={toggle} onStart={start} />
+            <TimelineRow key={`${it.kind}-${it.start}-${i}`} item={it} past={it.end <= nowMin && it.kind !== "prayer"} today={today} />
           ))}
         </ol>
       )}
@@ -193,14 +168,10 @@ function TimelineRow({
   item,
   past,
   today,
-  onToggle,
-  onStart,
 }: {
   item: AgendaItem;
   past: boolean;
   today: string;
-  onToggle: (key: string) => void;
-  onStart: (task: PlanTask, key: string) => void;
 }) {
   if (item.kind === "prayer") {
     return (
@@ -246,7 +217,7 @@ function TimelineRow({
             {/* A 44px target around a 24px circle, pulled into the gutter of the row. */}
             <IconButton
               label={item.done ? `إلغاء إنجاز ${item.task.title}` : `تم: ${item.task.title}`}
-              onClick={() => onToggle(item.key)}
+              onClick={() => toggleSession(item.key)}
               aria-pressed={item.done}
               className="group -my-2 -ms-2.5 shrink-0 rounded-full hover:bg-transparent"
             >
@@ -264,9 +235,7 @@ function TimelineRow({
               <span className="text-ink-muted"> {item.task.durationMinutes} د</span>
             </p>
             {!item.done && !past && (
-              <Button variant="primary" size="sm" onClick={() => onStart(item.task, item.key)} className="shrink-0">
-                <Play className="fill-current" aria-hidden /> ابدأ
-              </Button>
+              <StartButton variant="primary" size="sm" task={item.task} sessionKey={item.key} className="shrink-0" />
             )}
           </div>
         )}

@@ -5,6 +5,7 @@
  * target GPA), each opening a drill-down dialog.
  */
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { TrendingUp, BookOpen, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,10 +32,13 @@ function hoursHint(g: GraduationProgress | null): string {
 }
 import { StatTile, KvRow, KvTile } from "@/components/dashboard/stat-tiles";
 import { RecentCourseRow } from "@/components/dashboard/recent-course-row";
-import { GraduationSummary } from "@/components/dashboard/graduation-card";
 import { CountUp } from "@/components/sketch/count-up";
-import { TargetGpaEditDialog, TargetGpaCallout } from "@/components/dashboard/target-gpa";
 import type { TargetCalloutStatus } from "@/components/dashboard/analytics";
+
+// Only inside the dialogs: loaded when one opens.
+const GraduationSummary = dynamic(() => import("@/components/dashboard/graduation-card").then((m) => m.GraduationSummary), { ssr: false });
+const TargetGpaEditDialog = dynamic(() => import("@/components/dashboard/target-gpa").then((m) => m.TargetGpaEditDialog), { ssr: false });
+const TargetGpaCallout = dynamic(() => import("@/components/dashboard/target-gpa").then((m) => m.TargetGpaCallout), { ssr: false });
 
 const TRIGGER = (
   <div role="button" tabIndex={0} className="cursor-pointer text-right w-full h-full block focus:outline-none" />

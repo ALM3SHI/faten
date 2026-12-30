@@ -6,6 +6,7 @@
  * each exam. The same exams are visible to the agent ("متى اختباري الجاي؟").
  */
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CalendarClock, Plus } from "lucide-react";
 import { Navbar } from "@/components/navbar";
@@ -14,15 +15,18 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ExamCard, formatExamDate } from "@/components/exams/exam-card";
-import { ExamFormDialog } from "@/components/exams/exam-form";
 import { NextExamHero } from "@/components/exams/next-exam";
 import { ExamStudyPlanCard } from "@/components/exams/study-plan";
 import { useHydrated } from "@/lib/use-hydrated";
-import { buildStudyPlan, dayKey, findConflicts, sortExams, upcomingExams, type Exam } from "@/lib/exams";
+import { useLatch } from "@/lib/use-latch";
+import { dayKey, findConflicts, sortExams, upcomingExams, type Exam } from "@/lib/exams";
 import { loadSync } from "@/lib/firebase/lazy";
-import { buildCreditsResolver } from "@/lib/transcript-utils";
+import { toggleSession } from "@/lib/study-session";
+import { useDailyMinutes, useStudyPlan } from "@/lib/use-study-plan";
 import { useExamsStore } from "@/store/examsStore";
-import { useTranscriptStore } from "@/store/transcriptStore";
+import { useProfileStore } from "@/store/profileStore";
+
+const ExamFormDialog = dynamic(() => import("@/components/exams/exam-form").then((m) => m.ExamFormDialog), { ssr: false });
 
 export default function ExamsPage() {
   const mounted = useHydrated();
@@ -30,14 +34,12 @@ export default function ExamsPage() {
   const addExam = useExamsStore((s) => s.addExam);
   const updateExam = useExamsStore((s) => s.updateExam);
   const removeExam = useExamsStore((s) => s.removeExam);
-  const studyDone = useExamsStore((s) => s.studyDone);
-  const toggleSession = useExamsStore((s) => s.toggleSession);
-  const dailyMinutes = useExamsStore((s) => s.dailyMinutes);
-  const setDailyMinutes = useExamsStore((s) => s.setDailyMinutes);
-  const completed = useTranscriptStore((s) => s.completedCourses);
-  const current = useTranscriptStore((s) => s.currentCourses);
+  const view = useStudyPlan();
+  const dailyMinutes = useDailyMinutes();
+  const setPreferences = useProfileStore((s) => s.setPreferences);
 
   const [formOpen, setFormOpen] = useState(false);
+  const formMounted = useLatch(formOpen);
   const [editing, setEditing] = useState<Exam | null>(null);
   const [deleting, setDeleting] = useState<Exam | null>(null);
 
@@ -56,15 +58,6 @@ export default function ExamsPage() {
   const clashOf = (id: string) =>
     conflicts.find((c) => c.kind === "overlap" && c.exams.some((e) => e.id === id))?.kind ??
     conflicts.find((c) => c.exams.some((e) => e.id === id))?.kind;
-
-  const creditsByCode = useMemo(() => {
-    const resolve = buildCreditsResolver(completed);
-    return Object.fromEntries(current.filter((c) => c.code).map((c) => [c.code, resolve(c.creditHours, c.code)]));
-  }, [completed, current]);
-  const plan = useMemo(
-    () => (today ? buildStudyPlan(upcoming, today, { dailyMinutes, creditsByCode }) : null),
-    [upcoming, today, dailyMinutes, creditsByCode],
-  );
 
   const openNew = () => {
     setEditing(null);
@@ -152,13 +145,12 @@ export default function ExamsPage() {
               </ul>
             </section>
 
-            {plan && plan.days.length > 0 && (
+            {view.exams.days.length > 0 && (
               <ExamStudyPlanCard
-                plan={plan}
+                view={view}
                 today={today}
                 dailyMinutes={dailyMinutes}
-                onDailyMinutes={setDailyMinutes}
-                done={studyDone}
+                onDailyMinutes={(m) => setPreferences({ dailyStudyMinutes: m })}
                 onToggle={toggleSession}
               />
             )}
@@ -187,13 +179,15 @@ export default function ExamsPage() {
         )}
       </main>
 
-      <ExamFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        initial={editing}
-        others={exams}
-        onSave={(input) => (editing ? updateExam(editing.id, input) : addExam(input))}
-      />
+      {formMounted && (
+        <ExamFormDialog
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          initial={editing}
+          others={exams}
+          onSave={(input) => (editing ? updateExam(editing.id, input) : addExam(input))}
+        />
+      )}
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useBumpOnIncrease } from "@/lib/use-bump";
 import { useHydrated } from "@/lib/use-hydrated";
 import { AnimatePresence, domAnimation, LazyMotion, m as motion } from "framer-motion";
@@ -28,7 +29,9 @@ import {
   type PomodoroMode,
 } from "@/store/pomodoroStore";
 import { useProfileStore } from "@/store/profileStore";
-import { usePlanStore } from "@/store/planStore";
+import { courseHref, findCourse } from "@/lib/courses";
+import { useCourses } from "@/lib/use-courses";
+import { finishSession } from "@/lib/study-session";
 import {
   getFocusDurationMinutesForLog,
   getFocusDurationSeconds,
@@ -43,6 +46,7 @@ export default function PomodoroPage() {
   const timerState = usePomodoroStore((s) => s.timerState);
   const mode = usePomodoroStore((s) => s.mode);
   const activeTask = usePomodoroStore((s) => s.activeTask);
+  const course = findCourse(useCourses(), activeTask?.courseCode);
   const completedSessions = usePomodoroStore((s) => s.completedSessions);
   const sessionsBump = useBumpOnIncrease<SVGSVGElement>(completedSessions);
   const setTimeLeft = usePomodoroStore((s) => s.setTimeLeft);
@@ -121,7 +125,7 @@ export default function PomodoroPage() {
       // Mark the linked plan task done in the global plan store. If
       // there's no linked task (free focus session), this is a no-op.
       if (activeTask?.planTaskKey) {
-        usePlanStore.getState().toggleTaskDone(activeTask.planTaskKey);
+        finishSession(activeTask.planTaskKey);
       }
       // Clear the active task — break time isn't tied to any specific
       // study session, and the user can launch a new task afterwards.
@@ -319,6 +323,11 @@ export default function PomodoroPage() {
                       <p className="text-caption text-ink-muted mt-0.5 font-mono">
                         {activeTask.durationMinutes} دقيقة · جلسة بومودورو واحدة
                       </p>
+                      {course && (
+                        <Link href={courseHref(course.key)} prefetch={false} className="mt-1 inline-block rounded-control text-caption font-bold text-info-ink hover:underline focus-ring">
+                          محاضرات المادة
+                        </Link>
+                      )}
                     </div>
                     <Button variant="bare"
                       onClick={clearActiveTask}

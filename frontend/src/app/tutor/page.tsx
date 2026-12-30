@@ -15,6 +15,7 @@ import { Button } from "@/components/ds/button";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BookOpenCheck,
+  Check,
   NotebookPen,
   Loader2,
   PauseCircle,
@@ -62,7 +63,9 @@ import {
   type Session,
   type TutorMessage,
 } from "@/lib/tutor";
+import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useProfileStore } from "@/store/profileStore";
+import { finishSession } from "@/lib/study-session";
 import { useStudyStore } from "@/store/studyStore";
 
 // Loaded when first needed, so the lesson opens with less to download: the
@@ -298,6 +301,14 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
     [id],
   );
 
+  // opened with «ابدأ» on a session of the plan: finish it from here
+  const planned = usePomodoroStore((s) => (s.activeTask?.lectureId === id ? s.activeTask : null));
+  const endPlanned = () => {
+    if (planned?.planTaskKey) finishSession(planned.planTaskKey);
+    usePomodoroStore.getState().setActiveTask(null);
+    toast.success("خلّصت جلستك، وسجّلناها في خطتك.");
+  };
+
   const focusDone = useCallback(
     (minutes: number) => {
       toast.success("أحسنت! انتهت جلسة تركيز — خذ 5 دقائق راحة.");
@@ -415,6 +426,16 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
         onOpenTopics={() => setTopicsOpen(true)}
         tools={sessionTools}
       />
+      {planned && (
+        <section aria-label="جلستك من الخطة" className="flex shrink-0 items-center gap-3 border-b border-info-line bg-info-soft px-4 py-2 text-small">
+          <p className="min-w-0 flex-1 truncate">
+            <span className="font-bold">{planned.title}</span> <span className="text-ink-muted">{planned.durationMinutes} دقيقة</span>
+          </p>
+          <Button size="sm" onClick={endPlanned}>
+            <Check aria-hidden /> خلّصتها
+          </Button>
+        </section>
+      )}
       <div className="flex flex-1 min-h-0">
         {outlineOpen && (
           <CourseOutline

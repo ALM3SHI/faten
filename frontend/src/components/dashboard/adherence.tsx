@@ -7,6 +7,9 @@ import { PanelRoot } from "@/components/dashboard/panel-root";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { weekDates } from "@/lib/agenda";
+import { reviewsOf } from "@/lib/study-plan";
+import { useStudyPlan } from "@/lib/use-study-plan";
 import { usePlanStore, taskKey } from "@/store/planStore";
 
 // ──────────────────────────────────────────────────────────────────
@@ -195,15 +198,18 @@ const AR_WEEK = ["الأحد", "الإثنين", "الثلاثاء", "الأرب
 export function usePlanAdherence() {
   const plan = usePlanStore((s) => s.plan);
   const completedTaskKeys = usePlanStore((s) => s.completed);
+  // reviews before exams are part of the same week
+  const all = useStudyPlan().reviews;
+  const reviews = useMemo(() => reviewsOf(all, weekDates(new Date())), [all]);
 
   const adherence = useMemo(() => {
     const tasks = plan?.tasks ?? [];
-    const total = tasks.length;
+    const total = tasks.length + reviews.length;
     if (total === 0) return { completed: 0, total: 0, pct: 0 };
     const completedSet = new Set(completedTaskKeys);
-    const done = tasks.filter((t) => completedSet.has(taskKey(t))).length;
+    const done = tasks.filter((t) => completedSet.has(taskKey(t))).length + reviews.filter((r) => r.done).length;
     return { completed: done, total, pct: Math.round((done / total) * 100) };
-  }, [plan, completedTaskKeys]);
+  }, [plan, completedTaskKeys, reviews]);
 
   // "Overdue" = scheduled on a weekday earlier than today THIS week,
   // not in the completed set. Tasks aren't dated, so we approximate
@@ -226,8 +232,9 @@ export function usePlanAdherence() {
     const completedSet = new Set(completedTaskKeys);
     return AR_WEEK.map((day) => {
       const dayTasks = tasks.filter((t) => t.suggestedDay === day);
-      const dayDone = dayTasks.filter((t) => completedSet.has(taskKey(t))).length;
-      const dayTotal = dayTasks.length;
+      const dayReviews = reviews.filter((r) => r.task.suggestedDay === day);
+      const dayDone = dayTasks.filter((t) => completedSet.has(taskKey(t))).length + dayReviews.filter((r) => r.done).length;
+      const dayTotal = dayTasks.length + dayReviews.length;
       return {
         day,
         total: dayTotal,
@@ -235,7 +242,7 @@ export function usePlanAdherence() {
         pct: dayTotal === 0 ? 0 : Math.round((dayDone / dayTotal) * 100),
       };
     });
-  }, [plan, completedTaskKeys]);
+  }, [plan, completedTaskKeys, reviews]);
 
-  return { adherence, overdueTasks, perDay, hasPlan: !!plan };
+  return { adherence, overdueTasks, perDay, hasPlan: !!plan || reviews.length > 0 };
 }

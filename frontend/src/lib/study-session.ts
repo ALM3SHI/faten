@@ -1,0 +1,73 @@
+"use client";
+
+/** Starting and finishing a study session, weekly or before an exam. */
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { courseKey } from "@/lib/courses";
+import { parseReviewKey } from "@/lib/study-plan";
+import type { LectureSummary } from "@/lib/tutor";
+import { useExamsStore } from "@/store/examsStore";
+import { usePlanStore, type PlanTask } from "@/store/planStore";
+import { usePomodoroStore } from "@/store/pomodoroStore";
+
+/** Tick a session done, or not done again. */
+export function toggleSession(key: string): void {
+  const review = parseReviewKey(key);
+  if (review) useExamsStore.getState().toggleReview(review.examId, review.date, review.minutes);
+  else usePlanStore.getState().toggleTaskDone(key);
+}
+
+/** Finished by the timer or from the lesson: done stays done. */
+export function finishSession(key: string): void {
+  const review = parseReviewKey(key);
+  const done = review
+    ? !!useExamsStore.getState().exams.find((e) => e.id === review.examId)?.studied?.[review.date]
+    : usePlanStore.getState().completed.includes(key);
+  if (!done) toggleSession(key);
+}
+
+/**
+ * The lecture a session on this course should open: one with a review due,
+ * then one already begun, then the first not begun, then the last studied.
+ */
+export function pickLecture(lectures: LectureSummary[], course: string): LectureSummary | null {
+  const key = courseKey(course);
+  const mine = key ? lectures.filter((l) => courseKey(l.courseCode) === key) : [];
+  const open = mine.filter((l) => l.phase !== "done");
+  return (
+    mine.find((l) => l.reviewDue > 0) ??
+    open.find((l) => l.phase !== "overview") ??
+    open[open.length - 1] ?? // the list is newest first: begin with the earliest uploaded
+    mine[0] ??
+    null
+  );
+}
+
+/** The free server may be asleep: don't hold a student who wants to start. */
+const WAIT_MS = 6000;
+
+async function lectureFor(course: string): Promise<LectureSummary | null> {
+  if (!courseKey(course)) return null;
+  const { listStudy } = await import("@/lib/tutor");
+  const found = listStudy().then(
+    (d) => pickLecture(d.lectures, course),
+    () => null,
+  );
+  return Promise.race([found, new Promise<null>((r) => setTimeout(() => r(null), WAIT_MS))]);
+}
+
+/** «ابدأ»: opens the course's lecture, or the focus timer when it has none. */
+export function useStartSession(): { start: (task: PlanTask, key: string) => Promise<void>; opening: boolean } {
+  const router = useRouter();
+  const startTask = usePomodoroStore((s) => s.startTaskFromPlan);
+  const [opening, setOpening] = useState(false);
+  const start = async (task: PlanTask, key: string) => {
+    if (opening) return;
+    setOpening(true);
+    const lecture = await lectureFor(task.courseCode);
+    startTask(task, key, lecture?.id);
+    router.push(lecture ? `/tutor?lecture=${encodeURIComponent(lecture.id)}${lecture.reviewDue > 0 ? "&review=1" : ""}` : "/pomodoro");
+  };
+  return { start, opening };
+}

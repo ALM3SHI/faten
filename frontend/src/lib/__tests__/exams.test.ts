@@ -63,7 +63,8 @@ describe("buildStudyPlan", () => {
     exam("net", "2026-12-23", { course_code: "CS4520", exam_type: "final" }),
     exam("ml", "2026-12-27", { course_code: "CS4510", exam_type: "final" }),
   ];
-  const plan = buildStudyPlan(exams, today, { dailyMinutes: 180, creditsByCode: { CS4520: 3, CS4510: 4 } });
+  const credits = (e: Exam) => ({ CS4520: 3, CS4510: 4 })[e.course_code ?? ""];
+  const plan = buildStudyPlan(exams, today, { dailyMinutes: 180, creditsOf: credits });
 
   it("never plans more than the daily budget, and half on exam days", () => {
     for (const day of plan.days) {
@@ -90,7 +91,7 @@ describe("buildStudyPlan", () => {
     expect(net.planned).toBeGreaterThan(0);
     expect(plan.tight).toEqual([]);
     // one hour a day is not enough for a 9h final in 3 days
-    const tight = buildStudyPlan(exams, today, { dailyMinutes: 60, creditsByCode: { CS4520: 3, CS4510: 4 } });
+    const tight = buildStudyPlan(exams, today, { dailyMinutes: 60, creditsOf: credits });
     expect(tight.tight).toContain("net");
   });
   it("is empty without upcoming exams", () => {

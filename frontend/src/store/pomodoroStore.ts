@@ -22,8 +22,10 @@ export interface ActiveTask {
   courseCode: string;
   courseName?: string | null;
   durationMinutes: number;
-  /** taskKey(t) from planStore — lets the page toggle the task done. */
+  /** The session's key (lib/study-session.ts) — lets the page mark it done. */
   planTaskKey?: string;
+  /** The lecture it was opened on; none = the focus timer. */
+  lectureId?: string;
 }
 
 interface PomodoroState {
@@ -45,7 +47,7 @@ interface PomodoroState {
   activeTask: ActiveTask | null;
   setActiveTask: (task: ActiveTask | null) => void;
   /** Convenience: pull a PlanTask in directly with its plan-store key. */
-  startTaskFromPlan: (task: PlanTask, planTaskKey: string) => void;
+  startTaskFromPlan: (task: PlanTask, planTaskKey: string, lectureId?: string) => void;
 }
 
 export const usePomodoroStore = create<PomodoroState>((set) => ({
@@ -67,7 +69,7 @@ export const usePomodoroStore = create<PomodoroState>((set) => ({
 
   activeTask: null,
   setActiveTask: (task) => set({ activeTask: task }),
-  startTaskFromPlan: (task, planTaskKey) =>
+  startTaskFromPlan: (task, planTaskKey, lectureId) =>
     set({
       activeTask: {
         title: task.title,
@@ -75,6 +77,7 @@ export const usePomodoroStore = create<PomodoroState>((set) => ({
         courseName: task.courseName ?? null,
         durationMinutes: task.durationMinutes,
         planTaskKey,
+        lectureId,
       },
       // Seed the timer with the task's duration so /pomodoro lands
       // ready to start. The page can still reset to the default.

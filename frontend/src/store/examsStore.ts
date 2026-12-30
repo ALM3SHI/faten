@@ -17,15 +17,15 @@ interface ExamsState {
   /** Last local change; null = nothing for the sync layer to push. */
   lastUpdated: string | null;
   ownerUid: string | null;
-  /** Study-plan sessions ticked off on this device (`${date}|${examId}`). */
+  /** Reviews ticked off before they were saved with the exam (`${date}|${examId}`): still read, no longer written. */
   studyDone: Record<string, true>;
-  /** Minutes per day the study plan may use. */
+  /** Chosen on this device before it moved to the preferences (dailyStudyMinutes): still read, no longer written. */
   dailyMinutes: number;
   addExam: (input: ExamInput) => Exam;
   updateExam: (id: string, patch: Partial<ExamInput> & { done?: boolean }) => void;
   removeExam: (id: string) => void;
-  toggleSession: (key: string) => void;
-  setDailyMinutes: (minutes: number) => void;
+  /** Tick a review done or not: saved with the exam, so it reaches every device. */
+  toggleReview: (examId: string, date: string, minutes: number) => void;
   clearExams: () => void;
 }
 
@@ -69,14 +69,19 @@ export const useExamsStore = create<ExamsState>()(
           deletedIds: [...new Set([...s.deletedIds, id])].slice(-100),
           lastUpdated: new Date().toISOString(),
         })),
-      toggleSession: (key) =>
+      toggleReview: (examId, date, minutes) =>
         set((s) => {
-          const next = { ...s.studyDone };
-          if (next[key]) delete next[key];
-          else next[key] = true;
-          return { studyDone: next };
+          const old = `${date}|${examId}`;
+          const { [old]: before, ...studyDone } = s.studyDone;
+          const now = new Date().toISOString();
+          const exams = s.exams.map((e) => {
+            if (e.id !== examId) return e;
+            const { [date]: done, ...studied } = e.studied ?? {};
+            if (!done && !before) studied[date] = minutes;
+            return { ...e, studied, updatedAt: now };
+          });
+          return { exams, studyDone, lastUpdated: now };
         }),
-      setDailyMinutes: (minutes) => set({ dailyMinutes: Math.max(30, Math.min(600, minutes)) }),
       clearExams: () => set({ exams: [], deletedIds: [], lastUpdated: null, ownerUid: null, studyDone: {}, dailyMinutes: 180 }),
     }),
     {

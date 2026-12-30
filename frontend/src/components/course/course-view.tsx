@@ -7,10 +7,10 @@
  * as the page it comes from.
  */
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { BookOpenCheck, Library, MessageSquare, Play, Plus, Star } from "lucide-react";
+import { BookOpenCheck, Library, MessageSquare, Plus, Star } from "lucide-react";
 import { AttendanceCard } from "@/components/attendance/attendance-card";
 import { CourseLectures } from "@/components/course/course-lectures";
 import { Button, buttonClass } from "@/components/ds/button";
@@ -18,23 +18,26 @@ import { PageHeader, SectionHeader } from "@/components/ds/layout";
 import { EmptyState } from "@/components/ds/states";
 import { Card, List, ListRow, Pill } from "@/components/ds/surface";
 import { formatExamDate } from "@/components/exams/exam-card";
-import { ExamFormDialog } from "@/components/exams/exam-form";
+import { StartButton } from "@/components/plan/start-button";
 import { SectionTabs } from "@/components/section-tabs";
 import { RoomLink } from "@/components/time/parts";
 import { AR_WEEKDAYS, getCurrentTerm, weekdayIndex } from "@/lib/academic-term";
-import { formatClock } from "@/lib/agenda";
+import { buildAgenda, formatClock, formatMinutes, weekDates } from "@/lib/agenda";
 import { coursesFromSchedule, estimateSessions } from "@/lib/attendance";
-import { creditsLabel, examsOf, findCourse, gpaAfter, tasksOf, type Course } from "@/lib/courses";
+import { courseKey, creditsLabel, examsOf, findCourse, gpaAfter, tasksOf, type Course } from "@/lib/courses";
 import { EXAM_TYPE_LABELS, dayKey, daysBetween, upcomingExams, weekdayAr, whenLabel } from "@/lib/exams";
 import { loadSync } from "@/lib/firebase/lazy";
 import { gradePoints } from "@/lib/grade-scale";
 import { lectureWhen, nextLecture } from "@/lib/today";
 import { DEFAULT_COURSE_CREDITS } from "@/lib/transcript-utils";
 import { useCourses } from "@/lib/use-courses";
+import { useLatch } from "@/lib/use-latch";
+import { useAgendaInput } from "@/lib/use-study-plan";
 import { useExamsStore } from "@/store/examsStore";
-import { taskKey, usePlanStore, type PlanTask } from "@/store/planStore";
-import { usePomodoroStore } from "@/store/pomodoroStore";
+import { taskKey, usePlanStore } from "@/store/planStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
+
+const ExamFormDialog = dynamic(() => import("@/components/exams/exam-form").then((m) => m.ExamFormDialog), { ssr: false });
 
 const DATED_LABEL: Record<string, string> = { exam: "اختبار", quiz: "كويز", assignment: "تسليم", project: "مشروع" };
 
@@ -86,7 +89,7 @@ export function CourseView({ code }: { code: string }) {
         <div className="min-w-0 space-y-6">
           {course.current && <CourseExams course={course} today={dayKey(now)} />}
           <CourseLectures course={course} />
-          {course.current && <CourseSessions course={course} />}
+          {course.current && <CourseSessions course={course} now={now} />}
         </div>
         <div className="min-w-0 space-y-6">
           {course.current && <CourseAbsence course={course} now={now} />}
@@ -118,6 +121,7 @@ function CourseExams({ course, today }: { course: Course; today: string }) {
   const addExam = useExamsStore((s) => s.addExam);
   const plan = usePlanStore((s) => s.plan);
   const [adding, setAdding] = useState(false);
+  const formMounted = useLatch(adding);
   const ahead = upcomingExams(examsOf(course, exams), today);
   const dated = tasksOf(course, plan?.tasks ?? []).dated.filter((t) => t.targetDate! >= today).sort((a, b) => a.targetDate!.localeCompare(b.targetDate!));
 
@@ -158,23 +162,19 @@ function CourseExams({ course, today }: { course: Course; today: string }) {
           ))}
         </List>
       )}
-      <ExamFormDialog open={adding} onOpenChange={setAdding} initial={null} others={exams} course={course.code} onSave={addExam} />
+      {formMounted && <ExamFormDialog open={adding} onOpenChange={setAdding} initial={null} others={exams} course={course.code} onSave={addExam} />}
     </section>
   );
 }
 
-/** This week's study sessions for the course, from the plan in «وقتي». */
-function CourseSessions({ course }: { course: Course }) {
-  const router = useRouter();
-  const plan = usePlanStore((s) => s.plan);
-  const completed = usePlanStore((s) => s.completed);
-  const startTask = usePomodoroStore((s) => s.startTaskFromPlan);
-  if (!plan) return null;
-  const sessions = tasksOf(course, plan.tasks).sessions.sort(byDayAndTime);
-  const start = (t: PlanTask) => {
-    startTask(t, taskKey(t));
-    router.push("/pomodoro");
-  };
+/** This week's study for the course: weekly sessions and reviews before its exam, from the plan in «وقتي». */
+function CourseSessions({ course, now }: { course: Course; now: Date }) {
+  const input = useAgendaInput();
+  const days = useMemo(() => weekDates(now), [now]);
+  const sessions = days.flatMap((d) =>
+    buildAgenda(d, input).flatMap((it) => (it.kind === "task" && !it.task.targetDate && courseKey(it.task.courseCode) === course.key ? [it] : [])),
+  );
+  if (input.tasks.length === 0 && sessions.length === 0) return null;
   return (
     <section aria-label="جلسات المذاكرة" className="space-y-3">
       <SectionHeader title="جلساتها هذا الأسبوع" action={<Link href="/time" prefetch={false} className="font-bold text-info-ink hover:underline">خطة الأسبوع</Link>} />
@@ -182,33 +182,19 @@ function CourseSessions({ course }: { course: Course }) {
         <p className="rounded-card border border-dashed border-line-strong px-4 py-5 text-small text-ink-muted">خطتك هذا الأسبوع ما فيها جلسة لهذه المادة.</p>
       ) : (
         <List>
-          {sessions.map((t) => {
-            const done = completed.includes(taskKey(t));
-            return (
-              <ListRow
-                key={taskKey(t)}
-                title={t.title}
-                detail={`${t.suggestedDay} ${formatClock(t.suggestedTime)}، ${t.durationMinutes} دقيقة`}
-                trailing={
-                  done ? (
-                    <Pill tone="success">خلّصتها</Pill>
-                  ) : (
-                    <Button size="sm" onClick={() => start(t)} aria-label={`ابدأ ${t.title}`}>
-                      <Play className="fill-current" aria-hidden /> ابدأ
-                    </Button>
-                  )
-                }
-              />
-            );
-          })}
+          {sessions.map(({ task, key, done, start }) => (
+            <ListRow
+              key={key}
+              title={task.title}
+              detail={`${task.suggestedDay} ${formatMinutes(start)}، ${task.durationMinutes} دقيقة`}
+              trailing={done ? <Pill tone="success">خلّصتها</Pill> : <StartButton size="sm" task={task} sessionKey={key} aria-label={`ابدأ ${task.title}`} />}
+            />
+          ))}
         </List>
       )}
     </section>
   );
 }
-
-const byDayAndTime = (a: PlanTask, b: PlanTask) =>
-  weekdayIndex(a.suggestedDay) - weekdayIndex(b.suggestedDay) || a.suggestedTime.localeCompare(b.suggestedTime);
 
 function CourseAbsence({ course, now }: { course: Course; now: Date }) {
   const tracked = coursesFromSchedule(course.slots)[0] ?? { code: course.code, name: course.name, sessionsPerWeek: 0, weekdays: [] };
