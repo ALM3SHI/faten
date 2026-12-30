@@ -1,105 +1,106 @@
 "use client";
 
 import Link from "next/link";
-import { LazyMotion, m as motion, useReducedMotion } from "framer-motion";
-
-// The reveal needs only the DOM animation features; they load after the
-// first paint instead of shipping the whole of Framer Motion with the page.
-const motionFeatures = () => import("framer-motion").then((mod) => mod.domAnimation);
 import {
-  ArrowLeft,
-  BookOpenCheck,
-  Calculator,
-  CalendarCheck,
   CalendarDays,
-  Check,
   ChevronDown,
   FileText,
   GraduationCap,
+  Library,
   Lock,
-  MapPinned,
-  MessageSquare,
   ShieldCheck,
   Smartphone,
   Timer,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { LogoMark } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/auth-provider";
-import { BrowserShot, PhoneShot } from "@/components/landing/shots";
 import { Chalkboard } from "@/components/landing/chalkboard";
-import { SketchUnderline } from "@/components/sketch";
+import { LawhScene, headlineClass, heroClass, riseClass, type Hour } from "@/components/landing/lawh-scene";
 import { LANDING_FAQ, LANDING_STATS } from "@/lib/landing-content";
+import { cn } from "@/lib/utils";
 
-// Real answer from the knowledge base (study & exams regulation, art. 14,
-// UQU executive rule 1) — the landing page shows what Faten actually does.
-const DEMO_QUESTION = "كم أغيب قبل ما أنحرم من الاختبار النهائي؟";
-const DEMO_ANSWER =
-  "تُحرم من دخول الاختبار النهائي إذا زاد غيابك عن 25% بعذر، أو عن 15% بدون عذر، من مجموع المحاضرات والدروس العملية. وفي كل الأحوال لا يجوز أن تقل نسبة حضورك عن 75%.";
-const DEMO_SOURCE = "المادة 14 — لائحة الدراسة والاختبارات (القواعد التنفيذية لأم القرى)";
-
-/** The four spaces of the app, each shown with its real screen. */
-const SHOWCASE = [
+/** A student's day, hour by hour, each with the real screen that hour needs. */
+const DAY: Hour[] = [
   {
-    id: "ask",
-    eyebrow: "فطن",
-    icon: BookOpenCheck,
+    id: "today",
+    time: "7:30",
+    half: "الصباح",
+    title: "تصحى وأنت عارف يومك",
+    text: "شاشة وحدة تقول لك وش عليك الحين: محاضرتك الجاية وقاعتها، جلسة المذاكرة، وكم باقي على اختبارك. ترفع جدولك مرة وحدة، والباقي على فطن.",
+    points: ["المحاضرة الجاية ومتى تبدأ", "أسبوعك ومعدلك وغيابك في لمحة", "تسجّل غيابك بضغطة"],
+    alt: "شاشة «اليوم» في فطن: المحاضرة القادمة، محاضرات اليوم، نظرة على الأسبوع، والمعدل والساعات والغياب",
+    href: "/dashboard",
+    cta: "افتح يومك",
+  },
+  {
+    id: "map",
+    time: "9:50",
+    half: "قبل المحاضرة",
+    title: "تعرف طريقك للقاعة",
+    text: "ابحث عن القاعة أو المعمل أو مكتب الدكتور، ويرسم لك فطن المسار داخل المبنى من المدخل الرئيسي مع المسافة والوقت التقريبي.",
+    points: ["89 موقعًا: قاعات ومعامل ومكاتب", "مسار مرسوم على مخطط المبنى", "زر «وين القاعة؟» من محاضرتك القادمة مباشرة"],
+    alt: "شاشة الخريطة: مخطط الدور الأرضي لمبنى الكلية مع قائمة القاعات والمكاتب والبحث",
+    href: "/locations",
+    cta: "افتح الخريطة",
+  },
+  {
+    id: "lesson",
+    time: "4:00",
+    half: "العصر",
+    title: "المحاضرة تنشرح قدامك",
+    text: "ارفع ملف المحاضرة ويصير درس كامل: مخططات تتحرك خطوة خطوة، أوامر وأكواد مشروحة سطر بسطر، وأسئلة تتأكد إنك فهمت قبل ما تنتقل.",
+    points: ["الشرح من ملفك، وعليه رقم الصفحة", "«جرّب بنفسك» مع تلميح وحل مخفي", "اختبار شامل ودفتر لأخطائك"],
+    alt: "شاشة الدرس: مخطط تدفق البيانات في المكدس يُشغَّل خطوة بخطوة، وبجانبه وحدات المحاضرة",
+    href: "/study",
+    cta: "ذاكر محاضرة",
+  },
+  {
+    id: "chat",
+    time: "6:15",
+    half: "المغرب",
     title: "جواب من اللائحة، مع رقم المادة",
     text: "تسأل بلهجتك عن الحرمان أو الاعتذار أو الانسحاب، فيبحث فطن في اللوائح الرسمية ويجيبك ويعرض المصدر. تضغط على المادة وتقرأ نصها بنفسك.",
     points: ["39 لائحة ونظامًا ودليلًا منشورًا", "رابط للمصدر الرسمي في موقع الجامعة", "يعرف سجلك وجدولك فيجيب عن وضعك أنت"],
-    shot: "chat",
     alt: "شاشة المحادثة: سؤال عن الحرمان وإجابة فطن مع بطاقة المصدر «المادة 14 — لائحة الدراسة والاختبارات»",
     href: "/chat",
     cta: "اسأل فطن",
   },
   {
-    id: "gpa",
-    eyebrow: "معدّلي",
-    icon: Calculator,
-    title: "معدلك، وكيف توصل للّي تبيه",
-    text: "ارفع سجلك مرة واحدة، وشوف معدلك وساعاتك وتطورك فصلًا بفصل. جرّب درجات هذا الفصل قبل ما تطلع، واعرف أي مادة ترفع معدلك أكثر.",
-    points: ["حاسبة على السلّم الرسمي من 4.00", "المعدل المطلوب للوصول إلى هدفك", "المرشد الأكاديمي: مواد الفصل القادم وطريق التخرج"],
-    shot: "record",
-    alt: "شاشة «معدّلي»: المعدل التراكمي، الساعات المنجزة، المعدل المستهدف، ومنحنى تطور المعدل عبر الفصول",
-    href: "/record",
-    cta: "افتح معدّلي",
-  },
-  {
-    id: "time",
-    eyebrow: "وقتي",
-    icon: CalendarCheck,
+    id: "week",
+    time: "8:00",
+    half: "المساء",
     title: "أسبوعك كله في شاشة واحدة",
-    text: "محاضراتك واختباراتك وجلسات المذاكرة في أسبوع واحد. فطن يوزّع المراجعة على أوقات فراغك الفعلية، ويحسب غيابك وينبّهك قبل ما تقرب من الحرمان.",
-    points: ["خطة مذاكرة تبتعد عن محاضراتك ويوم راحتك", "عدّاد غياب لكل مادة", "مؤقت تركيز مرتبط بمهام خطتك"],
-    shot: "time",
-    alt: "شاشة «وقتي»: أيام الأسبوع مع المحاضرات وجلسات المذاكرة وزر بناء خطة الأسبوع",
+    text: "محاضراتك واختباراتك وجلسات المذاكرة في أسبوع واحد. فطن يوزّع المراجعة على أوقات فراغك الفعلية، ولو فاتك يوم يعيد توزيعها.",
+    points: ["خطة مذاكرة تبتعد عن محاضراتك ويوم راحتك", "مراجعة موزّعة بالتساوي قبل كل اختبار", "«ابدأ» يفتح لك محاضرة المادة نفسها"],
+    alt: "شاشة «وقتي»: أيام الأسبوع مع المحاضرات وجلسات المذاكرة ووقتك على كل مادة",
     href: "/time",
     cta: "افتح وقتي",
   },
   {
-    id: "map",
-    eyebrow: "الخريطة",
-    icon: MapPinned,
-    title: "تعرف طريقك للقاعة",
-    text: "ابحث عن القاعة أو المعمل أو مكتب الدكتور، ويرسم لك فطن المسار داخل المبنى من المدخل الرئيسي مع المسافة والوقت التقريبي.",
-    points: ["89 موقعًا: قاعات ومعامل ومكاتب", "مسار مرسوم على مخطط المبنى", "زر «وين القاعة؟» من محاضرتك القادمة مباشرة"],
-    shot: "map",
-    alt: "شاشة الخريطة: مخطط الدور الأرضي لمبنى الكلية مع قائمة القاعات والمكاتب والبحث",
-    href: "/locations",
-    cta: "افتح الخريطة",
+    id: "record",
+    time: "10:30",
+    half: "الليل",
+    title: "معدلك، وكيف توصل للّي تبيه",
+    text: "ارفع سجلك مرة واحدة، وشوف معدلك وساعاتك وتطورك فصلًا بفصل. جرّب درجات هذا الفصل قبل ما تطلع، واعرف أي مادة ترفعك أكثر.",
+    points: ["حاسبة على السلّم الرسمي من 4.00", "المعدل المطلوب للوصول إلى هدفك", "المرشد الأكاديمي: مواد الفصل القادم وطريق التخرج"],
+    alt: "شاشة «معدّلي»: المعدل التراكمي، الساعات المنجزة، المعدل المستهدف، ومنحنى تطور المعدل عبر الفصول",
+    href: "/record",
+    cta: "افتح معدّلي",
   },
-] as const;
+];
 
-const MORE = [
-  { icon: MessageSquare, title: "ذاكر محاضرة", text: "ارفع ملف المحاضرة، ويشرحه لك فطن موضوعًا موضوعًا ويختبر فهمك قبل ما ينتقل." },
+const MORE: { icon: LucideIcon; title: string; text: string }[] = [
+  { icon: Library, title: "صفحة لكل مادة", text: "محاضراتها واختباراتها وغيابها وجلساتها، وأثر درجتها على معدلك." },
   { icon: GraduationCap, title: "المرشد الأكاديمي", text: "مواد الفصل القادم ومخاطر الخطة وسيناريوهات التخرج، محسوبة من خطة تخصصك الرسمية." },
   { icon: CalendarDays, title: "التقويم الجامعي 1448هـ", text: "الانسحاب والاعتذار والاختبارات، مع عدّ تنازلي للموعد القادم." },
   { icon: Users, title: "تقييمات المواد", text: "آراء ونصائح من طلاب المادة كما في سجلّاتهم، بدون أسماء." },
-  { icon: Timer, title: "مؤقت التركيز", text: "جلسات بومودورو مرتبطة بمهام خطتك، ويُحسب إنجازك تلقائيًا." },
-  { icon: Smartphone, title: "تطبيق على جوالك", text: "أضف فطن إلى الشاشة الرئيسية وفعّل تنبيهات المحاضرات والاختبارات." },
-] as const;
+  { icon: Timer, title: "مؤقت التركيز", text: "جلسات بومودورو مرتبطة بخطتك، ويُحسب إنجازك تلقائيًا." },
+  { icon: Smartphone, title: "تطبيق على جوالك", text: "أضف فطن إلى الشاشة الرئيسية وافتحه مثل أي تطبيق." },
+];
 
 const STEPS = [
   { title: "أنشئ حسابك", text: "بالبريد الإلكتروني أو حساب Google، خلال دقيقة." },
@@ -124,161 +125,77 @@ const TRUST = [
   { icon: FileText, text: "كل حكم نظامي معه مصدره" },
 ];
 
+function Hero({ href, signedIn }: { href: string; signedIn: boolean }) {
+  return (
+    <section className={cn("pt-20 wide:flex wide:items-center wide:pt-16", heroClass)}>
+      <div className="container mx-auto max-w-6xl px-5">
+        <div className="text-center wide:w-[48%] wide:text-start">
+          <h1 className={cn("font-extrabold", headlineClass, riseClass)}>
+            كان للطالب لوح.
+            <span className="block text-info-ink">صار له فطن.</span>
+          </h1>
+          <p className={cn("mx-auto mt-3 max-w-md text-body text-ink-muted delay-100 wide:mx-0 wide:mt-5 wide:text-lead", riseClass)}>
+            مساعد مجاني لطلاب جامعة أم القرى: يشرح محاضراتك، ويرتّب مذاكرتك، ويحسب معدلك وغيابك، ويجيبك من اللائحة برقم المادة.
+          </p>
+          <div className={cn("mt-5 flex flex-wrap justify-center gap-3 delay-200 wide:mt-8 wide:justify-start", riseClass)}>
+            <Button render={<Link href={href} />} nativeButton={false} size="lg" className="h-12 rounded-control bg-brand px-7 text-body font-bold text-on-brand hover:bg-brand-hover">
+              {signedIn ? "افتح فطن" : "ابدأ مجانًا"}
+            </Button>
+            <Button render={<Link href="#day" />} nativeButton={false} size="lg" variant="outline" className="h-12 rounded-control bg-surface px-6 text-body font-bold">
+              شوف يومك معه
+            </Button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function LandingPage() {
   const { user } = useAuth();
-  const reduce = useReducedMotion();
   const startHref = user ? "/dashboard" : "/login";
 
-  // Sections fade up once as they scroll into view. The static HTML ships the
-  // hidden starting state, so the reveal must always run: with reduced motion
-  // it still happens, just instantly and without movement.
-  const reveal = {
-    initial: { opacity: 0, y: reduce ? 0 : 24 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, margin: "-80px" },
-    transition: { duration: reduce ? 0 : 0.5, ease: "easeOut" as const },
-  };
-
   return (
-    <LazyMotion features={motionFeatures}>
-    <div className="ds-page min-h-screen bg-canvas text-ink overflow-x-hidden">
+    <div className="ds-page min-h-screen bg-canvas text-ink">
       <Navbar />
 
       <main id="main">
-        {/* ── Hero: the product answering a real question ── */}
-        <section className="relative">
-          <div
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[720px] bg-[radial-gradient(60%_60%_at_80%_0%,var(--accent-glow),transparent_70%),radial-gradient(45%_50%_at_10%_20%,var(--accent-2-dim),transparent_70%)]"
-            aria-hidden
-          />
-          <div className="container mx-auto max-w-6xl px-4 pt-28 pb-12 md:pt-36 md:pb-16">
-            <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
-              <div className="space-y-7 text-center lg:text-right">
-                <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-caption font-bold text-ink-muted">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success-ink" aria-hidden />
-                  لطلاب جامعة أم القرى · مجاني
-                </p>
-                <h1 className="text-title sm:text-display lg:text-6xl font-bold leading-[1.15] tracking-tight text-balance">
-                  اسأل عن جامعتك،
-                  <br />
-                  وخذ الجواب من <SketchUnderline>اللائحة</SketchUnderline>.
-                </h1>
-                <p className="text-subheading text-ink-muted leading-relaxed max-w-xl mx-auto lg:mx-0">
-                  فطن مساعد أكاديمي لطلاب جامعة أم القرى. يجيب عن أنظمة الدراسة بنص المادة الرسمية،
-                  ويقرأ سجلك وجدولك، ويرتّب مذاكرتك حتى نهاية الفصل.
-                </p>
-                <div className="flex flex-wrap gap-3 justify-center lg:justify-start">
-                  <Button
-                    render={<Link href={startHref} />}
-                    nativeButton={false}
-                    size="lg"
-                    className="h-12 px-7 rounded-control text-body font-bold bg-brand hover:bg-brand-hover text-on-brand"
-                  >
-                    {user ? "افتح فطن" : "ابدأ مجانًا"}
-                  </Button>
-                  <Button
-                    render={<Link href="#tour" />}
-                    nativeButton={false}
-                    size="lg"
-                    variant="outline"
-                    className="h-12 px-7 rounded-control text-body font-bold"
-                  >
-                    وش يقدر يسوي؟
-                  </Button>
-                </div>
-                <ul className="flex flex-wrap gap-x-5 gap-y-2 justify-center lg:justify-start text-small text-ink-muted">
-                  {TRUST.map(({ icon: Icon, text }) => (
-                    <li key={text} className="inline-flex items-center gap-1.5">
-                      <Icon className="w-4 h-4 text-info-ink" aria-hidden />
-                      {text}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Chat demo */}
-              <div className="relative">
-                <div className="absolute -inset-6 rounded-card bg-info-soft blur-3xl" aria-hidden />
-                <div className="relative rounded-card border border-line bg-surface shadow-card p-5 sm:p-6 space-y-4">
-                  <div className="flex items-center gap-2 pb-3 border-b border-line">
-                    <LogoMark className="w-7 h-7" iconClassName="w-4 h-4" />
-                    <span className="font-bold text-small">فطن</span>
-                    <span className="mr-auto text-caption text-ink-muted">مثال حقيقي</span>
-                  </div>
-
-                  <div className="flex justify-start">
-                    <p className="max-w-[85%] rounded-card rounded-tr-sm bg-brand text-on-brand px-4 py-2.5 text-small font-medium">
-                      {DEMO_QUESTION}
-                    </p>
-                  </div>
-
-                  <motion.div
-                    initial={reduce ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.6, duration: 0.5 }}
-                    className="flex justify-end"
-                  >
-                    <div className="max-w-[92%] rounded-card rounded-tl-sm border border-line bg-surface px-4 py-3 space-y-3">
-                      <p className="text-small leading-7">{DEMO_ANSWER}</p>
-                      <p className="flex items-start gap-1.5 text-small font-semibold text-info-ink border-t border-line pt-2.5">
-                        <FileText className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                        {DEMO_SOURCE}
-                      </p>
-                    </div>
-                  </motion.div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* The real product: today's screen on desktop and phone */}
-          <div className="container mx-auto max-w-6xl px-4 pb-16 md:pb-24">
-            <motion.div {...reveal} className="relative">
-              <BrowserShot
-                name="dashboard"
-                eager
-                alt="شاشة «اليوم» في فطن: المحاضرة القادمة، محاضرات اليوم، نظرة على الأسبوع، والمعدل والساعات والغياب"
-              />
-              <PhoneShot
-                name="phone-dashboard"
-                alt="شاشة «اليوم» على الجوال"
-                className="hidden sm:block absolute -bottom-10 left-6 w-[21%] max-w-[230px] lg:left-12"
-              />
-            </motion.div>
-          </div>
-        </section>
+        <LawhScene hours={DAY} hero={<Hero href={startHref} signedIn={!!user} />} />
 
         {/* ── Numbers counted from the product itself ── */}
-        <section aria-label="فطن بالأرقام" className="border-y border-line bg-surface">
-          <dl className="container mx-auto max-w-6xl px-4 py-10 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
-            {LANDING_STATS.map((s) => (
-              <div key={s.label} className="text-center lg:text-right">
-                <dt className="sr-only">{s.label}</dt>
-                <dd>
-                  <span className="block text-title md:text-display font-bold tracking-tight bg-info-soft bg-clip-text text-transparent" dir="ltr">
-                    {s.value}
-                  </span>
-                  <span className="block font-bold mt-1" aria-hidden>{s.label}</span>
-                  <span className="block text-small text-ink-muted mt-0.5">{s.hint}</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
+        <section aria-label="فطن بالأرقام" className="border-b border-line bg-surface">
+          <div className="container mx-auto max-w-6xl px-5 py-14">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4">
+              {LANDING_STATS.map((s) => (
+                <div key={s.label}>
+                  <dt className="sr-only">{s.label}</dt>
+                  <dd>
+                    <span className="nums block w-fit text-figure font-extrabold text-info-ink" dir="ltr">{s.value}</span>
+                    <span className="mt-2 block font-bold" aria-hidden>{s.label}</span>
+                    <span className="mt-1 block text-small text-ink-muted">{s.hint}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <ul className="mt-10 flex flex-wrap gap-x-8 gap-y-3 border-t border-line pt-6 text-small font-semibold text-ink-muted">
+              {TRUST.map(({ icon: Icon, text }) => (
+                <li key={text} className="inline-flex items-center gap-2">
+                  <Icon className="size-4 text-info-ink" aria-hidden />
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
         {/* ── Short walkthrough clip ── */}
-        <section className="container mx-auto max-w-6xl px-4 py-16 md:py-24">
-          <motion.div {...reveal} className="grid gap-10 lg:grid-cols-[1fr_1.6fr] items-center">
-            <div>
-              <h2 className="text-title md:text-title font-bold mb-3">جولة سريعة في فطن</h2>
-              <p className="text-ink-muted leading-relaxed">
-                من شاشة اليوم، إلى سؤال عن الحرمان يجيبه فطن من اللائحة، ثم معدّلك وأسبوعك.
-                تسجيل من الموقع نفسه بحساب تجريبي.
-              </p>
-            </div>
-            <div className="overflow-hidden rounded-card border border-line bg-black shadow-card">
+        <section id="tour" className="scroll-mt-16">
+          <div className="container mx-auto max-w-5xl px-5 py-16 text-center md:py-24">
+            <h2 className="text-scene font-extrabold">جولة سريعة في فطن</h2>
+            <p className="mx-auto mt-3 max-w-2xl leading-8 text-ink-muted">تسجيل من الموقع نفسه بحساب تجريبي، بدون صوت.</p>
+            <div className="mt-10 overflow-hidden rounded-dialog border border-line bg-black shadow-dialog">
               <video
-                className="block w-full aspect-video"
+                className="block aspect-video w-full"
                 controls
                 muted
                 playsInline
@@ -287,54 +204,8 @@ export function LandingPage() {
                 aria-label="جولة مصوّرة قصيرة في فطن، بدون صوت"
               >
                 <source src="/landing/demo.webm" type="video/webm" />
-                متصفحك لا يشغّل هذا المقطع. الصور في الأسفل تعرض الشاشات نفسها.
+                متصفحك لا يشغّل هذا المقطع. الصور في الأعلى تعرض الشاشات نفسها.
               </video>
-            </div>
-          </motion.div>
-        </section>
-
-        {/* ── The four spaces, each with its real screen ── */}
-        <section id="tour" className="border-t border-line scroll-mt-16">
-          <div className="container mx-auto max-w-6xl px-4 py-16 md:py-24">
-            <h2 className="text-title md:text-title font-bold mb-3">كل ما تحتاجه في فصلك الدراسي</h2>
-            <p className="text-ink-muted mb-14 max-w-2xl">
-              أدوات مترابطة: ما ترفعه مرة واحدة يستفيد منه المساعد والخطة والحاسبة.
-            </p>
-            <div className="space-y-20 md:space-y-28">
-              {SHOWCASE.map(({ id, eyebrow, icon: Icon, title, text, points, shot, alt, href, cta }, i) => (
-                <motion.article
-                  key={id}
-                  {...reveal}
-                  className="grid items-center gap-8 lg:gap-14 lg:grid-cols-[1fr_1.35fr]"
-                >
-                  <div className={i % 2 ? "lg:order-2" : undefined}>
-                    <p className="inline-flex items-center gap-2 text-small font-bold text-info-ink mb-3">
-                      <span className="w-9 h-9 rounded-control bg-info-soft flex items-center justify-center">
-                        <Icon className="w-[18px] h-[18px]" aria-hidden />
-                      </span>
-                      {eyebrow}
-                    </p>
-                    <h3 className="text-heading md:text-title font-bold leading-snug mb-3">{title}</h3>
-                    <p className="text-ink-muted leading-relaxed mb-5">{text}</p>
-                    <ul className="space-y-2.5 mb-6">
-                      {points.map((p) => (
-                        <li key={p} className="flex items-start gap-2.5 text-small font-medium">
-                          <Check className="w-4 h-4 mt-1 shrink-0 text-success-ink" aria-hidden />
-                          {p}
-                        </li>
-                      ))}
-                    </ul>
-                    <Link
-                      href={href}
-                      className="inline-flex items-center gap-1.5 font-bold text-info-ink hover:underline focus-visible:outline-2 focus-visible:ring-brand rounded"
-                    >
-                      {cta}
-                      <ArrowLeft className="w-4 h-4" aria-hidden />
-                    </Link>
-                  </div>
-                  <BrowserShot name={shot} alt={alt} />
-                </motion.article>
-              ))}
             </div>
           </div>
         </section>
@@ -342,18 +213,34 @@ export function LandingPage() {
         {/* ── And more ── */}
         <section id="features" className="border-t border-line bg-surface scroll-mt-16">
           <div className="container mx-auto max-w-6xl px-4 py-16 md:py-20">
-            <h2 className="text-title font-bold mb-10">وأكثر</h2>
-            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {MORE.map(({ icon: Icon, title, text }) => (
-                <li key={title} className="rounded-card border border-line bg-surface p-5">
-                  <span className="w-11 h-11 rounded-control bg-info-soft text-info-ink flex items-center justify-center mb-4">
-                    <Icon className="w-5 h-5" aria-hidden />
-                  </span>
-                  <h3 className="font-bold">{title}</h3>
-                  <p className="text-small text-ink-muted leading-relaxed mt-1.5">{text}</p>
-                </li>
-              ))}
-            </ul>
+            <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.35fr] lg:gap-16">
+              <div>
+                <h2 className="mb-6 text-scene font-extrabold">وأكثر</h2>
+                {(["day", "night"] as const).map((time) => (
+                  // eslint-disable-next-line @next/next/no-img-element -- static export: no image optimizer
+                  <img
+                    key={time}
+                    src={`/landing/scene/desk-close-${time}.webp`}
+                    alt=""
+                    width={560}
+                    height={512}
+                    loading="lazy"
+                    className={cn("w-full rounded-card", time === "day" ? "dark:hidden" : "hidden dark:block")}
+                  />
+                ))}
+              </div>
+              <ul className="grid gap-x-8 gap-y-8 sm:grid-cols-2">
+                {MORE.map(({ icon: Icon, title, text }) => (
+                  <li key={title} className="flex gap-4">
+                    <Icon className="mt-0.5 size-6 shrink-0 text-info-ink" strokeWidth={1.8} aria-hidden />
+                    <div>
+                      <h3 className="text-subheading font-bold">{title}</h3>
+                      <p className="mt-1 text-small text-ink-muted">{text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
 
@@ -361,15 +248,15 @@ export function LandingPage() {
         <Chalkboard />
 
         <section className="container mx-auto max-w-6xl px-4 py-16 md:py-24">
-          <h2 className="text-title md:text-title font-bold mb-12">تبدأ في ثلاث خطوات</h2>
+          <h2 className="mb-12 text-scene font-extrabold">تبدأ في ثلاث خطوات</h2>
           <ol className="grid gap-8 md:grid-cols-3">
             {STEPS.map((s, i) => (
-              <li key={s.title} className="relative pr-14">
-                <span className="absolute right-0 top-0 w-10 h-10 rounded-full border-2 border-info-line text-info-ink font-bold flex items-center justify-center">
+              <li key={s.title} className="relative pe-2 ps-14">
+                <span className="absolute start-0 top-0 flex size-10 items-center justify-center rounded-full border-2 border-info-line font-bold text-info-ink">
                   {i + 1}
                 </span>
-                <h3 className="font-bold text-subheading">{s.title}</h3>
-                <p className="text-small text-ink-muted mt-1 leading-relaxed">{s.text}</p>
+                <h3 className="text-subheading font-bold">{s.title}</h3>
+                <p className="mt-1 text-small text-ink-muted">{s.text}</p>
               </li>
             ))}
           </ol>
@@ -377,9 +264,9 @@ export function LandingPage() {
 
         {/* ── Sources ── */}
         <section className="border-t border-line">
-          <div className="container mx-auto max-w-6xl px-4 py-16 md:py-20 grid gap-10 lg:grid-cols-[1fr_1.4fr] items-start">
+          <div className="container mx-auto max-w-6xl px-4 py-16 md:py-20 grid gap-10 lg:grid-cols-[1fr_1.4fr] items-center">
             <div>
-              <h2 className="text-title font-bold mb-3">مبني على المصادر الرسمية</h2>
+              <h2 className="mb-3 text-scene font-extrabold">مبني على المصادر الرسمية</h2>
               <p className="text-ink-muted leading-relaxed">
                 إجابات الأنظمة مأخوذة من لوائح جامعة أم القرى وقواعدها التنفيذية وأدلتها المنشورة،
                 ويذكر فطن المادة التي اعتمد عليها حتى تتحقق بنفسك.
@@ -387,11 +274,11 @@ export function LandingPage() {
             </div>
             <ul className="flex flex-wrap gap-2">
               {SOURCES.map((s) => (
-                <li key={s} className="px-3.5 py-2 rounded-control border border-line bg-surface text-small font-medium">
+                <li key={s} className="rounded-control border border-line bg-surface px-3.5 py-2 text-small font-medium">
                   {s}
                 </li>
               ))}
-              <li className="px-3.5 py-2 rounded-control text-small text-ink-muted">وغيرها…</li>
+              <li className="px-3.5 py-2 text-small text-ink-muted">وغيرها…</li>
             </ul>
           </div>
         </section>
@@ -399,7 +286,7 @@ export function LandingPage() {
         {/* ── FAQ (mirrored as FAQPage structured data in app/page.tsx) ── */}
         <section id="faq" className="border-t border-line bg-surface scroll-mt-16">
           <div className="container mx-auto max-w-3xl px-4 py-16 md:py-20">
-            <h2 className="text-title font-bold mb-8">أسئلة متكررة</h2>
+            <h2 className="mb-8 text-scene font-extrabold">أسئلة متكررة</h2>
             <div className="space-y-3">
               {LANDING_FAQ.map(({ q, a }) => (
                 <details key={q} className="group rounded-card border border-line bg-surface open:">
@@ -418,21 +305,20 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ── Closing CTA ── */}
-        <section className="container mx-auto max-w-6xl px-4 py-16 md:py-20">
-          <div className="rounded-card bg-brand text-on-brand p-8 md:p-12 flex flex-col md:flex-row md:items-center gap-6 justify-between">
-            <div>
-              <h2 className="text-heading md:text-title font-bold">جاهز لفصل أهدأ؟</h2>
-              <p className="text-white/85 mt-2">مجاني لطلاب جامعة أم القرى.</p>
+        {/* ── The same room, at night ── */}
+        <section className="relative isolate overflow-hidden bg-[#111112] text-white">
+          <picture>
+            <source media="(min-aspect-ratio: 5/4)" srcSet="/landing/scene/closing.webp" />
+            <img src="/landing/scene/tall-night.webp" alt="" width={860} height={1530} loading="lazy" className="absolute inset-0 -z-10 size-full object-cover object-bottom wide:object-left" />
+          </picture>
+          <div className="container mx-auto flex min-h-[40rem] max-w-6xl px-5 pt-16 wide:items-center wide:pt-0">
+            <div className="w-full text-center wide:w-[44%] wide:text-start">
+              <h2 className="text-poster font-extrabold">جاهز لفصل أهدأ؟</h2>
+              <p className="mt-3 text-lead text-white/85">مجاني لطلاب جامعة أم القرى.</p>
+              <Button render={<Link href={startHref} />} nativeButton={false} size="lg" className="mt-7 h-12 rounded-control bg-white px-8 text-body font-bold text-brand hover:bg-white/90">
+                {user ? "افتح فطن" : "أنشئ حسابك"}
+              </Button>
             </div>
-            <Button
-              render={<Link href={startHref} />}
-              nativeButton={false}
-              size="lg"
-              className="h-12 px-8 rounded-control text-body font-bold bg-white text-brand hover:bg-white/90"
-            >
-              {user ? "افتح فطن" : "أنشئ حسابك"}
-            </Button>
           </div>
         </section>
       </main>
@@ -451,7 +337,7 @@ export function LandingPage() {
           <nav aria-label="روابط المنتج">
             <h2 className="font-bold mb-3">المنتج</h2>
             <ul className="space-y-2 text-small text-ink-muted">
-              <li><Link href="#tour" className="hover:text-ink">المزايا</Link></li>
+              <li><Link href="#day" className="hover:text-ink">يومك مع فطن</Link></li>
               <li><Link href="/locations" className="hover:text-ink">خريطة القاعات</Link></li>
               <li><Link href="#faq" className="hover:text-ink">أسئلة متكررة</Link></li>
               <li><Link href="/login" className="hover:text-ink">تسجيل الدخول</Link></li>
@@ -473,6 +359,5 @@ export function LandingPage() {
         </div>
       </footer>
     </div>
-    </LazyMotion>
   );
 }

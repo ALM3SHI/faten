@@ -5,6 +5,8 @@
    The navbar Sun/Moon toggle is what flips that class — see
    components/navbar.tsx. The pre-hydration script in app/layout.tsx applies
    it before paint to prevent FOUC. */
+/* the landing scene changes from the tall picture to the wide one here */
+@custom-variant wide (@media (min-aspect-ratio: 5/4));
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Tokens that drive Tailwind utilities. `@theme inline` means the value is
@@ -111,6 +113,15 @@
   --text-small--line-height: 1.7;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1.5;
+  /* The landing page only: a poster needs sizes an app screen never does. */
+  --text-figure: clamp(2.75rem, 7vw, 4rem);
+  --text-figure--line-height: 1;
+  --text-poster: clamp(2.25rem, 6.5vw, 3.75rem);
+  --text-poster--line-height: 1.2;
+  --text-scene: clamp(1.75rem, 4vw, 2.5rem);
+  --text-scene--line-height: 1.25;
+  --text-lead: 1.0625rem;
+  --text-lead--line-height: 1.9;
 
   /* Three corner radii (+ rounded-full for pills) */
   --radius-control: 8px;
