@@ -30,6 +30,7 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 
+from common.log_text import one_line
 from config import get_settings
 from services.tutor import ai, store
 from services.tutor.questions import clip
@@ -270,7 +271,7 @@ def _spawn(key: str, coro: Awaitable[None]) -> bool:
         try:
             await coro
         except Exception as exc:  # background work must never surface to a student
-            logger.warning("[visuals] background %s failed: %s", key, exc)
+            logger.warning("[visuals] background %s failed: %s", one_line(key), exc)
         finally:
             _inflight.discard(key)
 

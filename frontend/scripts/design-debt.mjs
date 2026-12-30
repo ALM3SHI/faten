@@ -47,7 +47,15 @@ for (const abs of walk("src")) {
 }
 dirty.sort();
 
-const recorded = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, "utf8")).files : [];
+function readRecorded() {
+  try {
+    return JSON.parse(fs.readFileSync(FILE, "utf8")).files;
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+}
+const recorded = readRecorded();
 
 console.log("Off-system values left in src/:");
 for (const [id, n] of Object.entries(totals)) console.log(`  ${String(n).padStart(5)}  ${id}`);

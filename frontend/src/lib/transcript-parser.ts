@@ -471,7 +471,7 @@ function parseSemesters(pages: PageData[]): Semester[] {
         };
         const arLabel = arMatch
           ? `الفصل ${arMatch[1]} ${arNum(arMatch[2])}`
-          : `الفصل ${termMap[semMatch[1]] || semMatch[1]} ${semMatch[2].replace(/\//g, "/")}`;
+          : `الفصل ${termMap[semMatch[1]] || semMatch[1]} ${semMatch[2]}`;
         curSem = {
           nameEn: semMatch[0],
           nameAr: arLabel,
