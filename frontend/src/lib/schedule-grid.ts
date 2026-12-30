@@ -6,7 +6,7 @@
  */
 
 import type { PlanPriority, PlanTask } from "@/store/planStore";
-import { taskKey } from "@/store/planStore";
+import { isTaskDone, taskKey, weekOf } from "@/store/planStore";
 import type { ScheduleSlot } from "@/store/scheduleStore";
 import { WEEK_DAYS } from "@/store/scheduleStore";
 
@@ -334,7 +334,7 @@ export function buildPlanTimetableGrid(
     const study = planTaskToStudyBlock(
       task,
       taskIndex,
-      completedKeys.includes(taskKey(task)),
+      isTaskDone(completedKeys, task, weekOf(new Date())),
     );
     if (!study) {
       hiddenStudyCount += 1;

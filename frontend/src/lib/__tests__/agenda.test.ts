@@ -31,7 +31,7 @@ describe("agenda", () => {
     const items = buildAgenda(THU, {
       schedule: [lecture("الخميس", "10:00", "11:40"), lecture("الأحد", "08:00", "09:40")],
       tasks: [task({}), task({ suggestedDay: "الأحد" })],
-      completed: ["الخميس|14:00|CS2301"],
+      completed: ["الخميس|14:00|CS2301|@2026-10-11"],
       exams: [exam({}), exam({ id: "e2", date: "2026-10-20" })],
     });
     expect(items.map((i) => i.kind)).toEqual(["exam", "lecture", "task"]);
@@ -89,7 +89,7 @@ describe("next up", () => {
   });
 
   it("skips done sessions and looks into the coming days", () => {
-    const done = { ...input, completed: ["الخميس|14:00|CS2301"] };
+    const done = { ...input, completed: ["الخميس|14:00|CS2301|@2026-10-11"] };
     const n = nextUp(at(12), done)!;
     // Thursday → Sunday is three days ahead
     expect(n.dayOffset).toBe(3);

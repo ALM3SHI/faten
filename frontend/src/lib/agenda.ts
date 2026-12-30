@@ -9,7 +9,7 @@ import { parseTimeToMinutes } from "@/lib/schedule-grid";
 import { dayKey, type Exam } from "@/lib/exams";
 import type { PrayerTime } from "@/lib/prayer-times";
 import type { Review } from "@/lib/study-plan";
-import { isDatedEvent, taskKey, type PlanTask } from "@/store/planStore";
+import { doneKey, isDatedEvent, isTaskDone, weekOf, type PlanTask } from "@/store/planStore";
 import type { ScheduleSlot } from "@/store/scheduleStore";
 
 export type AgendaItem =
@@ -42,6 +42,7 @@ export function buildAgenda(date: Date, input: AgendaInput): AgendaItem[] {
   const weekday = AR_WEEKDAYS[date.getDay()];
   const key = dayKey(date);
   const done = new Set(input.completed);
+  const week = weekOf(date);
   const items: AgendaItem[] = [];
 
   for (const slot of input.schedule) {
@@ -57,8 +58,8 @@ export function buildAgenda(date: Date, input: AgendaInput): AgendaItem[] {
     if (!onThisDay) continue;
     const start = parseTimeToMinutes(task.suggestedTime ?? "");
     if (start === null) continue;
-    const k = taskKey(task);
-    items.push({ kind: "task", start, end: start + (task.durationMinutes || 0), task, key: k, done: done.has(k) });
+    const k = doneKey(task, week);
+    items.push({ kind: "task", start, end: start + (task.durationMinutes || 0), task, key: k, done: isTaskDone(done, task, week) });
   }
 
   for (const r of input.reviews?.get(key) ?? []) {

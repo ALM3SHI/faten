@@ -27,7 +27,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from firebase_admin import firestore as fb_firestore
@@ -114,27 +114,66 @@ def _plan_task_completion_key(task: dict) -> str:
     time_slot = task.get("suggestedTime") or task.get("time") or ""
     code = task.get("courseCode") or task.get("code") or ""
     if day and time_slot and code:
-        return f"{day}|{time_slot}|{code}"
+        key = f"{day}|{time_slot}|{code}"
+        return f"{key}|{task['targetDate']}" if task.get("targetDate") else key
     task_id = task.get("id")
     return str(task_id) if task_id else ""
+
+
+_RIYADH = timezone(timedelta(hours=3))
+# Marks saved before they carried a week count for this one (frontend planStore.ts).
+_FIRST_MARKED_WEEK = "2026-12-27"
+
+
+def week_start(moment: datetime | None = None) -> str:
+    """The Sunday (Makkah time) the week of `moment` starts on, "YYYY-MM-DD"."""
+    moment = moment or datetime.now(timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    day = moment.astimezone(_RIYADH).date()
+    return (day - timedelta(days=(day.weekday() + 1) % 7)).isoformat()
+
+
+def _comes_back_weekly(task: dict) -> bool:
+    return bool(task.get("suggestedDay")) and not task.get("targetDate")
+
+
+def _done_mark(task: dict, week: str) -> str:
+    """What completed[] holds for a task done in a week (frontend: doneKey)."""
+    key = _plan_task_completion_key(task)
+    return f"{key}|@{week}" if key and _comes_back_weekly(task) else key
+
+
+def _is_task_done(task: dict, completed: set, week: str) -> bool:
+    mark = _done_mark(task, week)
+    if mark and mark in completed:
+        return True
+    if not _comes_back_weekly(task):
+        return bool(task.get("done"))
+    if week == _FIRST_MARKED_WEEK and _plan_task_completion_key(task) in completed:
+        return True
+    if not task.get("done"):
+        return False
+    try:  # flagged by the assistant: that counts for the week it was flagged in
+        return week_start(datetime.fromisoformat(str(task["doneAt"]).replace("Z", "+00:00"))) == week
+    except (KeyError, ValueError):
+        return True
 
 
 def _tasks_with_completion_flags(
     tasks: list,
     completed_keys: list | None,
+    now: datetime | None = None,
 ) -> list[dict]:
-    """Merge canonical completed[] keys and legacy per-task done flags."""
+    """Merge canonical completed[] keys and legacy per-task done flags, for the current week."""
     completed_set = set(completed_keys or [])
+    week = week_start(now)
     out: list[dict] = []
     for raw in tasks or []:
         if not isinstance(raw, dict):
             continue
         task = dict(raw)
-        if task.get("done"):
-            task["done"] = True
-        else:
-            key = _plan_task_completion_key(task)
-            task["done"] = bool(key and key in completed_set)
+        task["done"] = _is_task_done(task, completed_set, week)
         out.append(task)
     return out
 
@@ -170,7 +209,7 @@ def plan_section_metrics(plan_section: dict | None) -> tuple[bool, int]:
     return True, done_count
 
 
-def workspace_plan_to_active_plan(plan_section: dict | None) -> dict | None:
+def workspace_plan_to_active_plan(plan_section: dict | None, now: datetime | None = None) -> dict | None:
     """Map workspace `plan` slice → legacy active_plan shape for agent context."""
     if not plan_section or not plan_section.get("plan"):
         return None
@@ -180,7 +219,7 @@ def workspace_plan_to_active_plan(plan_section: dict | None) -> dict | None:
     raw_tasks = plan_obj.get("tasks")
     tasks_list = raw_tasks if isinstance(raw_tasks, list) else []
     completed_keys = plan_section.get("completed") or []
-    tasks = _tasks_with_completion_flags(tasks_list, completed_keys)
+    tasks = _tasks_with_completion_flags(tasks_list, completed_keys, now)
 
     overview = (plan_obj.get("overview") or "").strip()
     if overview:
@@ -394,6 +433,7 @@ def apply_complete_task(
         return None
 
     search_name = (task_name or "").strip()
+    week = week_start(datetime.fromisoformat(done_at.replace("Z", "+00:00")))
     found = False
     completed = list(plan_section.get("completed") or [])
     completed_set = set(completed)
@@ -406,7 +446,7 @@ def apply_complete_task(
         task = dict(raw)
         if _task_matches_for_tools(task, task_id, search_name):
             found = True
-            key = _plan_task_completion_key(task)
+            key = _done_mark(task, week)
             if key and key not in completed_set:
                 completed.append(key)
                 completed_set.add(key)

@@ -12,6 +12,7 @@
 import { AR_WEEKDAYS } from "@/lib/academic-term";
 import { courseKey, courseOfExam, type Course } from "@/lib/courses";
 import { buildStudyPlan, dayKey, daysBetween, parseDay, whenLabel, type Exam, type ExamStudyPlan, type StudySession } from "@/lib/exams";
+import { reviewKey } from "@/lib/review-key";
 import { parseTimeToMinutes } from "@/lib/schedule-grid";
 import { isDatedEvent, type PlanTask } from "@/store/planStore";
 import type { ScheduleSlot } from "@/store/scheduleStore";
@@ -60,15 +61,6 @@ export interface StudyPlanInput {
   restDay?: number;
   /** Ticks made before they were saved with the exam (`${date}|${examId}`). */
   oldTicks?: Record<string, true>;
-}
-
-export function reviewKey(date: string, examId: string, minutes: number): string {
-  return `review|${date}|${examId}|${minutes}`;
-}
-
-export function parseReviewKey(key: string): { date: string; examId: string; minutes: number } | null {
-  const [tag, date, examId, minutes] = key.split("|");
-  return tag === "review" && date && examId ? { date, examId, minutes: Number(minutes) || 0 } : null;
 }
 
 const DAY_START = 7 * 60;

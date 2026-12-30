@@ -15,7 +15,7 @@
  */
 
 import { useProfileStore } from "@/store/profileStore";
-import { usePlanStore, taskKey, type PlanTask, type PlanPriority } from "@/store/planStore";
+import { isTaskDone, taskKey, usePlanStore, weekOf, type PlanPriority, type PlanTask } from "@/store/planStore";
 import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { profileWithRecord } from "@/lib/record";
@@ -312,7 +312,7 @@ export function buildClientContext(): ClientContextSnapshot {
         return {
           ...t,
           taskKey: k,
-          done: plan.completed.includes(k),
+          done: isTaskDone(plan.completed, t, weekOf(new Date())),
           isToday: t.suggestedDay === today,
         };
       }),

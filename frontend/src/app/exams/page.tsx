@@ -13,7 +13,6 @@ import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ExamCard, formatExamDate } from "@/components/exams/exam-card";
 import { NextExamHero } from "@/components/exams/next-exam";
 import { ExamStudyPlanCard } from "@/components/exams/study-plan";
@@ -26,6 +25,7 @@ import { useDailyMinutes, useStudyPlan } from "@/lib/use-study-plan";
 import { useExamsStore } from "@/store/examsStore";
 import { useProfileStore } from "@/store/profileStore";
 
+const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
 const ExamFormDialog = dynamic(() => import("@/components/exams/exam-form").then((m) => m.ExamFormDialog), { ssr: false });
 
 export default function ExamsPage() {
@@ -42,6 +42,7 @@ export default function ExamsPage() {
   const formMounted = useLatch(formOpen);
   const [editing, setEditing] = useState<Exam | null>(null);
   const [deleting, setDeleting] = useState<Exam | null>(null);
+  const confirmMounted = useLatch(!!deleting);
 
   // Pick up exams the agent added since sign-in.
   useEffect(() => {
@@ -188,15 +189,17 @@ export default function ExamsPage() {
           onSave={(input) => (editing ? updateExam(editing.id, input) : addExam(input))}
         />
       )}
-      <ConfirmDialog
-        open={!!deleting}
-        onOpenChange={(o) => !o && setDeleting(null)}
-        title="حذف الاختبار؟"
-        description={deleting ? `سيُحذف اختبار ${deleting.subject} من جدولك على كل أجهزتك.` : ""}
-        confirmLabel="حذف"
-        destructive
-        onConfirm={() => deleting && removeExam(deleting.id)}
-      />
+      {confirmMounted && (
+        <ConfirmDialog
+          open={!!deleting}
+          onOpenChange={(o) => !o && setDeleting(null)}
+          title="حذف الاختبار؟"
+          description={deleting ? `سيُحذف اختبار ${deleting.subject} من جدولك على كل أجهزتك.` : ""}
+          confirmLabel="حذف"
+          destructive
+          onConfirm={() => deleting && removeExam(deleting.id)}
+        />
+      )}
     </div>
   );
 }

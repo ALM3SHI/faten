@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { EmptyState } from "@/components/ds/states";
 import { BlankLectureArt } from "@/components/sketch/notebook-art";
 import { Button } from "@/components/ds/button";
@@ -22,7 +23,6 @@ import { LectureRow, PackRow } from "@/components/study/file-rows";
 import { fetchWithAuth } from "@/lib/api";
 import { saveLectureFile, sha256Hex } from "@/lib/lecture-files";
 import { toast } from "@/lib/toast";
-import { PreparingCard } from "@/components/study/preparing";
 import {
   MAX_PDF_MB,
   deleteLecture,
@@ -42,6 +42,8 @@ import { cn } from "@/lib/utils";
 import { useStudyStore } from "@/store/studyStore";
 import { useExamsStore } from "@/store/examsStore";
 import { dayKey, daysBetween, upcomingExams, whenLabel } from "@/lib/exams";
+
+const PreparingCard = dynamic(() => import("@/components/study/preparing").then((m) => m.PreparingCard), { ssr: false });
 
 const TUTOR_STEPS = ["أرفع الملف…", "أقرأ الصفحات والجداول والصور…", "أرتّب المحاضرة في موضوعات…", "أجهّز خطة الدراسة…"];
 

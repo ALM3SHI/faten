@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { weekDates } from "@/lib/agenda";
 import { reviewsOf } from "@/lib/study-plan";
 import { useStudyPlan } from "@/lib/use-study-plan";
-import { usePlanStore, taskKey } from "@/store/planStore";
+import { isTaskDone, usePlanStore, weekOf } from "@/store/planStore";
 
 // ──────────────────────────────────────────────────────────────────
 // Bottom Row — Adherence Indicator
@@ -198,6 +198,7 @@ const AR_WEEK = ["الأحد", "الإثنين", "الثلاثاء", "الأرب
 export function usePlanAdherence() {
   const plan = usePlanStore((s) => s.plan);
   const completedTaskKeys = usePlanStore((s) => s.completed);
+  const week = weekOf(new Date());
   // reviews before exams are part of the same week
   const all = useStudyPlan().reviews;
   const reviews = useMemo(() => reviewsOf(all, weekDates(new Date())), [all]);
@@ -207,9 +208,9 @@ export function usePlanAdherence() {
     const total = tasks.length + reviews.length;
     if (total === 0) return { completed: 0, total: 0, pct: 0 };
     const completedSet = new Set(completedTaskKeys);
-    const done = tasks.filter((t) => completedSet.has(taskKey(t))).length + reviews.filter((r) => r.done).length;
+    const done = tasks.filter((t) => isTaskDone(completedSet, t, week)).length + reviews.filter((r) => r.done).length;
     return { completed: done, total, pct: Math.round((done / total) * 100) };
-  }, [plan, completedTaskKeys, reviews]);
+  }, [plan, completedTaskKeys, reviews, week]);
 
   // "Overdue" = scheduled on a weekday earlier than today THIS week,
   // not in the completed set. Tasks aren't dated, so we approximate
@@ -222,9 +223,9 @@ export function usePlanAdherence() {
     return tasks.filter((t) => {
       const i = AR_WEEK.indexOf(t.suggestedDay);
       if (i < 0) return false;
-      return i < todayIdx && !completedSet.has(taskKey(t));
+      return i < todayIdx && !isTaskDone(completedSet, t, week);
     });
-  }, [plan, completedTaskKeys]);
+  }, [plan, completedTaskKeys, week]);
 
   // Per-weekday rollup in Sun→Sat order so the chart reads chronologically.
   const perDay = useMemo(() => {
@@ -233,7 +234,7 @@ export function usePlanAdherence() {
     return AR_WEEK.map((day) => {
       const dayTasks = tasks.filter((t) => t.suggestedDay === day);
       const dayReviews = reviews.filter((r) => r.task.suggestedDay === day);
-      const dayDone = dayTasks.filter((t) => completedSet.has(taskKey(t))).length + dayReviews.filter((r) => r.done).length;
+      const dayDone = dayTasks.filter((t) => isTaskDone(completedSet, t, week)).length + dayReviews.filter((r) => r.done).length;
       const dayTotal = dayTasks.length + dayReviews.length;
       return {
         day,
@@ -242,7 +243,7 @@ export function usePlanAdherence() {
         pct: dayTotal === 0 ? 0 : Math.round((dayDone / dayTotal) * 100),
       };
     });
-  }, [plan, completedTaskKeys, reviews]);
+  }, [plan, completedTaskKeys, reviews, week]);
 
   return { adherence, overdueTasks, perDay, hasPlan: !!plan || reviews.length > 0 };
 }

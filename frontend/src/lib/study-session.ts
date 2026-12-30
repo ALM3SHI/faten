@@ -5,10 +5,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { courseKey } from "@/lib/courses";
-import { parseReviewKey } from "@/lib/study-plan";
+import { parseReviewKey } from "@/lib/review-key";
 import type { LectureSummary } from "@/lib/tutor";
 import { useExamsStore } from "@/store/examsStore";
-import { usePlanStore, type PlanTask } from "@/store/planStore";
+import { isKeyDone, usePlanStore, type PlanTask } from "@/store/planStore";
 import { usePomodoroStore } from "@/store/pomodoroStore";
 
 /** Tick a session done, or not done again. */
@@ -23,7 +23,7 @@ export function finishSession(key: string): void {
   const review = parseReviewKey(key);
   const done = review
     ? !!useExamsStore.getState().exams.find((e) => e.id === review.examId)?.studied?.[review.date]
-    : usePlanStore.getState().completed.includes(key);
+    : isKeyDone(usePlanStore.getState().completed, key);
   if (!done) toggleSession(key);
 }
 
