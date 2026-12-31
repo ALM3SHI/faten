@@ -14,13 +14,14 @@ import { dayKey } from "@/lib/exams";
 import { cardsFromTerms, deckStats } from "@/lib/flashcards";
 import { pct, type LectureSummary } from "@/lib/tutor";
 import type { StudyPack } from "@/store/studyStore";
+import { count } from "@/lib/format-date";
 
 /** "3 بطاقات للمراجعة" for the pack list. */
 function dueLabel(pack: StudyPack): string | null {
   const cards = cardsFromTerms(pack.key_terms, pack.reviews);
   const n = deckStats(cards, dayKey(new Date())).due;
   if (!cards.length || !n) return null;
-  return n === 1 ? "بطاقة للمراجعة" : n === 2 ? "بطاقتان للمراجعة" : `${n} بطاقات للمراجعة`;
+  return n === 1 ? "بطاقة للمراجعة" : n === 2 ? "بطاقتان للمراجعة" : `${count(n, "بطاقة", "بطاقات")} للمراجعة`;
 }
 
 const ROW = "flex items-center gap-3 p-4 rounded-card border border-line bg-surface";
@@ -72,7 +73,7 @@ export function PackRow({ pack: p, course, onOpen, onCourse, onDelete }: { pack:
             </span>
           </span>
           <span className="block text-caption text-ink-muted truncate mt-0.5">
-            {[p.quiz.length > 0 ? `${p.quiz.length} سؤال` : null, new Date(p.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")]
+            {[p.quiz.length > 0 ? count(p.quiz.length, "سؤال", "أسئلة", "سؤالين") : null, new Date(p.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")]
               .filter(Boolean)
               .join(" · ")}
           </span>

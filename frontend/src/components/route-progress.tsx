@@ -47,6 +47,7 @@ export function RouteProgress() {
     return () => {
       document.removeEventListener("click", onClick, true);
       clear();
+      setFrom(null); // or coming Back here would look like still leaving
     };
     // a new page: the old link's sign goes with this effect's end
   }, [pathname]);

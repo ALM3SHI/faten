@@ -10,11 +10,29 @@ type FirebaseModule = typeof import("@/lib/firebase");
 let firebase: Promise<FirebaseModule> | null = null;
 let loaded = false;
 
+/** A part of the site that did not download is asked for again: a phone changes networks all day. */
+async function retried<T>(load: () => Promise<T>): Promise<T> {
+  for (const wait of [600, 2500]) {
+    try {
+      return await load();
+    } catch {
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+  return load();
+}
+
 export function loadFirebase(): Promise<FirebaseModule> {
-  firebase ??= import("@/lib/firebase").then((m) => {
-    loaded = true;
-    return m;
-  });
+  firebase ??= retried(() => import("@/lib/firebase")).then(
+    (m) => {
+      loaded = true;
+      return m;
+    },
+    (err) => {
+      firebase = null; // or the failure would be every later call's answer too
+      throw err;
+    },
+  );
   return firebase;
 }
 
@@ -24,7 +42,7 @@ export function firebaseRequested(): boolean {
 }
 
 export function loadSync() {
-  return import("@/lib/firebase/sync");
+  return retried(() => import("@/lib/firebase/sync"));
 }
 
 // "Signed in on this browser before": a hint, not a credential. Firebase

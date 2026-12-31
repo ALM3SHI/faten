@@ -231,7 +231,7 @@ export function LocationsContent() {
             <SectionTabs />
             <div>
               <h1 className="text-heading font-bold">الخريطة والقاعات</h1>
-              <p className="text-small text-ink-muted">الدور الأرضي لمبنى واحد.</p>
+              <p className="text-small text-ink-muted">الدور الأرضي، مبنى 12.</p>
             </div>
           </div>
 

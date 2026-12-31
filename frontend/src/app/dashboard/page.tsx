@@ -49,7 +49,7 @@ import { prayerTimesFor } from "@/lib/prayer-times";
 import { DAY_OFF_INDEX, useAgendaInput } from "@/lib/use-study-plan";
 import { count } from "@/lib/format-date";
 import { useDashboardAnalytics } from "@/components/dashboard/use-dashboard-analytics";
-import { AgenticInterventionBanner, InterventionDialogContent } from "@/components/dashboard/agentic-intervention";
+import { StudyOffer } from "@/components/dashboard/study-offer";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
 import { PAGE } from "@/components/ds/page";
 import { cn } from "@/lib/utils";
@@ -59,11 +59,6 @@ const MissedDialog = dynamic(() => import("@/components/time/missed-dialog").the
 
 /** The missed sessions the student said to leave: they stay undone, and are not brought up again on this device. */
 const QUIET_KEY = "uqu_missed_quiet";
-
-/** A plain element (not a component) because base-ui clones it with its own props. */
-const CARD_TRIGGER = (
-  <div role="button" tabIndex={0} className="block w-full text-right cursor-pointer focus:outline-none h-full" />
-);
 
 /** What the first presses here open. */
 const SOON = [() => import("@/components/time/missed-dialog"), () => import("@/components/time/place-dialog")];
@@ -99,7 +94,8 @@ export default function DashboardPage() {
     currentCourses,
   });
   const agenticAction = analyticsData?.agentic_action;
-  const showIntervention = analyticsError?.kind !== "migration" && !!agenticAction?.active;
+  // the gap to «the market» has no source we can show: only the student's own GPA is a reason
+  const offer = analyticsError?.kind !== "migration" && agenticAction?.active && agenticAction.trigger !== "skill_gap" ? agenticAction : null;
 
   const [missedOpen, setMissedOpen] = useState(false);
   const missedMounted = useLatch(missedOpen);
@@ -168,14 +164,9 @@ export default function DashboardPage() {
 
         <EmailVerificationReminder />
 
-        {/* One nudge at most: the agent's intervention wins over missed sessions. */}
-        {showIntervention && agenticAction ? (
-          <Dialog>
-            <DialogTrigger nativeButton={false} render={CARD_TRIGGER}>
-              <AgenticInterventionBanner action={agenticAction} />
-            </DialogTrigger>
-            <InterventionDialogContent action={agenticAction} />
-          </Dialog>
+        {/* One nudge at most: an offer for the GPA comes before missed sessions. */}
+        {offer ? (
+          <StudyOffer key={offer.intervention_id} action={offer} />
         ) : (
           missed.length > 0 && missedKey !== quiet && (
             <div role="status" className="flex items-center gap-3 rounded-card border border-info-line bg-info-soft px-4 py-3 text-info-ink">

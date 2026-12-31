@@ -184,11 +184,6 @@ interface PlanState {
 
   generatePlan: (payload: GeneratePlanPayload) => Promise<void>;
   toggleTaskDone: (key: string) => void;
-  /** Bulk mark — Sprint-5 Pulse Check uses this to forgive a stretch
-   *  of "no activity logged" days in one shot. Keys already present in
-   *  `completed` are no-ops; unknown keys are accepted (so the caller
-   *  doesn't have to validate against `plan.tasks` first). */
-  markTasksDone: (keys: string[]) => void;
   /** Append a single task to the current plan (used by the chat agent's
    *  ADD_TASK client action). Creates a minimal plan shell if none exists. */
   addTask: (task: PlanTask) => void;
@@ -297,7 +292,8 @@ export const usePlanStore = create<PlanState>()(
           }
 
           set({
-            ...replaceWeek(cur, data.plan),
+            // as it is now: a date added or a session ticked meanwhile stays
+            ...replaceWeek(get(), data.plan),
             model: data.model,
             generatedAt: data.generatedAt,
             undo: null,
@@ -317,17 +313,6 @@ export const usePlanStore = create<PlanState>()(
         set({
           completed: isKeyDone(cur, mark) ? cur.filter((k) => k !== mark && k !== old) : recent([...cur, mark]),
         });
-      },
-
-      markTasksDone: (keys) => {
-        if (!keys || keys.length === 0) return;
-        const cur = get().completed;
-        // Set-union dedup; preserves existing order so the UI's
-        // "newest first" semantics aren't disturbed for keys already
-        // present.
-        const merged = Array.from(new Set([...cur, ...keys.map(stamped)]));
-        if (merged.length === cur.length) return; // nothing new
-        set({ completed: merged });
       },
 
       addTask: (task) => {

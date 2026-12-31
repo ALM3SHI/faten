@@ -85,8 +85,7 @@ const WAIT_MS = 6000;
 
 async function lectureFor(course: string): Promise<LectureSummary | null> {
   if (!courseKey(course)) return null;
-  const { listStudy } = await import("@/lib/tutor");
-  const found = listStudy().then(
+  const found = import("@/lib/tutor").then((m) => m.listStudy()).then(
     (d) => pickLecture(d.lectures, course),
     () => null,
   );
@@ -101,9 +100,13 @@ export function useStartSession(): { start: (task: PlanTask, key: string) => Pro
   const start = async (task: PlanTask, key: string) => {
     if (opening) return;
     setOpening(true);
-    const lecture = await lectureFor(task.courseCode);
-    startTask(task, key, lecture?.id);
-    router.push(lecture ? `/tutor?lecture=${encodeURIComponent(lecture.id)}${lecture.reviewDue > 0 ? "&review=1" : ""}` : "/pomodoro");
+    try {
+      const lecture = await lectureFor(task.courseCode);
+      startTask(task, key, lecture?.id);
+      router.push(lecture ? `/tutor?lecture=${encodeURIComponent(lecture.id)}${lecture.reviewDue > 0 ? "&review=1" : ""}` : "/pomodoro");
+    } finally {
+      setOpening(false);
+    }
   };
   return { start, opening };
 }

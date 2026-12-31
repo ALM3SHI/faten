@@ -17,7 +17,7 @@
  */
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { ChatMessage } from "./workspaceStore";
 
 export interface ChatThread {
@@ -42,6 +42,8 @@ interface ChatHistoryState {
   saveActiveThread: (
     messages: ChatMessage[],
     conversationId: string | null,
+    /** Another thread than the open one: an answer that came after the student moved on. `null` is a new one. */
+    into?: string | null,
   ) => string;
 
   /** Switch to a saved thread and return its message list (or null if missing). */
@@ -77,6 +79,20 @@ function newId(): string {
   return `thread_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
+const KEPT_HERE = 40;
+/** A device with no room left keeps what it had: an answer that came is not an error because it was not stored. */
+const roomy = {
+  getItem: (k: string) => localStorage.getItem(k),
+  setItem: (k: string, v: string) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch (err) {
+      console.warn("[chat] not stored on this device:", err);
+    }
+  },
+  removeItem: (k: string) => localStorage.removeItem(k),
+};
+
 export const useChatHistoryStore = create<ChatHistoryState>()(
   persist(
     (set, get) => ({
@@ -85,12 +101,12 @@ export const useChatHistoryStore = create<ChatHistoryState>()(
       activeId: null,
       hasHydrated: false,
 
-      saveActiveThread: (messages, conversationId) => {
+      saveActiveThread: (messages, conversationId, into) => {
         // Don't persist a thread that has no actual exchange yet.
         const exchange = messages.some((m) => m.role === "user");
         if (!exchange) return get().activeId ?? "";
 
-        const id = get().activeId ?? newId();
+        const id = (into === undefined ? get().activeId : into) ?? newId();
         const now = nowIso();
         const existing = get().threads.find((t) => t.id === id);
         const title = existing?.title || deriveTitle(messages);
@@ -111,7 +127,7 @@ export const useChatHistoryStore = create<ChatHistoryState>()(
           const others = s.threads.filter((t) => t.id !== id);
           return {
             threads: [updated, ...others], // newest first
-            activeId: id,
+            activeId: into === undefined ? id : s.activeId,
           };
         });
         return id;
@@ -140,9 +156,11 @@ export const useChatHistoryStore = create<ChatHistoryState>()(
     }),
     {
       name: "uqu_chat_history_v1",
+      storage: createJSONStorage(() => roomy),
       partialize: (s) => ({
         ownerUid: s.ownerUid,
-        threads: s.threads,
+        // the account has them all; the device keeps the latest
+        threads: s.threads.slice(0, KEPT_HERE),
         activeId: s.activeId,
       }),
       // Date objects don't survive JSON round-trips — restore them.

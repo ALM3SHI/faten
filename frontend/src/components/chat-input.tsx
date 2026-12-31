@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Paperclip, Send, Loader2 } from "lucide-react";
+import { Mic, Paperclip, Send, Loader2, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ds/button";
 import { AIService } from "@/lib/ai";
@@ -32,6 +32,8 @@ interface ChatInputProps {
   onChange: (v: string) => void;
   onSend: () => void;
   isLoading: boolean;
+  /** While an answer is on its way, the send button stops it. */
+  onStop?: () => void;
   /** Opens the file picker (transcript or timetable). */
   onAttach?: () => void;
 }
@@ -49,7 +51,7 @@ interface ChatInputProps {
  * The microphone button has 4 visible states: idle / recording /
  * transcribing / unsupported.
  */
-export function ChatInput({ value, onChange, onSend, isLoading, onAttach }: ChatInputProps) {
+export function ChatInput({ value, onChange, onSend, isLoading, onStop, onAttach }: ChatInputProps) {
   type MicState = "idle" | "recording" | "transcribing";
   const [micState, setMicState] = useState<MicState>("idle");
   const [unsupported, setUnsupported] = useState(false);
@@ -70,8 +72,11 @@ export function ChatInput({ value, onChange, onSend, isLoading, onAttach }: Chat
   }, [value]);
 
   // Cleanup on unmount — stop any active capture and release the mic.
+  const gone = useRef(false);
   useEffect(() => {
+    gone.current = false;
     return () => {
+      gone.current = true;
       try { recorderRef.current?.stop(); } catch { /* noop */ }
       try { recognitionRef.current?.stop(); } catch { /* noop */ }
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -129,6 +134,11 @@ export function ChatInput({ value, onChange, onSend, isLoading, onAttach }: Chat
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (gone.current) {
+        // the page was left while the browser asked for permission
+        stream.getTracks().forEach((t) => t.stop());
+        return true;
+      }
       streamRef.current = stream;
       chunksRef.current = [];
 
@@ -166,19 +176,20 @@ export function ChatInput({ value, onChange, onSend, isLoading, onAttach }: Chat
         }
 
         setMicState("transcribing");
+        let listening = false;
         try {
           const text = await AIService.transcribe(blob, "ar");
           if (text === null) {
             // Server STT disabled — degrade to the browser path right now.
-            const ok = startSpeechRecognitionFallback();
-            if (!ok) setUnsupported(true);
+            listening = startSpeechRecognitionFallback();
+            if (!listening) setUnsupported(true);
             return;
           }
           appendTranscript(text);
         } catch (err) {
           console.error("[chat-input] STT failed:", err);
         } finally {
-          setMicState("idle");
+          if (!listening) setMicState("idle");
         }
       };
 
@@ -268,9 +279,15 @@ export function ChatInput({ value, onChange, onSend, isLoading, onAttach }: Chat
         enterKeyHint="send"
       />
 
-      <IconButton label="إرسال" variant="primary" onClick={onSend} disabled={!value.trim() || isLoading} className="shrink-0 rounded-full">
-        <Send className="rotate-180" aria-hidden />
-      </IconButton>
+      {isLoading && onStop ? (
+        <IconButton label="وقّف الرد" variant="primary" onClick={onStop} className="shrink-0 rounded-full">
+          <Square className="size-4 fill-current" aria-hidden />
+        </IconButton>
+      ) : (
+        <IconButton label="إرسال" variant="primary" onClick={onSend} disabled={!value.trim() || isLoading} className="shrink-0 rounded-full">
+          <Send className="rotate-180" aria-hidden />
+        </IconButton>
+      )}
     </div>
   );
 }

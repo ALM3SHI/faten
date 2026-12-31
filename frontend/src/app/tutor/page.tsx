@@ -71,6 +71,7 @@ import { useProfileStore } from "@/store/profileStore";
 import { reviewQueue } from "@/lib/review-queue";
 import { finishSession } from "@/lib/study-session";
 import { useStudyStore } from "@/store/studyStore";
+import { count } from "@/lib/format-date";
 
 // Loaded when first needed, so the lesson opens with less to download: the
 // original-slide dialog, the phone's course drawer and the restart dialog.
@@ -314,7 +315,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
       if (existing) {
         const { added } = mergeTerms(existing.key_terms, terms);
         addTermsToPack(existing.id, terms);
-        toast.success(added ? `أضفت ${added} بطاقة إلى «${existing.title}» في صفحة المذاكرة.` : "المصطلحات موجودة في بطاقاتك من قبل.");
+        toast.success(added ? `أضفت ${count(added, "بطاقة", "بطاقات", "بطاقتين")} إلى «${existing.title}» في صفحة المذاكرة.` : "المصطلحات موجودة في بطاقاتك من قبل.");
       } else {
         addPack({
           fileName: lec.fileName,
@@ -324,7 +325,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
           quiz: [],
           lectureId: lec.id,
         });
-        toast.success(`أضفت ${terms.length} بطاقة مراجعة — تجدها في «ذاكر محاضرة ← ملفاتك».`);
+        toast.success(`أضفت ${count(terms.length, "بطاقة", "بطاقات", "بطاقتين")} للمراجعة، تجدها في «ذاكر محاضرة ← ملفاتك».`);
       }
     },
     [session, packs, addPack, addTermsToPack],

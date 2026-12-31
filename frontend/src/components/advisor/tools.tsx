@@ -24,6 +24,7 @@ import {
 } from "@/lib/advisor";
 import { toast } from "@/lib/toast";
 import { ProfileCard, ProgramInstructorMap } from "@/components/advisor/instructor-profiles";
+import { count } from "@/lib/format-date";
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : "تعذّر إكمال الطلب. حاول مرة أخرى.");
 const PRIMARY = "rounded-control bg-brand hover:bg-brand-hover text-on-brand gap-2";
@@ -129,7 +130,7 @@ export function MajorsCompare({ interests }: { interests: string[] }) {
                   <dt className="text-ink-muted">أداؤك في مجالاتها</dt>
                   <dd className="font-bold">{p.related_performance !== null ? `${p.related_performance.toFixed(2)} / 4` : "غير معروف"}</dd>
                   <dt className="text-ink-muted">أسرع إكمال</dt>
-                  <dd className="font-bold">{p.fastest_terms ? `${p.fastest_terms} فصول (${p.fastest_graduation})` : "—"}</dd>
+                  <dd className="font-bold">{p.fastest_terms ? `${count(p.fastest_terms, "فصل", "فصول", "فصلين")} (${p.fastest_graduation})` : "—"}</dd>
                 </dl>
                 <ul className="list-disc ps-5 leading-6">
                   {p.evidence.map((e) => (

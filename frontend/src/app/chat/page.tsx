@@ -199,14 +199,16 @@ function ChatPageContent() {
   const initialQuery = searchParams.get("query");
   const [hasInitialized, setHasInitialized] = useState(false);
 
-  const {
-    chatInputDraft: input,
-    setChatInputDraft: setInput,
-    chatMessages: messages,
-    setChatMessages: setMessages,
-  } = useWorkspaceStore();
+  // one piece at a time: the box's letters are not the page's business (Composer)
+  const setInput = useWorkspaceStore((s) => s.setChatInputDraft);
+  const messages = useWorkspaceStore((s) => s.chatMessages);
+  const setMessages = useWorkspaceStore((s) => s.setChatMessages);
 
   const [isLoading, setIsLoading] = useState(false);
+  /** Stops the answer on its way. */
+  const stopRef = useRef<AbortController | null>(null);
+  /** Goes up when another conversation is opened: an answer to the one before is saved there, and not shown here. */
+  const visitRef = useRef(0);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const historyMounted = useLatch(isHistoryOpen);
   useEffect(() => {
@@ -246,6 +248,9 @@ function ChatPageContent() {
   const resetToNewConversation = useCallback(
     (options?: { clearInput?: boolean }) => {
       clearUpload();
+      visitRef.current++;
+      stopRef.current = null;
+      setIsLoading(false);
       startNewThread();
       setMessages([
         {
@@ -314,7 +319,7 @@ function ChatPageContent() {
 
   // `base`: the conversation to continue from (a retry drops the failed turn first)
   const handleSend = async (overrideInput?: string, base: Message[] = messages) => {
-    const textToSend = typeof overrideInput === "string" ? overrideInput : input;
+    const textToSend = typeof overrideInput === "string" ? overrideInput : useWorkspaceStore.getState().chatInputDraft;
     if (!textToSend.trim() || isLoading) return;
 
     // «إيه» typed under «أثبّته؟» answers it, like the button.
@@ -334,6 +339,10 @@ function ChatPageContent() {
       setInput("");
     }
     setIsLoading(true);
+    const stop = (stopRef.current = new AbortController());
+    const visit = visitRef.current;
+    const here = () => visitRef.current === visit;
+    const thread = useChatHistoryStore.getState().activeId;
 
     try {
       const history: AIMessage[] = base.map(m => ({
@@ -344,24 +353,27 @@ function ChatPageContent() {
 
       const response = await AIService.chatStream(history, {
         conversationId,
+        signal: stop.signal,
         onToken: (t) => {
+          if (!here()) return;
           streamBufRef.current += t;
           scheduleStreamFlush();
         },
         onStatus: (tool, about) => {
+          if (!here()) return;
           // Text streamed before a tool call (or before a retry) is a
           // preamble — clear it and show what the agent is doing instead.
           streamBufRef.current = "";
           setStreamText("");
           if (isWork(tool)) setSteps((cur) => [...cur, { tool, about }]);
         },
-        onStep: (tool, ok) => setSteps((cur) => {
+        onStep: (tool, ok) => here() && setSteps((cur) => {
           const i = cur.findIndex((s) => s.tool === tool && s.ok === undefined);
           return cur.map((s, j) => (j === i ? { ...s, ok } : s));
         }),
       });
-      resetStream();
-      if (response.conversationId) setConversationId(response.conversationId);
+      if (here()) resetStream();
+      if (here() && response.conversationId) setConversationId(response.conversationId);
 
       const botMessage: Message = {
         role: "bot",
@@ -377,11 +389,26 @@ function ChatPageContent() {
         errorType: response.error_type ?? null,
       };
       const finalMessages = [...base, userMessage, botMessage];
+      if (!here()) {
+        saveActiveThread(finalMessages, response.conversationId ?? null, thread);
+        return;
+      }
       setMessages(finalMessages);
       // Persist this exchange to the history sidebar.
       saveActiveThread(finalMessages, response.conversationId ?? null);
       setIsLoading(false);
     } catch (error) {
+      if (!here()) return;
+      if (stop.signal.aborted) {
+        // what was written so far stays, as his answer
+        const soFar = streamBufRef.current.trim();
+        resetStream();
+        const kept: Message[] = [...base, userMessage, { role: "bot", content: soFar ? `${soFar}\n\nوقّفته هنا.` : "وقّفته. اسألني متى ما تبي.", timestamp: new Date() }];
+        setMessages(kept);
+        saveActiveThread(kept, conversationId);
+        setIsLoading(false);
+        return;
+      }
       resetStream();
       console.error("Chat error:", error);
       // Surface the real server-side message when we can — the previous
@@ -655,10 +682,9 @@ function ChatPageContent() {
                 if (picked) void receiveFile(picked);
               }}
             />
-            <ChatInput
+            <Composer
+              onStop={() => stopRef.current?.abort()}
               onAttach={pickFile}
-              value={input}
-              onChange={setInput}
               onSend={() => handleSend()}
               isLoading={isLoading}
             />
@@ -690,6 +716,10 @@ function ChatPageContent() {
           const thread = loadThreadFromStore(id);
           if (!thread) return;
           clearUpload();
+          visitRef.current++;
+          stopRef.current = null;
+          resetStream();
+          setIsLoading(false);
           setMessages(thread.messages);
           setConversationId(thread.conversationId);
           setIsHistoryOpen(false);
@@ -704,6 +734,13 @@ function ChatPageContent() {
     </div>
     </LazyMotion>
   );
+}
+
+/** The box, with its letters to itself: the conversation above is not drawn again for each one. */
+function Composer(props: Omit<React.ComponentProps<typeof ChatInput>, "value" | "onChange">) {
+  const value = useWorkspaceStore((s) => s.chatInputDraft);
+  const onChange = useWorkspaceStore((s) => s.setChatInputDraft);
+  return <ChatInput value={value} onChange={onChange} {...props} />;
 }
 
 /** What is worth asking next, from what the answer was made of. */

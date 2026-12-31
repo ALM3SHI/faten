@@ -512,7 +512,8 @@ def normalize_transcript(
 
 
 def normalize_schedule(schedule_doc: dict | None, user_doc: dict | None) -> dict:
-    if schedule_doc and schedule_doc.get("schedule"):
+    # saved empty is the student's own doing: the old copy must not come back in its place
+    if schedule_doc and (schedule_doc.get("schedule") or schedule_doc.get("lastUpdated")):
         return {
             "schedule": schedule_doc.get("schedule") or [],
             "lastUpdated": schedule_doc.get("lastUpdated")

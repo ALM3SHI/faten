@@ -13,12 +13,10 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { buildCreditsResolver } from "@/lib/transcript-utils";
 import { NON_GPA_GRADES } from "@/lib/grade-scale";
-import { usePlanStore, type PlanTask } from "@/store/planStore";
 import { useTranscriptStore, type EnrichedCourse } from "@/store/transcriptStore";
 import { usePlanHours } from "@/lib/use-graduation";
 import {
   classifyError,
-  type AgenticAction,
   type AnalyticsData,
   type AnalyticsError,
 } from "@/components/dashboard/analytics";
@@ -127,52 +125,5 @@ export function useDashboardAnalytics({
     };
   }, [hydrated, authLoading, user, currentGpa, targetGpa, passed, planHours, completedCourses, currentCourses]);
 
-  useInterventionDispatch(analyticsData?.agentic_action);
-
   return { analyticsData, analyticsLoading, analyticsError, hydrated };
-}
-
-/**
- * Agentic self-healing: when the backend surfaces an intervention with
- * `scheduled_tasks`, add them to the plan store ONCE per intervention_id.
- * A localStorage flag keeps refreshes / revisits from inserting duplicates.
- */
-function useInterventionDispatch(agenticAction: AgenticAction | undefined) {
-  const planAddTask = usePlanStore((s) => s.addTask);
-  useEffect(() => {
-    if (!agenticAction?.active) return;
-    if (!agenticAction.intervention_id) return;
-    if (agenticAction.scheduled_tasks.length === 0) return;
-
-    const flagKey = `uqu_intervention_applied_${agenticAction.intervention_id}`;
-    try {
-      if (window.localStorage.getItem(flagKey)) return;
-    } catch {
-      /* localStorage unavailable — proceed without the guard */
-    }
-
-    for (const t of agenticAction.scheduled_tasks) {
-      const planTask: PlanTask = {
-        title: t.title,
-        courseCode: t.courseCode,
-        courseName: t.courseName || null,
-        durationMinutes: t.durationMinutes,
-        suggestedDay: t.suggestedDay,
-        suggestedTime: t.suggestedTime,
-        priority: t.priority,
-        reason: t.reason,
-      };
-      try {
-        planAddTask(planTask);
-      } catch (err) {
-        console.warn("[dashboard] failed to inject intervention task:", err);
-      }
-    }
-
-    try {
-      window.localStorage.setItem(flagKey, new Date().toISOString());
-    } catch {
-      /* no-op */
-    }
-  }, [agenticAction, planAddTask]);
 }

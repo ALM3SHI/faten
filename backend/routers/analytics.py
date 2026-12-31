@@ -827,7 +827,8 @@ def _maybe_emit_agentic_action(
     max_gap_point = max(reliable_radar, key=lambda r: r.skill_gap) if reliable_radar else None
     severe_gap = bool(max_gap_point and max_gap_point.skill_gap >= _SKILL_GAP_SEVERE)
 
-    if not (low_gpa or severe_gap):
+    # the gap to «the market» is our own estimate, not a source to act on: only the student's GPA is a reason
+    if not low_gpa:
         return AgenticAction(active=False)
 
     trigger = "combined" if (low_gpa and severe_gap) else ("low_gpa" if low_gpa else "skill_gap")
@@ -850,15 +851,13 @@ def _maybe_emit_agentic_action(
         weakest_category=weakest_category,
     )
 
-    # Compose the banner copy — Arabic, past-tense to mirror the spec
-    # ("the AI has automatically scheduled..."). The frontend dispatcher
-    # makes that promise true by inserting `scheduled_tasks` into the
-    # plan store on first render of this `intervention_id`.
+    # An offer: the student takes the sessions or leaves them (frontend:
+    # components/dashboard/study-offer.tsx). Nothing is added by itself.
     if trigger == "low_gpa":
         headline = "حلقة التعافي الذكي نشطة"
         body = (
             f"لاحظنا انخفاضاً في مرونتك الأكاديمية (المعدل {current_gpa:.2f} / 4.00). "
-            "قام الذكاء الاصطناعي تلقائياً بجدولة 3 جلسات بومودورو استدراكية "
+            "أقترح 3 جلسات بومودورو استدراكية "
             "في خطتك لهذا الأسبوع لردم الفجوة."
         )
     elif trigger == "skill_gap" and max_gap_point:
@@ -866,7 +865,7 @@ def _maybe_emit_agentic_action(
         body = (
             f"في مجال «{max_gap_point.category}» معدلك {max_gap_point.student_competency:.2f} "
             f"بينما يتطلب سوق العمل {max_gap_point.market_demand:.2f}. "
-            "قام الذكاء الاصطناعي تلقائياً بجدولة 3 جلسات بومودورو لردم الفجوة هذا الأسبوع."
+            "أقترح 3 جلسات بومودورو لردم الفجوة هذا الأسبوع."
         )
     else:  # combined
         gap_phrase = ""
@@ -875,7 +874,7 @@ def _maybe_emit_agentic_action(
         headline = "تدخّل ذكي مزدوج — تعافٍ ورفع مهارات"
         body = (
             f"معدلك {current_gpa:.2f} / 4.00 يحتاج عناية،{gap_phrase} "
-            "قام الذكاء الاصطناعي تلقائياً بجدولة 3 جلسات بومودورو هذا الأسبوع "
+            "أقترح 3 جلسات بومودورو هذا الأسبوع "
             "لإعادة التوازن لأدائك ومسارك المهني."
         )
 
@@ -919,7 +918,7 @@ def _maybe_emit_agentic_action(
                 f"(target_minutes = {sum(t.durationMinutes for t in tasks)})"
             ),
             interpretation=(
-                f"تمت جدولة {len(tasks)} جلسات بومودورو استدراكية "
+                f"اقتراح {len(tasks)} جلسات بومودورو استدراكية "
                 f"بإجمالي {sum(t.durationMinutes for t in tasks)} دقيقة على مدى الأيام الثلاثة القادمة."
             ),
             severity="info",

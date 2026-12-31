@@ -68,3 +68,41 @@ test("a planning question gets a way into «المرشد»", async ({ page }) =>
   await handoff.click();
   await expect(page).toHaveURL(/\/advisor\/?$/);
 });
+
+test("an answer on its way can be stopped, and the chat goes on", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/chat/stream", () => {}); // the server is at it, and says nothing
+  await page.goto("/chat/");
+  const box = page.getByRole("textbox", { name: "اسأل فطن" });
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await page.getByRole("button", { name: "وقّف الرد" }).click();
+  await expect(page.getByText("وقّفته. اسألني متى ما تبي.")).toBeVisible();
+  await page.unroute("**/api/chat/stream");
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await expect(page.getByText(/27 ديسمبر 2026/).first()).toBeVisible();
+});
+
+test("an answer that comes after another conversation was opened is not shown in it", async ({ page }) => {
+  await signIn(page);
+  let go: () => void = () => {};
+  const wait = new Promise<void>((r) => (go = r));
+  await page.route("**/api/chat/stream", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await page.goto("/chat/");
+  const box = page.getByRole("textbox", { name: "اسأل فطن" });
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await page.getByRole("button", { name: /محادثة جديدة|دردشة جديدة/ }).click();
+  go();
+  await expect(page.getByRole("group", { name: "ابدأ من هنا" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(page.getByText(/27 ديسمبر 2026/)).toHaveCount(0);
+  // it is in the history, where it was asked
+  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await expect(page.getByRole("dialog", { name: "سجل الدردشات" }).getByRole("button", { name: /^متى الاختبارات النهائية؟/ })).toBeVisible();
+});

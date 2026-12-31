@@ -43,6 +43,10 @@ export const useAuth = () => useContext(AuthContext);
 
 const noSubscribe = () => () => {};
 
+/** How long the first page of a new device waits before another way is tried. */
+const PATIENCE_MS = 4000;
+const wait = (ms: number) => new Promise<null>((r) => setTimeout(() => r(null), ms));
+
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Record<string, unknown> | null>(null);
@@ -112,86 +116,106 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setUser(user);
         setSignedInHint(!!user);
         if (user) {
+          // off until this account's own copy is here: emptying the stores of the
+          // one before must not be saved over it
+          pauseSyncForLogout();
           purgePersistedDataIfAccountSwitched(user.uid);
           setStoresOwnerUid(user.uid);
+          // what this device has saved is shown at once; what the student changes
+          // while the account is on its way is kept
+          const held = holdEdits();
+          const saved = hasSavedCopy();
+          if (saved) setLoading(false);
 
-          // Offline: everything the pages need is already saved on this
-          // device. Fetching would only fail (Firestore throws when offline)
-          // and keep the app on its loading screen.
+          const bring = async () => {
+            // Sync with Firestore. A failed read must not block the app either, nor a slow one.
+            const readProfile = async () => {
+              try {
+                const docRef = doc(db, "users", user.uid);
+                const docSnap = await getDoc(docRef);
+                if (docSnap.exists()) {
+                  setProfile(docSnap.data());
+                } else {
+                  // Create initial profile if doesn't exist
+                  const initialProfile = {
+                    uid: user.uid,
+                    email: user.email,
+                    createdAt: new Date().toISOString(),
+                    basic: { name: user.displayName || "" },
+                    goals: { currentGpa: 0, targetGpa: 0 },
+                  };
+                  await setDoc(docRef, initialProfile);
+                  setProfile(initialProfile);
+                }
+              } catch (err) {
+                console.warn("[auth] profile read failed — using saved data:", err);
+              }
+            };
+            await Promise.race([readProfile(), wait(PATIENCE_MS)]);
+
+            // Phase 1: prefer backend workspace loader; fall back to direct
+            // Firestore pull if the API is unreachable.
+            // A server that sleeps takes a minute to wake, and Firestore does not
+            // sleep: with nothing saved to show, it is asked after a few seconds.
+            let settled = false;
+            const fromApi = hydrateWorkspaceFromApi(held.now, () => settled || auth.currentUser?.uid !== user.uid);
+            const first = saved ? await fromApi : await Promise.race([fromApi, wait(PATIENCE_MS)]);
+            let known = first === true;
+            if (!known) {
+              try {
+                await hydrateUserWorkspace(user.uid, held.now);
+                // Firestore answered: an account with nothing in it is a new student
+                known = true;
+              } catch (err) {
+                console.error("[auth] hydrateUserWorkspace failed:", err);
+                known = (await fromApi) === true;
+              }
+            }
+            settled = true;
+            const lost = held.settle();
+            if (lost.length) toast.info(`${lost.join(" و")} تغيّر من جهاز ثاني، فتعديلك الأخير ما انحفظ. راجعه وسوّه مرة ثانية.`);
+            useWorkspaceMissing.setState({
+              missing:
+                !known && useTranscriptStore.getState().completedCourses.length === 0 && useTranscriptStore.getState().currentCourses.length === 0 && useScheduleStore.getState().schedule.length === 0,
+            });
+
+            // Study packs, exams and attendance live outside /api/workspace — merge
+            // them on every sign-in. The pages wait for them a moment, not for ever.
+            const extra = Promise.allSettled([
+              hydrateStudyPacks(user.uid),
+              hydrateExams(user.uid),
+              hydrateAttendance(user.uid),
+            ]).then((all) => {
+              for (const r of all) {
+                if (r.status === "rejected")
+                  console.warn(
+                    "[auth] hydrate study/exams/attendance failed:",
+                    r.reason,
+                  );
+              }
+            });
+            await Promise.race([extra, wait(PATIENCE_MS)]);
+
+            // Two small numbers: the pages do not wait for them.
+            void fetchPomodoroStats()
+              .then((stats) => {
+                if (cancelled) return;
+                const pomodoro = usePomodoroStore.getState();
+                pomodoro.setCompletedSessions(stats.todaySessions);
+                pomodoro.setCurrentStreak(stats.currentStreak);
+              })
+              .catch((err) => console.warn("[auth] fetchPomodoroStats failed:", err));
+          };
+
+          // Offline: everything the pages need is already saved on this device, and
+          // fetching would only fail. The account is brought when the network is
+          // back; until then nothing done here would reach it.
           if (!navigator.onLine) {
             setLoading(false);
+            window.addEventListener("online", () => void bring(), { once: true });
             return;
           }
-
-          // Sync with Firestore. A failed read must not block the app either.
-          try {
-            const docRef = doc(db, "users", user.uid);
-            const docSnap = await getDoc(docRef);
-            if (docSnap.exists()) {
-              setProfile(docSnap.data());
-            } else {
-              // Create initial profile if doesn't exist
-              const initialProfile = {
-                uid: user.uid,
-                email: user.email,
-                createdAt: new Date().toISOString(),
-                basic: { name: user.displayName || "" },
-                goals: { currentGpa: 0, targetGpa: 0 },
-              };
-              await setDoc(docRef, initialProfile);
-              setProfile(initialProfile);
-            }
-          } catch (err) {
-            console.warn("[auth] profile read failed — using saved data:", err);
-          }
-
-          // Phase 1: prefer backend workspace loader; fall back to direct
-          // Firestore pull if the API is unreachable.
-          // A server that sleeps takes a minute: what this device has saved is
-          // shown at once, and what the student changes meanwhile is kept.
-          const held = holdEdits();
-          if (hasSavedCopy()) setLoading(false);
-          const hydratedFromApi = await hydrateWorkspaceFromApi(held.now);
-          let known = hydratedFromApi;
-          if (!hydratedFromApi) {
-            try {
-              await hydrateUserWorkspace(user.uid, held.now);
-              // Firestore answered: an account with nothing in it is a new student
-              known = true;
-            } catch (err) {
-              console.error("[auth] hydrateUserWorkspace failed:", err);
-            }
-          }
-          const lost = held.settle();
-          if (lost.length) toast.info(`${lost.join(" و")} تغيّر من جهاز ثاني، فتعديلك الأخير ما انحفظ. راجعه وسوّه مرة ثانية.`);
-          useWorkspaceMissing.setState({
-            missing:
-              !known && useTranscriptStore.getState().completedCourses.length === 0 && useTranscriptStore.getState().currentCourses.length === 0 && useScheduleStore.getState().schedule.length === 0,
-          });
-
-          // Study packs, exams and attendance live outside /api/workspace — merge them on every sign-in.
-          const extra = await Promise.allSettled([
-            hydrateStudyPacks(user.uid),
-            hydrateExams(user.uid),
-            hydrateAttendance(user.uid),
-          ]);
-          for (const r of extra) {
-            if (r.status === "rejected")
-              console.warn(
-                "[auth] hydrate study/exams/attendance failed:",
-                r.reason,
-              );
-          }
-
-          // Two small numbers: the pages do not wait for them.
-          void fetchPomodoroStats()
-            .then((stats) => {
-              if (cancelled) return;
-              const pomodoro = usePomodoroStore.getState();
-              pomodoro.setCompletedSessions(stats.todaySessions);
-              pomodoro.setCurrentStreak(stats.currentStreak);
-            })
-            .catch((err) => console.warn("[auth] fetchPomodoroStats failed:", err));
+          await bring();
         } else {
           // Logout: stop sync immediately so any in-flight debounced pushes
           // don't fire under a stale or missing UID.
@@ -202,7 +226,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
         setLoading(false);
       });
-    })();
+    })().catch((err) => {
+      console.error("[auth] could not start:", err);
+      if (!cancelled) useWorkspaceMissing.setState({ closed: true });
+    });
 
     return () => {
       cancelled = true;

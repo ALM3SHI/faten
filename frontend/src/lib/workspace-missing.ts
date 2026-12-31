@@ -6,4 +6,4 @@ import { create } from "zustand";
  * then say so (components/route-guard.tsx) instead of treating the student as
  * new and asking for the transcript again.
  */
-export const useWorkspaceMissing = create<{ missing: boolean }>(() => ({ missing: false }));
+export const useWorkspaceMissing = create<{ missing: boolean; /** The sign-in itself could not be loaded: nobody is known yet. */ closed: boolean }>(() => ({ missing: false, closed: false }));

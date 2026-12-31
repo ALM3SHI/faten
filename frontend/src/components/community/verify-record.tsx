@@ -5,6 +5,7 @@ import { Loader2, ShieldCheck } from "lucide-react";
 import { FileDrop } from "@/components/ds/field";
 import { fetchWithAuth } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { count } from "@/lib/format-date";
 
 export interface VerificationStatus {
   verified: boolean;
@@ -36,7 +37,7 @@ export function VerifyRecordCard({
     setBusy(true);
     try {
       const out = await verifyRecord(file);
-      toast.success(`تم توثيق سجلك: ${out.count} مادة.`);
+      toast.success(`تم توثيق سجلك: ${count(out.count, "مادة", "مواد", "مادتين")}.`);
       onVerified();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذّر توثيق السجل");

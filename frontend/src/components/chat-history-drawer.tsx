@@ -9,6 +9,7 @@ import { toast } from "@/lib/toast";
 import { Button, IconButton } from "@/components/ds/button";
 import { cn } from "@/lib/utils";
 import { formatTime, formatDayShort } from "@/lib/format-date";
+import { count } from "@/lib/format-date";
 
 interface ChatHistoryDrawerProps {
   isOpen: boolean;
@@ -27,7 +28,7 @@ function formatRelative(iso: string): string {
   const diffMs = now.getTime() - t.getTime();
   const diffMin = Math.round(diffMs / 60_000);
   if (diffMin < 1) return "الآن";
-  if (diffMin < 60) return `قبل ${diffMin} دقيقة`;
+  if (diffMin < 60) return `قبل ${count(diffMin, "دقيقة", "دقايق", "دقيقتين")}`;
   const diffHr = Math.round(diffMin / 60);
   if (diffHr < 24 && now.getDate() === t.getDate()) {
     return `اليوم، ${formatTime(t)}`;
@@ -113,7 +114,7 @@ export function ChatHistoryDrawer({
                   <p className="text-caption font-medium text-ink-muted">
                     {threads.length === 0
                       ? "ما عندك محادثات محفوظة للحين"
-                      : `${threads.length} محادثة محفوظة`}
+                      : `${count(threads.length, "محادثة", "محادثات", "محادثتين")} محفوظة`}
                   </p>
                 </div>
               </div>

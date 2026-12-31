@@ -5,7 +5,6 @@
  */
 export const STAGE_ART = {
   exams: "#3e3ea2",
-  attendance: "#565bbc",
   schedule: "#5559b9",
   transcript: "#3c3b91",
   advisor: "#26266a",
@@ -13,8 +12,6 @@ export const STAGE_ART = {
   reviews: "#26276e",
   focus: "#5c62b9",
   profile: "#3a4190",
-  offline: "#4f53a6",
   lost: "#222367",
-  map: "#414898",
 } as const;
 export type StageArt = keyof typeof STAGE_ART;

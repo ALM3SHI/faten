@@ -173,6 +173,10 @@ export class Walker {
   }
 
   stop() {
+    if (this.grip) {
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+    }
     this.loop.stop();
     this.off.forEach((f) => f());
   }
