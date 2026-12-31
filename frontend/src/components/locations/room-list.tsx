@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ui/card";
+import { PlaceLabel } from "@/components/map/names";
 import { cn } from "@/lib/utils";
 import type { Room, RoomGroup } from "@/data/mapData";
 
@@ -127,7 +128,7 @@ function RoomRow({
       onClick={onClick}
       className={cn("focus-ring flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-start transition-colors", selected ? "bg-info-soft" : "bg-surface hover:bg-surface-sunken")}
     >
-      <span className="truncate text-body font-semibold">{room.label}</span>
+      <span className="truncate text-body font-semibold"><PlaceLabel label={room.label} /></span>
       <span className="shrink-0 text-small text-ink-muted">{roomTypeAr(room.type)}</span>
     </Button>
   );

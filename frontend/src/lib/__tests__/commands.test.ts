@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMMANDS, normalize, roomCommands, searchCommands } from "@/lib/commands";
+import { COMMANDS, courseCommands, normalize, roomCommands, searchCommands } from "@/lib/commands";
 import { ACCOUNT_LINKS, FORWARDS, SECTIONS } from "@/lib/nav";
 
 describe("command palette", () => {
@@ -47,9 +47,25 @@ describe("command palette", () => {
     expect(searchCommands("مكتبة").some((c) => c.group === "rooms")).toBe(false);
   });
 
+  it("finds a course by its name, its code or its room, before anything else", () => {
+    const courses = courseCommands([{ key: "CS3303", code: "CS 3303", name: "شبكات الحاسب", slots: [{ room: "B-112" }] }], () => "ما بقى لك غياب");
+    for (const q of ["شبكات", "cs3303", "b-112"]) expect(searchCommands(q, { courses })[0], q).toMatchObject({ href: "/course?code=CS3303", hint: "ما بقى لك غياب" });
+    // what is said beside it is not what it is looked up by
+    expect(searchCommands("الغياب", { courses })[0].href).toBe("/attendance");
+    expect(searchCommands("", { courses })[0].group).toBe("courses");
+  });
+
+  it("takes an action to where it is done", () => {
+    const at = (q: string) => searchCommands(q).filter((c) => c.group === "actions").map((c) => c.href);
+    expect(at("سجل غياب")).toContain("/attendance");
+    expect(at("أضف اختبار")).toContain("/exams?add=1");
+    expect(at("اشعارات")).toContain("/profile#notifications");
+  });
+
   it("always offers to ask Faten about what was typed", () => {
     const last = searchCommands("متى الانسحاب؟").at(-1)!;
     expect(last.group).toBe("ask");
-    expect(last.href).toBe(`/chat?query=${encodeURIComponent("متى الانسحاب؟")}`);
+    // never in the address: it would reach the server's logs
+    expect([last.href, last.ask]).toEqual(["/chat", "متى الانسحاب؟"]);
   });
 });

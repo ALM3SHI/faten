@@ -14,8 +14,8 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { getCurrentTerm } from "@/lib/academic-term";
 import { absenceStatus, coursesFromSchedule, estimateSessions, type TrackedCourse } from "@/lib/attendance";
 import { courseKey } from "@/lib/courses";
+import { PageHeader } from "@/components/ds/layout";
 import { PAGE } from "@/components/ds/page";
-import { Stage } from "@/components/look/stage";
 import { count } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { useAttendanceStore } from "@/store/attendanceStore";
@@ -64,7 +64,10 @@ export default function AttendancePage() {
       <main className={cn(PAGE, "space-y-6")}>
         <div className="space-y-4">
           <SectionTabs />
-          <Stage art="attendance" title="الغياب" text={mounted && courses.length > 0 ? <Closest courses={courses} term={term} /> : "كل فانوس غياب مسموح. خلّها مولّعة."} />
+          <div>
+            <PageHeader title="الغياب" />
+            <p className="mt-1 max-w-2xl text-body text-ink">{mounted && courses.length > 0 && <><Closest courses={courses} term={term} /> </>}<span className="text-ink-muted">كل فانوس غياب باقي لك.</span></p>
+          </div>
         </div>
 
         {/* The rule in one line; the full text opens on demand. */}

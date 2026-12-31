@@ -10,14 +10,15 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GraduationCap, RefreshCw } from "lucide-react";
+import { ChevronLeft, GraduationCap, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Navbar } from "@/components/navbar";
+import { PageIcon } from "@/components/look/page-icon";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { PanelTabs } from "@/components/ui/panel-tabs";
 import { SetupForm } from "@/components/advisor/setup-form";
-import { Decision, Road, Watch, WhatIf } from "@/components/advisor/decision";
+import { Decision, Road, Watch } from "@/components/advisor/decision";
 import { EvidencePanel } from "@/components/advisor/risks";
 import { AskAdvisor, InstructorsPanel, MajorsCompare, ScheduleChecker } from "@/components/advisor/tools";
 import { EquivalenceList, FitAlert, StandingCard } from "@/components/advisor/evidence";
@@ -111,6 +112,7 @@ export default function AdvisorPage() {
           <Stage
             art="advisor"
             title="المرشد الأكاديمي"
+            className={run ? "min-h-0 sm:min-h-0" : undefined}
             text={
               run && planOk
                 ? `تخرّجك المحسوب ${run.scenarios[run.recommended_strategy].graduation_label ?? "غير محدد"}.`
@@ -181,10 +183,12 @@ export default function AdvisorPage() {
                     more.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
                   }}
                 />
-                <div className={cn("grid items-start gap-6", run.gpa_what_if.available && "lg:grid-cols-2")}>
-                  <Watch run={run} />
-                  <WhatIf run={run} />
-                </div>
+                <Watch run={run} />
+                <Link href="/gpa" prefetch={false} className="focus-ring flex min-h-14 items-center gap-3 rounded-card border border-line bg-surface px-4 py-2 hover:bg-surface-sunken">
+                  <PageIcon href="/gpa" />
+                  <span className="flex-1 font-bold">وش يسوي هذا الفصل بمعدلك؟ جرّب درجاتك</span>
+                  <ChevronLeft className="size-4 text-ink-muted" aria-hidden />
+                </Link>
                 <Road run={run} />
               </>
             ) : (

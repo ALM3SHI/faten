@@ -263,7 +263,7 @@
   --fox-muzzle: #f1efff;
   --fox-lid: #4a3cdd;
   --fox-dark: #15123f;
-  --fox-fur-light: #7a6cff; --fox-fur-far: #3526b4; --fox-tip: #2ad3e6; --fox-rim: drop-shadow(0 0 0.8px rgb(255 255 255 / 0.95)) drop-shadow(0 0 0.6px rgb(255 255 255 / 0.6));
+  --fox-fur-light: #7a6cff; --fox-fur-far: #3526b4; --fox-tip: #2ad3e6; --fox-rim: drop-shadow(0 0 0.7px rgb(255 255 255 / 0.55));
   --lamp: #d98a12;
   --land: url(/look/land-faten.webp);
   --land-small: url(/look/land-faten-s.webp);
@@ -644,7 +644,7 @@ body { --font-voice: var(--font-alexandria), var(--font-cairo), sans-serif; }
   --ds-brand: #a84a24; --ds-brand-hover: #96401d; --ds-brand-edge: #6f2d13; --ds-accent: #e9a23b;
   --ds-info-soft: #fbe6cf; --ds-info-line: #e9bf95; --ds-info-ink: #8a3c1a;
   --ds-shadow-card: 0 1px 2px rgb(90 50 20 / 0.07); --ds-shadow-menu: 0 4px 12px rgb(90 50 20 / 0.13); --ds-shadow-dialog: 0 16px 40px rgb(90 50 20 / 0.2);
-  --desk: #e6c79a; --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #2b1710; --fox-fur-light: #f6cf97; --fox-fur-far: #bd7f42; --fox-tip: #fff1d8; --fox-rim: drop-shadow(0 0 0.8px rgb(255 252 244 / 0.95)) drop-shadow(0 0 0.6px rgb(120 70 30 / 0.4));
+  --desk: #e6c79a; --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #2b1710; --fox-fur-light: #f6cf97; --fox-fur-far: #bd7f42; --fox-tip: #fff1d8; --fox-rim: drop-shadow(0 0 0.7px rgb(120 70 30 / 0.45));
   --land: url(/look/land-desert.webp); --land-small: url(/look/land-desert-s.webp); --subjects: url(/look/subjects-desert.webp); --lamp-x: 84%; --lamp-y: 21%;
 }
 /* also a part of the page that is always dark (the landing page's evening) */

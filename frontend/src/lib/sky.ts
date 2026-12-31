@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Look } from "@/lib/look";
+import type { Daylight } from "@/lib/prayer-times";
 
 /** Minute, the sky's three colours from the top down, and how much of it is night. */
 type Tone = [number, string, string, string, number];
@@ -45,3 +46,32 @@ export const STARS = (() => {
   const next = () => (s = (s * 16807) % 2147483647) / 2147483647;
   return Array.from({ length: 80 }, () => ({ x: Math.round(next() * 1000), y: Math.round(next() ** 1.4 * 300), r: 0.6 + next() * 1.3, o: 0.35 + next() * 0.65 }));
 })();
+
+/** Where the light of a real day falls on the painted one above, minute for minute. */
+const PAINTED = { night: 1410, fajr: 300, sunrise: 360, morning: 430, noon: 720, gold: 1050, dusk: 1130 };
+
+/** The painted minute that looks like this one, on a day with this light: its sunset is orange when the sun really sets. */
+export function paintedMinute(minute: number, { fajr, sunrise, maghrib }: Daylight): number {
+  if (minute < fajr) return PAINTED.night;
+  const noon = (sunrise + maghrib) / 2;
+  const marks: [number, number][] = [
+    [fajr, PAINTED.fajr],
+    [sunrise, PAINTED.sunrise],
+    [sunrise + 60, PAINTED.morning],
+    [noon, PAINTED.noon],
+    [maghrib - 15, PAINTED.gold],
+    [maghrib + 30, PAINTED.dusk],
+    [24 * 60, PAINTED.night],
+  ];
+  const i = Math.max(0, marks.findLastIndex(([m]) => m <= minute));
+  const [a, pa] = marks[i];
+  const [b, pb] = marks[Math.min(i + 1, marks.length - 1)];
+  return a === b ? pa : pa + ((minute - a) / (b - a)) * (pb - pa);
+}
+
+/** How far the sun is from sunrise to maghrib, or the moon from maghrib to the next sunrise: 0 to 1. */
+export function lightAt(minute: number, { sunrise, maghrib }: Daylight): { moon: boolean; way: number } {
+  if (minute >= sunrise && minute < maghrib) return { moon: false, way: (minute - sunrise) / (maghrib - sunrise) };
+  const night = 24 * 60 - maghrib + sunrise;
+  return { moon: true, way: ((minute - maghrib + 24 * 60) % (24 * 60)) / night };
+}

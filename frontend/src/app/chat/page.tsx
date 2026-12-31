@@ -2,7 +2,7 @@
 
 import { Navbar } from "@/components/navbar";
 import { useHydrated } from "@/lib/use-hydrated";
-import { History, Settings, Paperclip, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
+import { History, Settings, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
 import { useState, useRef, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -17,7 +17,8 @@ const BotMarkdown = dynamic(() => import("@/components/bot-markdown").then((m) =
   loading: () => null,
 });
 import { SourceCards } from "@/components/chat/source-cards";
-import { WorkCard, WorkTrace } from "@/components/chat/work-card";
+import { askChat } from "@/lib/ask-chat";
+import { CARD_PATHS, cardsOf } from "@/lib/result-cards";
 import { followUps, isWork, stepsOf, type Step } from "@/lib/work";
 import { shownAt } from "@/lib/companion";
 import { useCompanion } from "@/store/companionStore";
@@ -45,12 +46,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useWorkspaceStore, ChatMessage as Message } from "@/store/workspaceStore";
 import { useChatHistoryStore } from "@/store/chatHistoryStore";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { toast } from "@/lib/toast";
 import { handoffFor } from "@/lib/faten-handoff";
-import { useScheduleStore } from "@/store/scheduleStore";
-import { useTranscriptStore } from "@/store/transcriptStore";
 import { FennecHome } from "@/components/fennec/home";
+
+// the opening is only for a new chat, and a card comes with the first answer that did or found something
+const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
+const ChatOpening = dynamic(() => import("@/components/chat/chat-opening").then((m) => m.ChatOpening), { ssr: false });
+const WorkCard = dynamic(() => import("@/components/chat/work-card").then((m) => m.WorkCard), { ssr: false });
+const WorkTrace = dynamic(() => import("@/components/chat/work-card").then((m) => m.WorkTrace), { ssr: false });
+const ResultCard = dynamic(() => import("@/components/chat/result-card").then((m) => m.ResultCard), { ssr: false });
 
 export default function ChatPage() {
   return (
@@ -90,17 +95,6 @@ const NAV_PATH_META: Record<string, { label: string }> = {
 
 /** Older agent replies (and saved threads) may still point at retired paths. */
 const LEGACY_PATHS: Record<string, string> = { "/map": "/locations" };
-
-/** Starter questions shown on an empty conversation — one per thing the
- *  assistant is genuinely good at, phrased the way students ask. */
-const STARTER_PROMPTS = [
-  "وش عندي محاضرات بكرة؟",
-  "كم باقي لي غياب قبل الحرمان؟",
-  "كم نسبة الغياب اللي تحرمني من الاختبار؟",
-  "حلّل سجلي الأكاديمي ووش أركّز عليه",
-  "متى الاختبارات النهائية هذا الفصل؟",
-  "سوّ لي خطة مذاكرة لهذا الأسبوع",
-];
 
 /** Translate an in-app path into an Arabic CTA label + glyph. Falls
  *  back to the raw path so unknown destinations still render a usable
@@ -164,6 +158,17 @@ function withHandoff(actions: SuggestedNavigation[], question: string): Suggeste
 /** Sleek inline CTA row. Uses Next.js <Link> for client-side SPA
  *  transition — no full page reload, the user just lands on the page
  *  with the chat history intact in localStorage / Firestore. */
+/** Cards that say what was done. */
+const RECEIPTS = new Set(["absence", "exam", "session", "goal"]);
+
+/** Down with the answer, until its question reaches the top: a long answer is read from its beginning. */
+function follow(box: HTMLElement, behavior: ScrollBehavior) {
+  const asked = [...box.querySelectorAll("[data-asked]")].at(-1);
+  const end = box.scrollHeight - box.clientHeight;
+  const top = asked ? box.scrollTop + asked.getBoundingClientRect().top - box.getBoundingClientRect().top - 8 : end;
+  box.scrollTo({ top: Math.min(end, top), behavior });
+}
+
 function NavigationCTA({ actions, latest }: { actions: SuggestedNavigation[]; /** Under the newest answer: فطن points at it, and on that page at what they came for. */ latest: boolean }) {
   if (!actions.length) return null;
   return (
@@ -220,8 +225,6 @@ function ChatPageContent() {
   // ── A transcript or timetable given in the chat ──
   const fileRef = useRef<HTMLInputElement>(null);
   const pickFile = () => fileRef.current?.click();
-  const hasRecord = useTranscriptStore((s) => s.completedCourses.length > 0);
-  const hasSchedule = useScheduleStore((s) => s.schedule.length > 0);
   const { upload, receive: receiveFile, answer: answerUpload, study: studyUpload, answerTyped, clear: clearUpload } = useChatUpload(
     (user, bot, paths) => {
       const now = new Date();
@@ -263,12 +266,7 @@ function ChatPageContent() {
 
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTo({
-        top: scrollRef.current.scrollHeight,
-        behavior: "smooth",
-      });
-    }
+    if (scrollRef.current) follow(scrollRef.current, "smooth");
   }, [messages]);
 
   // ── Server wake-up (free hosting sleeps when idle) ──
@@ -306,9 +304,7 @@ function ChatPageContent() {
   };
 
   useEffect(() => {
-    if (streamText && scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    if (streamText && scrollRef.current) follow(scrollRef.current, "auto");
   }, [streamText]);
 
   // `base`: the conversation to continue from (a retry drops the failed turn first)
@@ -354,6 +350,10 @@ function ChatPageContent() {
           setStreamText("");
           if (isWork(tool)) setSteps((cur) => [...cur, { tool, about }]);
         },
+        onStep: (tool, ok) => setSteps((cur) => {
+          const i = cur.findIndex((s) => s.tool === tool && s.ok === undefined);
+          return cur.map((s, j) => (j === i ? { ...s, ok } : s));
+        }),
       });
       resetStream();
       if (response.conversationId) setConversationId(response.conversationId);
@@ -408,17 +408,32 @@ function ChatPageContent() {
       setIsLoading(false);
     }
   };
-  // Auto-send a query passed in the URL (?q=...) once, after handleSend exists.
+  // A question from another page is asked once, on arrival: handed over
+  // (lib/ask-chat.ts), or in the address, from where it is then taken off.
   useEffect(() => {
-    if (initialQuery && !hasInitialized) {
+    if (hasInitialized) return;
+    const question = askChat.take() ?? initialQuery;
+    if (question) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot guard for the URL query
       setHasInitialized(true);
+      if (initialQuery) window.history.replaceState(window.history.state, "", window.location.pathname);
       setTimeout(() => {
-        handleSend(initialQuery);
+        void handleSend(question);
       }, 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQuery, hasInitialized]);
+
+  const askNow = useRef(handleSend);
+  useEffect(() => {
+    askNow.current = handleSend;
+  });
+  // فطن is asked while this page is open: here and now
+  useEffect(() => askChat.whenOpen((q) => void askNow.current(q)), []);
+
+  /** Nothing asked yet: the page opens with the day instead of a greeting. */
+  const fresh = !messages.some((m) => m.role === "user");
+  const firstAsked = messages.findIndex((m) => m.role === "user");
 
   return (
     <LazyMotion features={motionFeatures}>
@@ -442,9 +457,9 @@ function ChatPageContent() {
         >
           <h1 className="sr-only">اسأل فطن</h1>
           {/* Control bar: history, the three modes of فطن, settings. */}
-          <div className="mb-2 flex shrink-0 items-center justify-between gap-2 px-1 pb-2">
+          <div className="mb-2 flex shrink-0 items-center justify-between gap-1 pb-2 sm:gap-2 sm:px-1">
             {/* Right: History */}
-            <Button variant="quiet" size="sm" onClick={() => setIsHistoryOpen(true)} className="text-ink-muted hover:text-ink">
+            <Button variant="quiet" size="sm" onClick={() => setIsHistoryOpen(true)} className="text-ink-muted hover:text-ink max-sm:size-11 max-sm:px-0">
               <History aria-hidden />
               {/* Visible on wider screens; always the button's name. */}
               <span className="sr-only sm:not-sr-only">سجل الدردشات</span>
@@ -455,7 +470,7 @@ function ChatPageContent() {
 
             {/* Left: Settings dropdown (Task 2) */}
             <DropdownMenu>
-              <DropdownMenuTrigger className={buttonClass({ variant: "quiet", size: "sm", className: "text-ink-muted hover:text-ink" })}>
+              <DropdownMenuTrigger className={buttonClass({ variant: "quiet", size: "sm", className: "text-ink-muted hover:text-ink max-sm:size-11 max-sm:px-0" })}>
                 <span className="sr-only sm:not-sr-only">الإعدادات</span>
                 <Settings aria-hidden />
               </DropdownMenuTrigger>
@@ -486,11 +501,17 @@ function ChatPageContent() {
               )}
             <AnimatePresence initial={false}>
               {messages.map((msg, idx) => {
+                // a greeting before the first question says nothing once it is asked
+                if (idx < firstAsked || fresh) return null;
                 const isBot = msg.role === "bot";
                 const isError = Boolean(isBot && msg.errorType);
+                const newest = idx === messages.length - 1;
+                const cards = isBot && !isError ? cardsOf(msg.actions) : [];
+                const ways = (msg.suggestedActions ?? []).filter((a) => !cards.some((c) => CARD_PATHS[c.kind].includes(a.path.split(/[?#]/)[0])));
                 return (
                   <motion.div
                     key={idx}
+                    data-asked={isBot ? undefined : ""}
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2 }}
@@ -504,7 +525,8 @@ function ChatPageContent() {
                       "flex min-w-0 flex-col gap-2",
                       isBot ? "w-full items-start" : "max-w-[85%] items-end sm:max-w-[75%]"
                     )}>
-                      {isBot && !isError && <WorkTrace steps={stepsOf(msg.actions)} />}
+                      {/* a receipt says by itself what was done: only work beyond it is named */}
+                      {isBot && !isError && stepsOf(msg.actions).length > cards.filter((c) => RECEIPTS.has(c.kind)).length && <WorkTrace steps={stepsOf(msg.actions)} />}
                       {/* The student's words in a bubble; the answer is the page's own text. There is one
                           فطن, by the box, not a portrait beside every line. */}
                       <div className={cn(
@@ -542,6 +564,9 @@ function ChatPageContent() {
                           <RotateCcw aria-hidden /> أعد السؤال
                         </Button>
                       )}
+                      {cards.map((card, i) => (
+                        <ResultCard key={`${card.kind}-${i}`} card={card} at={msg.timestamp} latest={newest && !isLoading} />
+                      ))}
                       {isBot && !isError && <SourceCards content={msg.content} actions={msg.actions} />}
                       {isBot && !isError && idx > 0 && messages[idx - 1]?.role === "user" && (
                         <ReplyFeedback
@@ -556,11 +581,9 @@ function ChatPageContent() {
                       {/* Manual navigation CTAs — only rendered if the
                           agent suggested a destination. Click is the
                           ONLY way the page changes. */}
-                      {isBot && msg.suggestedActions && msg.suggestedActions.length > 0 && (
-                        <NavigationCTA actions={msg.suggestedActions} latest={idx === messages.length - 1} />
-                      )}
-                      {isBot && !isError && idx === messages.length - 1 && !isLoading && (
-                        <FollowUps questions={followUps(stepsOf(msg.actions), messages.filter((m) => m.role === "user").map((m) => m.content))} onAsk={(q) => void handleSend(q)} />
+                      {isBot && <NavigationCTA actions={ways} latest={newest} />}
+                      {isBot && !isError && newest && !isLoading && (
+                        <FollowUps questions={followUps(msg.actions, messages.filter((m) => m.role === "user").map((m) => m.content))} onAsk={(q) => void handleSend(q)} />
                       )}
                       <span className="nums px-1 text-caption text-ink-muted" suppressHydrationWarning>
                         {mounted
@@ -582,13 +605,14 @@ function ChatPageContent() {
                   animate={{ opacity: 1, y: 0 }}
                   className="w-full"
                 >
-                  {streamText && (
-                    <div className="mb-3 space-y-2 text-start text-body text-ink">
-                      <WorkTrace steps={steps} />
+                  {streamText ? (
+                    <div className="space-y-2 text-start text-body text-ink">
+                      <WorkTrace steps={steps.filter((s) => s.ok !== false)} />
                       <BotMarkdown content={streamText} />
                     </div>
+                  ) : (
+                    <WorkCard steps={steps} waking={slowReply && steps.length === 0} />
                   )}
-                  <WorkCard steps={steps} writing={Boolean(streamText)} waking={slowReply && steps.length === 0} />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -601,29 +625,7 @@ function ChatPageContent() {
                 onStudy={() => studyUpload()}
               />
             )}
-          {/* Starter prompts — only on a fresh conversation */}
-            {!isLoading && !upload && !messages.some((m) => m.role === "user") && (
-              <div className="mt-auto pt-6">
-                {/* he waits, and his ears go up when the question starts */}
-                <div className="relative mx-auto mb-3 h-32 w-60 [@media(max-height:760px)]:hidden">
-                  <FennecHome from={0.45} to={0.55} />
-                </div>
-                <p className="mb-3 text-center text-small font-semibold text-ink-muted">جرّب تسأل:</p>
-                <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
-                  {mounted && (!hasRecord || !hasSchedule) && (
-                    <Button size="sm" onClick={pickFile} className="h-auto min-h-11 whitespace-normal rounded-full py-2 text-start font-medium">
-                      <Paperclip aria-hidden />
-                      {!hasRecord && !hasSchedule ? "أرسل لي سجلك أو جدولك (PDF)" : hasRecord ? "أرسل لي جدول محاضراتك (PDF)" : "أرسل لي سجلك الأكاديمي (PDF)"}
-                    </Button>
-                  )}
-                  {STARTER_PROMPTS.map((q) => (
-                    <Button key={q} size="sm" onClick={() => handleSend(q)} className="h-auto min-h-11 whitespace-normal rounded-full py-2 text-start font-medium max-sm:nth-[n+4]:hidden">
-                      {q}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {!isLoading && !upload && fresh && <ChatOpening onAsk={(q) => void handleSend(q)} onPick={pickFile} />}
 
           </div>
 
@@ -634,7 +636,7 @@ function ChatPageContent() {
               <FennecHome from={0.4} to={0.6} />
             </div>
             <div className="relative mx-auto h-0 max-w-3xl min-[84rem]:hidden">
-              <FennecHome from={0.03} to={0.1} />
+              <FennecHome from={0} to={0.02} />
             </div>
             <input
               ref={fileRef}

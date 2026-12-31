@@ -1,321 +1,119 @@
 "use client";
 
 /**
- * «معدّلي» — how am I doing academically, on one screen.
+ * «معدّلي»: how am I doing, and what is still open.
  *
- *   • Numbers     — GPA · hours (with graduation) · target, each opens its dialog
- *   • Next step   — try a grade scenario (/gpa) · the advisor's latest advice
- *   • Analysis    — GPA trend | high-ROI courses | plan adherence
- *   • More        — detailed transcript, simulator, advisor
+ *   1. the picture (look/gpa-reach.tsx): hours passed, the GPA, what the
+ *      target takes. The hours and the target open from it;
+ *   2. what to register next, from the advisor;
+ *   3. the terms, and what each did to the GPA;
+ *   4. this week's study, quietly.
  *
- * The analysis moved here from the old dashboard unchanged: all analytics
- * math still runs on the backend at POST /api/analytics/dashboard
- * (components/dashboard/use-dashboard-analytics.ts).
+ * Every sum is in lib/reach.ts, so the page needs no server to answer.
  */
-
-import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { AlertCircle, ChevronLeft, Calculator, Upload } from "lucide-react";
-import { PanelTabs } from "@/components/ui/panel-tabs";
-import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { Calculator, ChevronLeft, Upload } from "lucide-react";
+import { buttonClass } from "@/components/ds/button";
+import { GpaReach } from "@/components/look/gpa-reach";
+import { PageIcon } from "@/components/look/page-icon";
+import { AdvisorTeaser } from "@/components/record/advisor-teaser";
+import { count } from "@/lib/format-date";
+import type { TermPoint } from "@/lib/reach";
+import { useStanding } from "@/lib/use-graduation";
+import { useHydrated } from "@/lib/use-hydrated";
+import { cn } from "@/lib/utils";
 import { useProfileStore } from "@/store/profileStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
-import { usePlanStore, taskKey } from "@/store/planStore";
-import { buildCreditsResolver, extractYearKey } from "@/lib/transcript-utils";
-import { useGraduationProgress } from "@/lib/use-graduation";
-import { useLatch } from "@/lib/use-latch";
-import type { TargetCalloutStatus } from "@/components/dashboard/analytics";
-import { useDashboardAnalytics } from "@/components/dashboard/use-dashboard-analytics";
-import { CurrentGpaKpi, EarnedHoursKpi, TargetGpaKpi } from "@/components/dashboard/kpi-cards";
-import { AdherenceCard, usePlanAdherence } from "@/components/dashboard/adherence";
-import { HighRoiCard } from "@/components/dashboard/high-roi-card";
-import { CumulativeGpaCard, GpaTrendInsight } from "@/components/dashboard/cumulative-gpa-card";
-import { AdvisorTeaser } from "@/components/record/advisor-teaser";
-import { GpaClimb } from "@/components/look/gpa-climb";
-import { buttonClass } from "@/components/ds/button";
-import { PageIcon } from "@/components/look/page-icon";
 
 const MigrationBoundary = dynamic(() => import("@/components/dashboard/migration-boundary").then((m) => m.MigrationBoundary), { ssr: false });
-const TaskRolloverDialog = dynamic(() => import("@/components/dashboard/task-rollover-dialog").then((m) => m.TaskRolloverDialog), { ssr: false });
-const AdherenceDialogContent = dynamic(
-  () => import("@/components/dashboard/adherence-dialog").then((m) => m.AdherenceDialogContent),
-  { ssr: false },
-);
-const RoiSimulatorDialog = dynamic(
-  () => import("@/components/dashboard/roi-simulator-dialog").then((m) => m.RoiSimulatorDialog),
-  { ssr: false },
-);
 
-/** Hours the backend assumes for next term until it answers (backend NEXT_HOURS). */
-const DEFAULT_NEXT_HOURS = 15;
-
-const CARD_TRIGGER = (
-  <div role="button" tabIndex={0} className="block w-full text-right cursor-pointer focus:outline-none h-full" />
-);
-
-const MORE = [
-  { href: "/transcript", label: "السجل الأكاديمي", detail: "كل المواد · نقاط القوة والضعف · تحديث السجل" },
-  { href: "/gpa", label: "محاكي المعدل", detail: "جرّب درجات الفصل الحالي وشوف أثرها" },
-  { href: "/advisor", label: "المرشد الأكاديمي", detail: "الفصل القادم · المسارات · المخاطر · المحاضرون" },
-];
+/** Terms shown before the whole record. */
+const RECENT = 4;
 
 export function RecordView() {
-  const router = useRouter();
+  const hydrated = useHydrated();
+  const target = useProfileStore((s) => s.goals.targetGpa) || 0;
+  const completed = useTranscriptStore((s) => s.completedCourses);
+  const current = useTranscriptStore((s) => s.currentCourses);
+  const { standing, terms } = useStanding();
 
-  const goals = useProfileStore((s) => s.goals);
-  const completedCourses = useTranscriptStore((s) => s.completedCourses);
-  const currentCourses = useTranscriptStore((s) => s.currentCourses);
-  const transcriptGpa = useTranscriptStore((s) => s.gpa);
-  const planMarkTasksDone = usePlanStore((s) => s.markTasksDone);
-  const graduation = useGraduationProgress();
-
-  const currentGpa = transcriptGpa ?? goals.currentGpa ?? 0;
-  const targetGpa = goals.targetGpa ?? 0;
-
-  const earnedHours = useMemo(
-    () => completedCourses.reduce((sum, c) => sum + (c.creditHours ?? 0), 0),
-    [completedCourses],
-  );
-
-  const { analyticsData, analyticsLoading, analyticsError, hydrated } = useDashboardAnalytics({
-    currentGpa,
-    targetGpa,
-    earnedHours,
-    completedCourses,
-    currentCourses,
-  });
-
-  const nextHours = analyticsData?.target_analysis.next_hours ?? DEFAULT_NEXT_HOURS;
-
-  const requiredNext = useMemo<{ required: number; status: TargetCalloutStatus }>(() => {
-    if (!analyticsData) return { required: 0, status: "unknown" };
-    const s = analyticsData.target_analysis.status;
-    if (s === "no_target") return { required: 0, status: "unknown" };
-    return { required: analyticsData.target_analysis.required, status: s };
-  }, [analyticsData]);
-
-  const gpaSeries = useMemo(
-    () =>
-      (analyticsData?.chart_data ?? []).map((p) => ({
-        semester: p.semester,
-        cumulativeGpa: p.cumulative_gpa,
-        semesterGpa: p.term_gpa,
-      })),
-    [analyticsData],
-  );
-
-  const roiCourses = useMemo(() => analyticsData?.high_roi_courses ?? [], [analyticsData]);
-
-  const roiRoster = useMemo(() => {
-    const resolveCredits = buildCreditsResolver(completedCourses);
-    return currentCourses
-      .filter((c) => c.code)
-      .map((c) => ({
-        code: c.code,
-        name: c.nameAr || c.nameEn || c.code,
-        credits: resolveCredits(c.creditHours, c.code),
-      }));
-  }, [completedCourses, currentCourses]);
-
-  const currentTermCredits = useMemo(() => roiRoster.reduce((s, c) => s + c.credits, 0), [roiRoster]);
-  const expectedGpa = useMemo(() => {
-    if (currentGpa <= 0) return null;
-    const totalHrs = earnedHours + currentTermCredits;
-    if (totalHrs <= 0) return currentGpa;
-    return (earnedHours * currentGpa + currentTermCredits * currentGpa) / totalHrs;
-  }, [currentGpa, earnedHours, currentTermCredits]);
-
-  const { adherence, overdueTasks, perDay, hasPlan } = usePlanAdherence();
-  const [rolloverOpen, setRolloverOpen] = useState(false);
-  const rolloverMounted = useLatch(rolloverOpen);
-  const [roiOpened, setRoiOpened] = useState(false);
-  const [adherenceOpened, setAdherenceOpened] = useState(false);
-
-  const recentCourses = useMemo(
-    () =>
-      [...completedCourses]
-        .filter((c) => !!c.grade)
-        .sort((a, b) => extractYearKey(b.semester || "") - extractYearKey(a.semester || ""))
-        .slice(0, 10),
-    [completedCourses],
-  );
-
-  const noRecord = hydrated && completedCourses.length === 0 && currentCourses.length === 0;
+  const noRecord = hydrated && completed.length === 0 && current.length === 0;
+  // saved before the app moved to the 4.00 scale: no sum on it is true
+  const oldScale = standing.gpa > 4 || completed.some((c) => (c.gradePoints ?? 0) > 4);
 
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="text-title font-extrabold">معدّلي</h1>
-        <p className="text-small text-ink-muted mt-1">معدلك وساعاتك وهدفك، وكيف توصل له.</p>
-      </header>
+      <h1 className="text-title font-extrabold">معدّلي</h1>
 
       {noRecord ? (
-        <Link
-          href="/transcript"
-          prefetch={false}
-          className="flex items-center gap-4 rounded-card border border-info-line bg-info-soft p-5 hover:bg-info-soft transition-colors"
-        >
-          <span className="w-11 h-11 rounded-card bg-info-soft text-info-ink flex items-center justify-center shrink-0">
-            <Upload className="w-5 h-5" aria-hidden />
+        <Link href="/transcript" prefetch={false} className="flex items-center gap-4 rounded-card border border-info-line bg-info-soft p-5">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-card text-info-ink">
+            <Upload className="size-5" aria-hidden />
           </span>
           <span className="flex-1">
             <span className="block font-bold">ارفع سجلك الأكاديمي</span>
             <span className="block text-small text-ink-muted">ملف PDF من البوابة، ونحسب منه معدلك وساعاتك وكم تحتاج لهدفك.</span>
           </span>
-          <ChevronLeft className="w-4 h-4 text-info-ink" aria-hidden />
+          <ChevronLeft className="size-4 text-info-ink" aria-hidden />
         </Link>
+      ) : oldScale ? (
+        <MigrationBoundary detail="في سجلك درجات أعلى من 4.00." />
       ) : (
         <>
-          <GpaClimb gpa={currentGpa} target={targetGpa}>
-            <Link href="/gpa" prefetch={false} className={buttonClass({ variant: "picture" })}>
-              <Calculator aria-hidden /> جرّب سيناريو لدرجات هذا الفصل
+          <GpaReach standing={standing} terms={terms} target={target}>
+            <Link href="/gpa" prefetch={false} className={buttonClass({ variant: target > 0 && standing.plan !== null ? "picture" : "pictureQuiet" })}>
+              <Calculator aria-hidden /> جرّب درجات هذا الفصل
             </Link>
-          </GpaClimb>
-
-          <div className="grid grid-cols-3 gap-2.5">
-            <CurrentGpaKpi
-              hydrated={hydrated}
-              currentGpa={currentGpa}
-              earnedHours={earnedHours}
-              completedCount={completedCourses.length}
-              lastTerm={gpaSeries.at(-1)?.semesterGpa ?? null}
-            />
-            <EarnedHoursKpi
-              hydrated={hydrated}
-              earnedHours={earnedHours}
-              graduation={graduation}
-              recentCourses={recentCourses}
-              completedCount={completedCourses.length}
-            />
-            <TargetGpaKpi
-              hydrated={hydrated}
-              currentGpa={currentGpa}
-              targetGpa={targetGpa}
-              expectedGpa={expectedGpa}
-              status={requiredNext.status}
-              required={requiredNext.required}
-              nextHours={nextHours}
-            />
-          </div>
-
+          </GpaReach>
           <AdvisorTeaser />
-
-          {analyticsError?.kind === "migration" ? (
-            <MigrationBoundary detail={analyticsError.detail} />
-          ) : (
-            <PanelTabs
-              label="تحليل المعدل والدراسة"
-              tabs={[
-                {
-                  value: "trend",
-                  label: "تطور المعدل",
-                  content: (
-                    <div className="space-y-3">
-                      <CumulativeGpaCard
-                        bare
-                        series={gpaSeries}
-                        loading={analyticsLoading && !analyticsData}
-                        completedCount={completedCourses.length}
-                        badgeStatus={requiredNext.status}
-                        nextHours={nextHours}
-                      />
-                      {analyticsData?.gpa_trend_analysis && <GpaTrendInsight text={analyticsData.gpa_trend_analysis} />}
-                    </div>
-                  ),
-                },
-                {
-                  value: "roi",
-                  label: "روافع المعدل",
-                  content: (
-                    <Dialog onOpenChange={(open) => open && setRoiOpened(true)}>
-                      <DialogTrigger nativeButton={false} render={CARD_TRIGGER}>
-                        <HighRoiCard
-                          bare
-                          courses={roiCourses}
-                          loading={analyticsLoading && !analyticsData}
-                          hasCurrentTerm={currentCourses.length > 0}
-                        />
-                      </DialogTrigger>
-                      {roiOpened && (
-                        <RoiSimulatorDialog roster={roiRoster} currentGpa={currentGpa} earnedHours={earnedHours} />
-                      )}
-                    </Dialog>
-                  ),
-                },
-                {
-                  value: "adherence",
-                  label: "الانضباط",
-                  content: hasPlan ? (
-                    <Dialog onOpenChange={(open) => open && setAdherenceOpened(true)}>
-                      <DialogTrigger nativeButton={false} render={CARD_TRIGGER}>
-                        <AdherenceCard bare {...adherence} hasPlan={hasPlan} />
-                      </DialogTrigger>
-                      {adherenceOpened && (
-                        <AdherenceDialogContent
-                          {...adherence}
-                          hasPlan={hasPlan}
-                          perDay={perDay}
-                          overdueTasks={overdueTasks}
-                          onOpenRollover={() => setRolloverOpen(true)}
-                        />
-                      )}
-                    </Dialog>
-                  ) : (
-                    <AdherenceCard bare {...adherence} hasPlan={hasPlan} />
-                  ),
-                },
-              ]}
-            />
-          )}
+          <Terms terms={terms} />
         </>
       )}
-
-      <section aria-labelledby="record-more" className="pt-2">
-        <h2 id="record-more" className="text-small font-bold text-ink-muted px-1 mb-2">المزيد</h2>
-        <ul className="rounded-card border border-line divide-y divide-line overflow-hidden">
-          {MORE.map(({ href, label, detail }) => (
-            <li key={href}>
-              <Link href={href} prefetch={false} className="group flex items-center gap-3 px-4 py-3 hover:bg-surface-sunken transition-colors">
-                <PageIcon href={href} className="size-9" />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-small font-bold">{label}</span>
-                  <span className="block text-caption text-ink-muted truncate">{detail}</span>
-                </span>
-                <ChevronLeft className="w-4 h-4 text-ink-muted group-hover:text-ink" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {analyticsError && analyticsError.kind !== "migration" && (
-        <div className="p-4 rounded-card bg-danger-soft border border-danger-line text-danger-ink text-caption flex items-start gap-3">
-          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-          <span>
-            {analyticsError.kind === "network"
-              ? "ما قدرنا نحدّث التحليل. ممكن الأرقام اللي فوق قديمة شوي."
-              : `تعطّل التحليل: ${analyticsError.detail.slice(0, 200)}`}
-          </span>
-        </div>
-      )}
-
-      {rolloverMounted && (
-        <TaskRolloverDialog
-          open={rolloverOpen}
-          onOpenChange={setRolloverOpen}
-          overdue={overdueTasks}
-          onAckAll={() => {
-            planMarkTasksDone(overdueTasks.map((t) => taskKey(t)));
-            setRolloverOpen(false);
-          }}
-          onGoToPlan={() => {
-            setRolloverOpen(false);
-            router.push("/plan");
-          }}
-        />
-      )}
     </div>
+  );
+}
+
+function Terms({ terms }: { terms: TermPoint[] }) {
+  const recent = [...terms].reverse().slice(0, RECENT);
+  return (
+    <section aria-labelledby="terms-title" className="overflow-hidden rounded-card border border-line bg-surface">
+      <h2 id="terms-title" className="px-4 pt-4 pb-1 text-heading font-bold">فصولك</h2>
+      <ul className="divide-y divide-line">
+        {recent.map((t) => (
+          <li key={t.semester} className="flex items-center gap-4 px-4 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{t.label}</span>
+              <span className="block text-small text-ink-muted">{count(t.hours, "ساعة", "ساعات", "ساعتين")}</span>
+            </span>
+            <span className="text-end">
+              <span className="flex items-center justify-end gap-2">
+                {/* the ring the picture hangs this term's own GPA with */}
+                <span className="size-2.5 rounded-full border-2 border-ink-muted" aria-hidden />
+                <b className="nums text-subheading">{t.gpa.toFixed(2)}</b>
+              </span>
+              <Change by={t.change} />
+            </span>
+          </li>
+        ))}
+        <li>
+          <Link href="/transcript" prefetch={false} className="focus-ring flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-surface-sunken">
+            <PageIcon href="/transcript" />
+            <span className="flex-1 text-small font-bold">{terms.length ? "السجل كامل، بكل موادك" : "السجل الأكاديمي"}</span>
+            <ChevronLeft className="size-4 text-ink-muted" aria-hidden />
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+function Change({ by }: { by: number | null }) {
+  const size = Math.abs(by ?? 0).toFixed(2);
+  const flat = by === null || size === "0.00";
+  return (
+    <span className={cn("block text-small", flat ? "text-ink-muted" : by > 0 ? "text-success-ink" : "text-danger-ink")}>
+      {by === null ? "بداية معدلك" : flat ? "ما غيّر معدلك" : by > 0 ? <>رفع معدلك <span className="nums">{size}</span></> : <>نزّل معدلك <span className="nums">{size}</span></>}
+    </span>
   );
 }

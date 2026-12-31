@@ -12,11 +12,8 @@ import { isActivePath, normalizePath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { PageIcon, hasPageIcon } from "@/components/look/page-icon";
 
-/** Tools that belong to no single space; they used to be reachable only from the account menu. */
-const TOOLS = [
-  { href: "/locations", label: "الخريطة والقاعات" },
-  { href: "/community", label: "تقييمات المواد" },
-];
+/** Belongs to no single space; on a phone it is in the account menu. */
+const TOOLS = [{ href: "/locations", label: "الخريطة والقاعات" }];
 
 const ITEM =
   "flex min-h-11 items-center gap-3 rounded-card px-3 text-body font-medium motion-fast transition-colors focus-ring";

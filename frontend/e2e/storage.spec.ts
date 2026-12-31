@@ -53,8 +53,8 @@ test("saved data from an earlier version is still shown when the server is down"
   await expect(page.getByText("3.75").first()).toBeVisible();
 
   await page.goto("/time/?day=0");
-  await expect(page.getByText(/^محاضرة\s*الذكاء الاصطناعي/)).toBeVisible(AFTER_RETRIES);
-  await expect(page.getByRole("button", { name: "سُجّل غياب" })).toBeVisible();
+  await expect(page.getByText("الذكاء الاصطناعي", { exact: true }).first()).toBeVisible(AFTER_RETRIES);
+  await expect(page.getByText("سجّلتها بدون عذر")).toBeVisible();
 
   await page.goto("/chat/");
   await page.getByRole("button", { name: "سجل الدردشات" }).click(AFTER_RETRIES);

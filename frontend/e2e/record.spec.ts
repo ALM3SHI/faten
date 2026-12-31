@@ -27,7 +27,7 @@ test("the transcript page shows the saved record and analyzes it without a new u
   await page.goto("/transcript/");
   await expect(page.getByText(/سجلك محفوظ في حسابك/)).toBeVisible();
   await expect(page.getByText("3.56")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "ارفع سجلك الأكاديمي (PDF)" })).toHaveCount(0);
+  await expect(page.getByText("ارفع سجلك الأكاديمي (PDF)")).toHaveCount(0);
 
   const sent = page.waitForRequest("**/api/transcript/analyze");
   await page.getByRole("button", { name: "حلّل سجلي" }).click();
@@ -36,7 +36,7 @@ test("the transcript page shows the saved record and analyzes it without a new u
 
   // replacing it stays one tap away, and can be cancelled
   await page.getByRole("button", { name: "حدّث السجل" }).click();
-  await expect(page.getByRole("heading", { name: "ارفع سجلك الأكاديمي (PDF)" })).toBeVisible();
+  await expect(page.getByText("ارفع سجلك الأكاديمي (PDF)")).toBeVisible();
   await page.getByRole("button", { name: "رجوع لسجلي المحفوظ" }).click();
   await expect(page.getByText("3.56")).toBeVisible();
 });
@@ -58,19 +58,13 @@ test("an empty profile reads the record, and so does the study plan", async ({ p
   expect((await plan).postDataJSON().currentGpa).toBe(3.56);
 });
 
-test("finishing the setup between terms keeps the saved schedule", async ({ page }) => {
+test("a first-term record, with nothing finished yet, is still a record", async ({ page }) => {
   await withWorkspace(page, (w) => {
-    w.transcript.currentCourses = [];
+    w.transcript.completedCourses = [];
   });
   await signIn(page);
-  await page.goto("/profile/");
-  await page.getByRole("button", { name: "عرض أو تعديل" }).click();
-  const wizard = page.getByRole("dialog", { name: "معالج الإعداد الأكاديمي" });
-  await wizard.getByRole("button", { name: "التالي", exact: true }).click();
-  await wizard.getByRole("button", { name: "حفظ والذهاب للوحة القيادة" }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
-  await page.goto("/schedule/");
-  await expect(page.getByText(/محاضرتان محفوظتان/)).toBeVisible();
+  await page.goto("/transcript/");
+  await expect(page.getByText(/سجلك محفوظ في حسابك/)).toBeVisible();
 });
 
 test("the advisor sends a student without a record to upload it and expects them back", async ({ page }) => {
@@ -88,10 +82,16 @@ test("the simulator: one press on a grade moves the answer kept above the course
   await page.goto("/gpa/");
   const sim = page.getByRole("region", { name: "وش تتوقع هالفصل؟" });
   const first = sim.getByRole("radiogroup").first();
-  await expect(first.getByRole("radio", { name: "A", exact: true })).toBeChecked();
+  // nothing is guessed for the student: it starts from no change
+  await expect(sim.getByRole("radio", { checked: true })).toHaveCount(0);
   const answer = sim.getByText("معدلك يصير").locator("..");
+  await expect(answer).toContainText("3.56");
+  await expect(answer).toContainText("=");
   const before = await answer.innerText();
   await first.getByRole("radio", { name: "D", exact: true }).click();
   await expect(first.getByRole("radio", { name: "D", exact: true })).toBeChecked();
   await expect(answer).not.toHaveText(before);
+  await expect(sim.getByText(/وبعدها تحتاج متوسط/)).toBeVisible();
+  await sim.getByRole("button", { name: "من جديد" }).click();
+  await expect(sim.getByRole("radio", { checked: true })).toHaveCount(0);
 });

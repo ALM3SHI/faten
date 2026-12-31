@@ -1,121 +1,62 @@
 "use client";
 
 /**
- * «سماء يومك» — the top of «اليوم». The sun stands where the time is, over the
- * student's own lectures, sessions and prayers; pull it along the day to see
- * what each hour holds. At rest it says what «التالي» always said, with the
- * same actions.
+ * «سماء يومك» — the top of «اليوم»: what this moment is and what to do in it,
+ * under a sky that is really the one outside. The sun is where it is between
+ * sunrise and maghrib in Makkah, and after it the moon. It is a picture of the
+ * hour, not something to press.
  */
-import { useEffect, useMemo, type CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { FennecHome } from "@/components/fennec/home";
-import { Button } from "@/components/ds/button";
-import { NextUpBody } from "@/components/dashboard/today-view";
-import { buildAgenda, formatMinutes, nextUp, type AgendaItem, type NextUp } from "@/lib/agenda";
+import { MomentBody } from "@/components/dashboard/today-view";
+import { formatMinutes, type AgendaInput } from "@/lib/agenda";
 import { useLook } from "@/lib/look";
-import { STARS, skyAt } from "@/lib/sky";
-import { prayerTimesFor } from "@/lib/prayer-times";
-import { useAgendaInput } from "@/lib/use-study-plan";
+import { daylightOf } from "@/lib/prayer-times";
+import { STARS, lightAt, paintedMinute, skyAt } from "@/lib/sky";
+import type { Moment } from "@/lib/today";
 import { cn } from "@/lib/utils";
-import { useDayFocus } from "@/store/dayFocusStore";
-import { useCompanion } from "@/store/companionStore";
 import css from "./day-sky.module.css";
 
-const FROM = 5 * 60;
-const TO = 23 * 60 + 30;
-const place = (m: number) => Math.min(1, Math.max(0, (m - FROM) / (TO - FROM)));
-
-const nameOf = (it: AgendaItem) =>
-  it.kind === "lecture" ? it.slot.course_name || it.slot.course_code : it.kind === "task" ? it.task.title : it.kind === "exam" ? it.exam.subject : it.name;
-
-export function DaySky({ now }: { now: Date }) {
-  const input = useAgendaInput();
+export function DaySky({ now, moment, input, dayOff }: { now: Date; moment: Moment; input: AgendaInput; dayOff: boolean }) {
   const look = useLook((s) => s.look);
   const sync = useLook((s) => s.sync);
   useEffect(sync, [sync]);
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const picked = useDayFocus((s) => s.minute);
-  const pick = useDayFocus((s) => s.pick);
-  useEffect(() => () => pick(null), [pick]);
-  const minute = picked ?? nowMin;
-  useEffect(() => {
-    useCompanion.setState({ follow: picked === null ? null : 0.97 - 0.94 * place(picked) });
-    return () => {
-      useCompanion.setState({ follow: null });
-    };
-  }, [picked]);
-
-  const items = useMemo(() => buildAgenda(now, { ...input, prayers: prayerTimesFor(now, ["dhuhr", "asr", "maghrib", "isha"]) }), [now, input]);
-  const coming = useMemo(() => nextUp(now, input), [now, input]);
-
-  // what the chosen hour holds: what is on then, or the next thing after it
-  const at = useMemo(() => new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, minute), [now, minute]);
-  const then = useMemo<NextUp | null>(() => {
-    const item = items.find((i): i is NextUp["item"] => i.kind !== "prayer" && Math.max(i.end, i.start + 1) > minute);
-    return item ? { item, dayOffset: 0, date: at, now: item.start <= minute } : null;
-  }, [items, minute, at]);
-  const shown = picked === null ? coming : then;
-  const near = shown?.dayOffset === 0 ? shown.item : null;
-
-  const night = minute >= 18 * 60 + 30 || minute < 5 * 60 + 40;
+  const minute = now.getHours() * 60 + now.getMinutes();
+  const light = daylightOf(now);
+  const { moon, way } = lightAt(minute, light);
+  const ends = moon ? [["المغرب", light.maghrib], ["الشروق", light.sunrise]] as const : [["الشروق", light.sunrise], ["المغرب", light.maghrib]] as const;
 
   return (
-    <div className={css.frame}>
-    <section data-stage aria-labelledby="next-title" className={cn(css.sky, "rounded-dialog shadow-card")} style={skyAt(Math.min(TO, Math.max(FROM, minute)), look)}>
-      <svg className={css.stars} viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden>
+    <section data-stage aria-labelledby="next-title" className={cn(css.sky, "rounded-dialog shadow-card")} style={{ ...skyAt(paintedMinute(minute, light), look), "--way": way } as CSSProperties}>
+      <svg className={css.stars} viewBox="0 0 1000 300" preserveAspectRatio="xMidYMin slice" aria-hidden>
         {STARS.map((s, i) => (
           <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#fff" opacity={s.o} />
         ))}
       </svg>
 
       <div className={css.words}>
-        <NextUpBody next={shown} now={picked === null ? now : at} today={now} input={input} picked={picked !== null} />
-        {picked !== null && (
-          <p className="mt-3 flex items-center gap-3 text-small font-semibold">
-            <span className="nums rounded-full bg-white/20 px-3 py-1">{formatMinutes(minute)}</span>
-            <Button variant="bare" onClick={() => pick(null)} className="min-h-9 rounded-control font-bold underline underline-offset-4">
-              ارجع للحين
-            </Button>
-          </p>
-        )}
+        <MomentBody moment={moment} now={now} input={input} dayOff={dayOff} />
       </div>
 
-      <div className={css.arc} aria-hidden>
-        <svg className={css.path} viewBox="0 0 100 100" preserveAspectRatio="none">
-          <path d="M97 100Q50 -100 3 100" />
-        </svg>
-        {items.map((it, i) => (
-          <i
-            key={`${it.kind}${it.start}${i}`}
-            className={css.mark}
-            data-kind={it.kind}
-            data-past={Math.max(it.end, it.start) < minute ? "" : undefined}
-            data-near={it === near || (near && it.kind === near.kind && it.start === near.start) ? "" : undefined}
-            style={{ "--k": place(it.start) } as CSSProperties}
-          />
+      <div className={css.ground} aria-hidden>
+        <div className={css.arc}>
+          <svg className={css.path} viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path d="M96 100Q50 -100 4 100" />
+          </svg>
+          <i className={css.sun} data-moon={moon ? "" : undefined} />
+        </div>
+        {/* the land is painted (public/look): the sun comes up from behind it, and after dark its lamps are lit */}
+        <div className={css.land} />
+        {moon && <i className={css.lamps} />}
+        {ends.map(([name, at], i) => (
+          <span key={name} className={cn(css.end, "nums")} data-end={i}>
+            {name} {formatMinutes(at)}
+          </span>
         ))}
-        <i className={css.sun} data-moon={night ? "" : undefined} style={{ "--k": place(minute) } as CSSProperties} />
+        <div className="sadu absolute inset-x-0 bottom-0 z-[5]" />
+        {/* فطن lives here */}
+        <FennecHome from={0.4} to={0.58} className={css.floor} />
       </div>
-
-      {/* the land is painted (public/look); the sun comes up from behind it, and after dark its lamps are lit */}
-      <div className={css.land} aria-hidden />
-      {night && <i className={css.lamps} aria-hidden />}
-      <div className="sadu absolute inset-x-0 bottom-0 z-[5]" aria-hidden />
-
-      <input
-        type="range"
-        min={FROM}
-        max={TO}
-        step={5}
-        value={Math.min(TO, Math.max(FROM, minute))}
-        aria-label="حرّك الشمس على يومك"
-        aria-valuetext={[formatMinutes(minute), then && `${then.now ? "الحين" : "الجاي"} ${nameOf(then.item)}`].filter(Boolean).join("، ")}
-        onChange={(e) => pick(Number(e.target.value))}
-        className={css.scrub}
-      />
-
-      {/* فطن lives here; pull the sun and he runs along under it */}
-      <FennecHome from={0.08} to={0.4} className={css.floor} />
     </section>
-    </div>
   );
 }

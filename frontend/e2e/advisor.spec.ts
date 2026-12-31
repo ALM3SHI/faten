@@ -15,9 +15,8 @@ test("advisor: set goals, get a grounded plan, compare paths, check a schedule",
   await expect(first.getByText("إعادة مقرر لم تجتزه بعد")).toBeHidden();
   await first.locator("summary").click();
   await expect(first.getByText("إعادة مقرر لم تجتزه بعد")).toBeVisible();
-  // the exact GPA what-if answers a press
-  await page.getByRole("radio", { name: "A+", exact: true }).click();
-  await expect(page.getByText("2.29")).toBeVisible();
+  // the GPA what-if is one page for the whole app
+  await expect(page.getByRole("link", { name: /جرّب درجاتك/ })).toHaveAttribute("href", /\/gpa\/?$/);
 
   await page.getByRole("tab", { name: "وضعك" }).click();
   // GPA 1.62 with no published program threshold → warning status is not claimed either way.

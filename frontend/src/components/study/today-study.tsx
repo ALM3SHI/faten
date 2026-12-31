@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { GraduationCap, MessageCircleQuestion, RotateCcw, Trophy } from "lucide-react";
 import { Button } from "@/components/ds/button";
 import { minutesLabel } from "@/lib/exams";
+import { reviewQueue } from "@/lib/review-queue";
 import type { StudyPick } from "@/lib/study-today";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +12,7 @@ import { cn } from "@/lib/utils";
 export function TodayStudy({ picks, exam, onPack }: { picks: StudyPick[]; exam: string | null; onPack: (id: string) => void }) {
   const router = useRouter();
   const go = (p: StudyPick) => {
+    reviewQueue.set(p.then ?? []);
     if (p.href) return router.push(p.href);
     if (p.pack) return onPack(p.pack);
     document.getElementById("study-file")?.click();

@@ -14,7 +14,8 @@ import { useAuth } from "@/components/auth-provider";
 import { buildCreditsResolver } from "@/lib/transcript-utils";
 import { NON_GPA_GRADES } from "@/lib/grade-scale";
 import { usePlanStore, type PlanTask } from "@/store/planStore";
-import type { EnrichedCourse } from "@/store/transcriptStore";
+import { useTranscriptStore, type EnrichedCourse } from "@/store/transcriptStore";
+import { usePlanHours } from "@/lib/use-graduation";
 import {
   classifyError,
   type AgenticAction,
@@ -37,6 +38,9 @@ export function useDashboardAnalytics({
 }) {
   const { user, loading: authLoading } = useAuth();
   const hydrated = useHydrated();
+  // the hours the record says were passed; a sum of the courses would count the failed ones
+  const passed = useTranscriptStore((s) => s.earnedHours) ?? earnedHours;
+  const planHours = usePlanHours();
 
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
@@ -100,7 +104,8 @@ export function useDashboardAnalytics({
       .post("/api/analytics/dashboard", {
         current_gpa: currentGpa,
         target_gpa: targetGpa > 0 ? targetGpa : 0,
-        earned_hours: earnedHours,
+        earned_hours: passed,
+        plan_hours: planHours,
         completed_courses: payloadCourses,
         current_courses: payloadCurrent,
       })
@@ -120,7 +125,7 @@ export function useDashboardAnalytics({
     return () => {
       cancelled = true;
     };
-  }, [hydrated, authLoading, user, currentGpa, targetGpa, earnedHours, completedCourses, currentCourses]);
+  }, [hydrated, authLoading, user, currentGpa, targetGpa, passed, planHours, completedCourses, currentCourses]);
 
   useInterventionDispatch(analyticsData?.agentic_action);
 

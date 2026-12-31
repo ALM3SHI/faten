@@ -1,16 +1,18 @@
 "use client";
 
-import { useMemo } from "react";
 import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
 import { buttonClass } from "@/components/ds/button";
 import { PageHeader } from "@/components/ds/layout";
 import { EmptyState } from "@/components/ds/states";
 import { List, ListRow, Pill } from "@/components/ds/surface";
+import { PageIcon } from "@/components/look/page-icon";
 import { SectionTabs } from "@/components/section-tabs";
 import { courseHref, courseKey, examsOf } from "@/lib/courses";
 import { dayKey, daysBetween, upcomingExams, whenLabel } from "@/lib/exams";
 import { lectureWhen, nextLecture } from "@/lib/today";
+import { useClock } from "@/lib/use-now";
 import { useCourses } from "@/lib/use-courses";
 import { useExamsStore } from "@/store/examsStore";
 import { count } from "@/lib/format-date";
@@ -20,7 +22,7 @@ export function CourseList() {
   const courses = useCourses();
   const exams = useExamsStore((s) => s.exams);
   const absences = useAttendanceRows();
-  const now = useMemo(() => new Date(), []);
+  const now = useClock();
   const today = dayKey(now);
   const current = courses.filter((c) => c.current);
   const taken = courses.filter((c) => !c.current);
@@ -33,11 +35,11 @@ export function CourseList() {
         <EmptyState
           mood="listen"
           title="ما عندنا مواد لهذا الفصل"
-          text="ارفع جدولك أو سجلك الأكاديمي مرة وحدة، وتطلع موادك هنا."
+          text="أضف جدولك مرة وحدة، وتطلع موادك هنا."
           action={
             <span className="flex flex-wrap justify-center gap-2">
-              <Link href="/schedule" prefetch={false} className={buttonClass({ variant: "primary" })}>ارفع الجدول</Link>
-              <Link href="/transcript" prefetch={false} className={buttonClass()}>ارفع السجل</Link>
+              <Link href="/schedule" prefetch={false} className={buttonClass({ variant: "primary" })}>أضف جدولك</Link>
+              <Link href="/transcript" prefetch={false} className={buttonClass()}>عندي سجل أكاديمي</Link>
             </span>
           }
         />
@@ -71,6 +73,14 @@ export function CourseList() {
           })}
         </ul>
       )}
+      <Link href="/community" prefetch={false} className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 motion-fast transition-colors hover:border-line-strong focus-ring">
+        <PageIcon href="/community" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">تقييمات المواد</span>
+          <span className="block text-small text-ink-muted">وش قالوا عنها اللي درسوها قبلك</span>
+        </span>
+        <ChevronLeft className="size-4 shrink-0 text-ink-muted" aria-hidden />
+      </Link>
       {taken.length > 0 && (
         <details className="rounded-card border border-line p-4">
           <summary className="cursor-pointer font-bold text-small">مواد خلّصتها ({taken.length})</summary>

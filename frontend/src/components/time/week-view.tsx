@@ -5,31 +5,27 @@
  * timetable, exams and absences on one page (it used to be two: «وقتي»
  * and «خطة المذاكرة»; /plan now opens this page).
  *
- *   • The week strip: one column per day; its height is the day's load —
- *     lectures in grey, then each study session in its course colour,
- *     solid when done and striped while still ahead. Tapping a column
- *     opens that day. This is the page's one bold element.
- *   • The day: lectures, exams and prayer times as quiet context around the
- *     study sessions (tick done · start a focus session · why this session ·
- *     edit · delete) and the dated appointments of that day.
+ *   • The week strip: seven days side by side on one clock, so what is seen
+ *     is where the free time is. Lectures quiet, study in the brand colour
+ *     (full when done), an exam impossible to miss. A day opens under it.
+ *   • The day (day-list.tsx, the same list as «اليوم»): its lectures, exams,
+ *     sessions, prayers and free time, and what still needs an hour.
  *   • Beside it: study time per course (a course with no session stands
  *     out), the registered appointments, and how the plan was built
  *     (the AI's overview + the preferences it used, editable here).
  *
- * Lectures carry the «غبت» toggle and the room link; the next exam sits
- * above the week; the detail pages (timetable, exams, absences, focus)
- * are listed at the end.
+ * Lectures carry the «غبت» toggle and the room link; the detail pages
+ * (timetable, exams, absences, focus) are listed at the top on phones.
  *
  * Generation, editing and conflict checks are the same as before
  * (store/planStore.ts, lib/plan-task-conflicts.ts); only the page changed.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { CourseLink } from "@/components/course/course-link";
 import { Button } from "@/components/ds/button";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, CalendarPlus, Check, ChevronDown, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { AlertCircle, CalendarPlus, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,41 +34,43 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { FennecHome } from "@/components/fennec/home";
-import { LectureAbsence, NextExam, QuickTools, RoomLink } from "@/components/time/parts";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { StartButton } from "@/components/plan/start-button";
+import { DayList } from "@/components/time/day-list";
+import { QuickTools } from "@/components/time/parts";
+import { WeekStrip } from "@/components/time/week-strip";
 import dynamic from "next/dynamic";
 import { useLatch } from "@/lib/use-latch";
 
 // Loads the first time «تفضيلات الخطة» opens, not with the week.
 const StudySessionDialog = dynamic(() => import("@/components/plan/StudySessionDialog").then((m) => m.StudySessionDialog), { ssr: false });
+const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
+const BuildPanel = dynamic(() => import("@/components/time/build-week").then((m) => m.BuildPanel), { ssr: false });
+const Building = dynamic(() => import("@/components/time/build-week").then((m) => m.Building), { ssr: false });
+const MissedDialog = dynamic(() => import("@/components/time/missed-dialog").then((m) => m.MissedDialog), { ssr: false });
 const SmartPreferencesModal = dynamic(() => import("@/components/profile/SmartPreferencesModal").then((m) => m.SmartPreferencesModal), { ssr: false });
 import { strategyLabelAr } from "@/components/profile/preferenceOptions";
 import { AR_WEEKDAYS } from "@/lib/academic-term";
-import { buildAgenda, formatClock, formatMinutes, weekDates, type AgendaItem } from "@/lib/agenda";
-import { dayKey, EXAM_TYPE_LABELS } from "@/lib/exams";
+import { buildAgenda, formatClock, isAppointment, isOpen, weekDates, type AgendaItem } from "@/lib/agenda";
+import { dayKey } from "@/lib/exams";
+import { useNow } from "@/lib/use-now";
 import { validatePlanTaskPlacement } from "@/lib/plan-task-conflicts";
-import { courseColors, courseShares, minutesShort, weekPlan } from "@/lib/plan-week";
+import { courseShares, weekPlan } from "@/lib/plan-week";
+import { lengthInWords, missedSessions } from "@/lib/due";
+import { count } from "@/lib/format-date";
 import { prayerTimesFor } from "@/lib/prayer-times";
 import { reviewsOf } from "@/lib/study-plan";
-import { toggleSession } from "@/lib/study-session";
 import { DAY_OFF_INDEX, useAgendaInput } from "@/lib/use-study-plan";
 import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
+import { parseDay } from "@/lib/day";
 import { cn } from "@/lib/utils";
 import { usePlanStore, taskKey, type GeneratePlanPayload, type PlanTask } from "@/store/planStore";
 import { useProfileStore } from "@/store/profileStore";
 import { useScheduleStore } from "@/store/scheduleStore";
+import { termCourses } from "@/lib/courses";
 import { useTranscriptStore } from "@/store/transcriptStore";
 
-const SHORT_DAYS = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
 const PEAK_LABEL: Record<string, string> = { morning: "الصباح", afternoon: "العصر والمساء", night: "الليل" };
 const TYPE_LABEL: Record<string, string> = { study: "مذاكرة", exam: "اختبار", quiz: "كويز", assignment: "واجب", project: "مشروع", other: "موعد" };
-const PRIORITY_LABEL: Record<string, string> = { high: "أولوية عالية", medium: "", low: "خفيفة" };
-const BUILD_STEPS = ["أقرأ جدولك ومواد الفصل…", "أبحث عن الفراغات بين محاضراتك…", "أوزّع الجلسات على وقت نشاطك…", "أتأكد إن ما فيه تعارض…"];
-
-/** Stripes mark study still ahead, so "done" never depends on colour alone. */
-const AHEAD = "repeating-linear-gradient(135deg, rgba(255,255,255,0.55) 0 3px, transparent 3px 7px)";
 
 export function WeekView() {
   const mounted = useHydrated();
@@ -102,16 +100,21 @@ function WithDay() {
 
 function PlanReady({ initialDay }: { initialDay: number | null }) {
   const router = useRouter();
-  const now = useMemo(() => new Date(), []);
-  const days = useMemo(() => weekDates(now), [now]);
+  const clock = useNow();
+  const now = useMemo(() => clock ?? new Date(), [clock]);
+  const today = dayKey(now);
+  // the week changes only with the day
+  const days = useMemo(() => weekDates(parseDay(today)), [today]);
   const [selected, setSelected] = useState(initialDay ?? now.getDay());
 
   // ── stores ──────────────────────────────────────────────────────────
-  const currentCourses = useTranscriptStore((s) => s.currentCourses);
+  const registered = useTranscriptStore((s) => s.currentCourses);
   const hasGradedRecord = useTranscriptStore((s) => s.completedCourses.length > 0);
   const studentName = useTranscriptStore((s) => s.name || s.nameEn);
   const recordGpa = useTranscriptStore((s) => s.gpa);
   const schedule = useScheduleStore((s) => s.schedule);
+  // a timetable alone is enough: its courses are this term's
+  const currentCourses = useMemo(() => termCourses(schedule, registered), [schedule, registered]);
   const basic = useProfileStore((s) => s.basic);
   const goals = useProfileStore((s) => s.goals);
   const preferences = useProfileStore((s) => s.preferences);
@@ -132,6 +135,8 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
   const [deleteTarget, setDeleteTarget] = useState<{ key: string; title: string } | null>(null);
   const [confirmRebuild, setConfirmRebuild] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [missedOpen, setMissedOpen] = useState(false);
+  const missedMounted = useLatch(missedOpen);
   const prefsMounted = useLatch(prefsOpen);
   const dialogMounted = useLatch(dialog !== null);
 
@@ -140,14 +145,12 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
   const input = useAgendaInput();
   const reviews = useMemo(() => reviewsOf(input.reviews, days), [input.reviews, days]);
   const week = useMemo(() => weekPlan(days, input), [days, input]);
-  const colors = useMemo(
-    () => courseColors([...currentCourses.map((c) => c.code), ...tasks.map((t) => t.courseCode), ...schedule.map((s) => s.course_code)]),
-    [currentCourses, tasks, schedule],
-  );
+  // today's own are in the day's list, where they can still be done
+  const missed = useMemo(() => missedSessions(now, input).filter((d) => d.date !== today).length, [now, input, today]);
   const courses = useMemo(() => currentCourses.map((c) => ({ code: c.code, name: c.nameAr || c.nameEn || c.code })), [currentCourses]);
   const shares = useMemo(() => courseShares(courses, tasks, completed, reviews), [courses, tasks, completed, reviews]);
   const appointments = useMemo(
-    () => tasks.filter((t) => !!t.targetDate).sort((a, b) => (a.targetDate! + a.suggestedTime).localeCompare(b.targetDate! + b.suggestedTime)),
+    () => tasks.filter(isAppointment).sort((a, b) => (a.targetDate! + a.suggestedTime).localeCompare(b.targetDate! + b.suggestedTime)),
     [tasks],
   );
 
@@ -235,7 +238,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
       <header className="relative flex flex-wrap items-end justify-between gap-4">
         {/* his place: between the title and the buttons on a wide window, beside the buttons on a phone */}
         <div className="pointer-events-none absolute inset-x-0 -bottom-6 hidden lg:block"><FennecHome from={0.34} to={0.5} /></div>
-        <div className="pointer-events-none absolute inset-x-0 -bottom-6 sm:hidden"><FennecHome from={0.02} to={0.14} /></div>
+        <div className="pointer-events-none absolute inset-x-0 -bottom-6 sm:hidden"><FennecHome from={0.12} to={0.14} /></div>
         <div className="min-w-0">
           <PageTitle />
           {/* Before the first plan the build panel explains the page; no need to say it twice. */}
@@ -243,15 +246,20 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
             <div className="mt-2 text-body text-ink-muted">
               {totals.sessions > 0 ? (
                 <>
-                  <p>
-                    أنجزت <b className="text-ink">{totals.done}</b> من <b className="text-ink">{totals.sessions}</b> جلسات هذا الأسبوع، {minutesShort(totals.doneMin)} من {minutesShort(totals.min)}
+                  <p className="nums">
+                    أنجزت <b className="text-ink">{totals.done}</b> من <b className="text-ink">{totals.sessions}</b> جلسات هذا الأسبوع، {totals.doneMin > 0 && `${lengthInWords(totals.doneMin)} من `}{lengthInWords(totals.min)}
                   </p>
                   <span className="mt-2 block h-2 w-64 max-w-full overflow-hidden rounded-full bg-surface-sunken" aria-hidden>
                     <span className="block h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${(totals.done / totals.sessions) * 100}%` }} />
                   </span>
+                  {missed > 0 && (
+                    <Button variant="bare" type="button" onClick={() => setMissedOpen(true)} className="focus-ring tap-area mt-2 rounded-control text-small font-bold text-warning-ink hover:underline">
+                      فاتتك {missed === 1 ? "جلسة" : count(missed, "جلسة", "جلسات", "جلستين")}، رتّبها
+                    </Button>
+                  )}
                 </>
               ) : (
- "ما فيه جلسات هذا الأسبوع. أضف جلسة أو أعد بناء الأسبوع."
+                "ما فيه جلسات هذا الأسبوع. أضف جلسة أو أعد بناء الأسبوع."
               )}
             </div>
           )}
@@ -288,8 +296,6 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
 
       <QuickTools />
 
-      <NextExam today={dayKey(now)} />
-
       {isGenerating ? (
         <Building />
       ) : (
@@ -311,7 +317,6 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
       <WeekStrip
         days={days}
         week={week}
-        colors={colors}
         selected={selected}
         today={now.getDay()}
         dayOff={dayOffIdx}
@@ -321,14 +326,10 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
         <DayView
           date={date}
-          today={dayKey(now)}
-          isToday={dayKey(date) === dayKey(now)}
+          now={now}
           isDayOff={selected === dayOffIdx}
           summary={plan?.dailySummary?.find((d) => d.day?.includes(AR_WEEKDAYS[selected]))?.summary}
           items={dayItems}
-          colors={colors}
-          hasPlan={!!plan}
-          onToggle={toggleSession}
           onEdit={edit}
           onDelete={askDelete}
           onAdd={() => setDialog({ mode: "add", prefill: { suggestedDay: AR_WEEKDAYS[selected] } })}
@@ -338,13 +339,12 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
           {plan && (
             <CourseBalance
               shares={shares}
-              colors={colors}
               onAdd={(code) => setDialog({ mode: "add", prefill: { courseCode: code } })}
             />
           )}
           <Appointments
             items={appointments}
-            today={dayKey(now)}
+            today={today}
             onAdd={() => setDialog({ mode: "add" })}
             onEdit={edit}
             onDelete={askDelete}
@@ -396,6 +396,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
         confirmLabel="أعد البناء"
         onConfirm={() => void build()}
       />
+      {missedMounted && <MissedDialog open={missedOpen} onOpenChange={setMissedOpen} />}
       {prefsMounted && (
         <SmartPreferencesModal
           isOpen={prefsOpen}
@@ -425,7 +426,7 @@ function AddMenu({ onSession, onAppointment, onGo }: { onSession: () => void; on
       <DropdownMenuContent align="end" className="min-w-[240px] p-1.5">
         <DropdownMenuItem onClick={onSession} className="px-2.5 py-2 text-small font-semibold">جلسة مذاكرة</DropdownMenuItem>
         <DropdownMenuItem onClick={onAppointment} className="px-2.5 py-2 text-small font-semibold">موعد بتاريخه (تسليم، كويز…)</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onGo("/exams")} className="px-2.5 py-2 text-small font-semibold">اختبار</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onGo("/exams?add=1")} className="px-2.5 py-2 text-small font-semibold">اختبار</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => onGo("/schedule")} className="px-2.5 py-2 text-small font-semibold">رفع الجدول الدراسي</DropdownMenuItem>
         <DropdownMenuItem onClick={() => onGo("/pomodoro")} className="px-2.5 py-2 text-small font-semibold">جلسة تركيز حرّة</DropdownMenuItem>
@@ -435,360 +436,51 @@ function AddMenu({ onSession, onAppointment, onGo }: { onSession: () => void; on
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-//  The week strip
-// ═══════════════════════════════════════════════════════════════════════
-
-export function WeekStrip({
-  days,
-  week,
-  colors,
-  selected,
-  today,
-  dayOff,
-  onSelect,
-  compact = false,
-  title,
-}: {
-  days: Date[];
-  week: ReturnType<typeof weekPlan>;
-  colors: Record<string, string>;
-  selected: number;
-  today: number;
-  dayOff: number;
-  onSelect: (i: number) => void;
-  /** Small version for «اليوم»: shorter columns, no legend, days open «وقتي». */
-  compact?: boolean;
-  title?: string;
-}) {
-  // One scale for the whole week, so the columns compare honestly.
-  const scale = Math.max(180, ...week.map((d) => d.load.lectureMin + d.load.studyMin));
-  const monthLabel = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { month: "long" }).format(days[6]);
-
-  return (
-    <section aria-labelledby="week-strip-title" className={cn("rounded-card border border-line", compact ? "p-3 md:p-4" : "p-4 md:p-6")}>
-      <div className={cn("flex items-baseline justify-between gap-3", compact ? "mb-2 px-1" : "mb-4")}>
-        <h2 id="week-strip-title" className="font-bold">
-          {title ?? `أسبوعك ${days[0].getDate()}–${days[6].getDate()} ${monthLabel}`}
-        </h2>
-        {!compact && <Legend />}
-      </div>
-      <div role={compact ? "group" : "tablist"} aria-label="أيام الأسبوع" className={cn("grid grid-cols-7", compact ? "gap-1" : "gap-1.5 md:gap-3")}>
-        {days.map((d, i) => {
-          const { lectureMin, sessions, studyMin, doneMin } = week[i].load;
-          const on = i === selected;
-          const isToday = i === today;
-          const label = [
-            `${AR_WEEKDAYS[i]} ${d.getDate()}`,
-            isToday ? "اليوم" : null,
-            i === dayOff ? "يوم راحتك" : null,
-            lectureMin ? `محاضرات ${minutesShort(lectureMin)}` : null,
-            studyMin ? `مذاكرة ${minutesShort(studyMin)}، أنجزت ${minutesShort(doneMin)}` : "بدون مذاكرة",
-          ]
-            .filter(Boolean)
-            .join("، ");
-          return (
-            <Button variant="bare"
-              key={i}
-              type="button"
-              role={compact ? undefined : "tab"}
-              aria-selected={compact ? undefined : on}
-              onClick={() => onSelect(i)}
-              className={cn(
- "group flex flex-col items-stretch gap-2 rounded-card p-1.5 md:p-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand",
-                on ? "bg-surface-sunken" : "hover:bg-surface-sunken",
-              )}
-            >
-              {/* The full description is the button's name; the compact visuals
-                  below are hidden from assistive tech so the two never disagree. */}
-              <span className="sr-only">{label}</span>
-              <span aria-hidden className={cn("-mx-1.5 h-4 whitespace-nowrap text-center text-caption font-bold", studyMin ? "text-ink" : "text-ink-muted")}>
-                {studyMin ? minutesShort(studyMin) : i === dayOff ? "راحة" : ""}
-              </span>
-              <span
-                className={cn("relative flex flex-col-reverse rounded-control bg-surface-sunken overflow-hidden", compact ? "h-14 md:h-16" : "h-28 md:h-36")}
-                aria-hidden
-              >
-                {lectureMin > 0 && <span className="block bg-info-line" style={{ height: `${(lectureMin / scale) * 100}%` }} />}
-                {sessions.map((s) => (
-                  <span
-                    key={s.key}
-                    className="block border-t border-surface motion-safe:transition-[height] motion-safe:duration-500"
-                    style={{
-                      height: `${(s.min / scale) * 100}%`,
-                      backgroundColor: colors[s.code] ?? "#6d5ae6",
-                      backgroundImage: s.done ? undefined : AHEAD,
-                      opacity: s.done ? 1 : 0.55,
-                    }}
-                  />
-                ))}
-              </span>
-              <span aria-hidden className="flex flex-col items-center leading-tight">
-                <span className={cn("text-caption", on ? "font-bold" : "text-ink-muted")}>{SHORT_DAYS[i]}</span>
-                <span className={cn("text-subheading font-bold", isToday && "text-info-ink")}>{d.getDate()}</span>
-                <span className={cn("w-1 h-1 rounded-full", isToday ? "bg-brand" : "bg-transparent")} />
-              </span>
-            </Button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-function Legend() {
-  return (
-    <ul className="hidden sm:flex items-center gap-4 text-caption text-ink-muted">
-      <li className="flex items-center gap-1.5">
-        <span className="size-3 rounded-sm bg-info-line" aria-hidden /> محاضرات
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span className="w-3 h-3 rounded-sm bg-brand" aria-hidden /> مذاكرة أنجزتها
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span className="w-3 h-3 rounded-sm bg-brand opacity-55" style={{ backgroundImage: AHEAD }} aria-hidden /> باقية
-      </li>
-    </ul>
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════════════
 //  The day
 // ═══════════════════════════════════════════════════════════════════════
 
 function DayView({
   date,
-  today,
-  isToday,
+  now,
   isDayOff,
   summary,
   items,
-  colors,
-  hasPlan,
-  onToggle,
   onEdit,
   onDelete,
   onAdd,
 }: {
   date: Date;
-  today: string;
-  isToday: boolean;
+  now: Date;
   isDayOff: boolean;
   summary?: string;
   items: AgendaItem[];
-  colors: Record<string, string>;
-  hasPlan: boolean;
-  onToggle: (key: string) => void;
   onEdit: (task: PlanTask) => void;
   onDelete: (task: PlanTask) => void;
   onAdd: () => void;
 }) {
   const title = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { weekday: "long", day: "numeric", month: "long" }).format(date);
-  const studyCount = items.filter((i) => i.kind === "task" && !i.task.targetDate).length;
+  const timed = items.some((i) => !isOpen(i));
 
   return (
-    <section aria-labelledby="day-title" className="space-y-4 min-w-0">
+    <section aria-labelledby="day-title" className="min-w-0 space-y-3">
       <div>
         <h2 id="day-title" className="text-heading font-bold">
           {title}
-          {isToday && <span className="ms-2 align-middle text-caption font-bold px-2 py-0.5 rounded-full bg-info-soft text-info-ink">اليوم</span>}
+          {dayKey(date) === dayKey(now) && <span className="ms-2 rounded-full bg-info-soft px-2 py-0.5 align-middle text-caption font-bold text-info-ink">اليوم</span>}
         </h2>
-        {summary && <p className="text-small text-ink-muted leading-7 mt-1">{summary}</p>}
+        {summary && <p className="mt-1 text-small text-ink-muted">{summary}</p>}
       </div>
 
-      {items.length === 0 ? (
-        <EmptyDay isDayOff={isDayOff} hasPlan={hasPlan} onAdd={onAdd} />
-      ) : (
-        <ol className="rounded-card border border-line bg-surface px-4 shadow-card">
-          {items.map((it, i) => (
-            <li key={`${it.kind}-${it.start}-${i}`} className={it.kind === "prayer" ? undefined : "border-t border-line py-3.5 first:border-t-0"}>
-              <DayItem item={it} date={dayKey(date)} today={today} colors={colors} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete} />
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {items.length > 0 && studyCount === 0 && hasPlan && !isDayOff && (
-        <Button variant="bare" type="button" onClick={onAdd} className="tap-area text-small font-bold text-info-ink inline-flex items-center gap-1">
-          <Plus className="w-4 h-4" aria-hidden /> أضف جلسة لهذا اليوم
-        </Button>
+      {items.length > 0 && <DayList date={date} now={now} items={items} manage={{ onEdit, onDelete, onNew: onAdd }} className="rounded-card border border-line bg-surface px-4 pt-1 pb-3 shadow-card" />}
+      {!timed && (
+        <div className="space-y-2 rounded-card border border-dashed border-line-strong px-5 py-6 text-center">
+          <p className="text-body font-bold">{isDayOff ? "يوم راحتك، ما فيه شي له وقت." : "يوم فاضي من المحاضرات والمذاكرة."}</p>
+          <Button variant="bare" onClick={onAdd} className="tap-area inline-flex items-center gap-1 rounded-control text-small font-bold text-info-ink">
+            <Plus className="size-4" aria-hidden /> أضف جلسة
+          </Button>
+        </div>
       )}
     </section>
-  );
-}
-
-function EmptyDay({ isDayOff, hasPlan, onAdd }: { isDayOff: boolean; hasPlan: boolean; onAdd: () => void }) {
-  return (
-    <div className="rounded-card border border-dashed border-line-strong px-6 py-10 text-center space-y-3">
-      <p className="font-bold">{isDayOff ? "يوم راحتك — ما فيه شي مجدول." : "يوم فاضي من المحاضرات والمذاكرة."}</p>
-      {hasPlan && (
-        <Button variant="bare" type="button" onClick={onAdd} className="tap-area text-small font-bold text-info-ink inline-flex items-center gap-1">
-          <Plus className="w-4 h-4" aria-hidden /> أضف جلسة
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function Clock({ start }: { start: number }) {
-  return <span className="nums w-16 shrink-0 pt-0.5 text-small font-semibold">{formatMinutes(start)}</span>;
-}
-
-function DayItem({
-  item,
-  date,
-  today,
-  colors,
-  onToggle,
-  onEdit,
-  onDelete,
-}: {
-  item: AgendaItem;
-  date: string;
-  today: string;
-  colors: Record<string, string>;
-  onToggle: (key: string) => void;
-  onEdit: (task: PlanTask) => void;
-  onDelete: (task: PlanTask) => void;
-}) {
-  if (item.kind === "prayer") {
-    return (
-      <div role="separator" aria-label={`${item.name} ${formatClock(item.time)}`} className="flex items-center gap-3 pb-2.5 text-caption text-ink-muted">
-        <span className="nums w-16 shrink-0">{formatClock(item.time)}</span>
-        {item.name}
-      </div>
-    );
-  }
-  if (item.kind === "lecture") {
-    const now = new Date();
-    return (
-      <div className="flex gap-3">
-        <Clock start={item.start} />
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0 text-small leading-6 text-ink-muted">
-              محاضرة{" "}
-              <span className="text-body font-bold text-ink">
-                <CourseLink code={item.slot.course_code}>{item.slot.course_name || item.slot.course_code}</CourseLink>
-              </span>{" "}
-              حتى {formatMinutes(item.end)}
-              {item.slot.room ? `، قاعة ${item.slot.room}` : ""}
-            </p>
-            <RoomLink room={item.slot.room} className="size-9" />
-          </div>
-          <LectureAbsence code={item.slot.course_code} date={date} today={today} begun={date !== today || item.start <= now.getHours() * 60 + now.getMinutes()} />
-        </div>
-      </div>
-    );
-  }
-  if (item.kind === "exam") {
-    return (
-      <div className="flex gap-3">
-        <Clock start={item.start} />
-        <p className="min-w-0 flex-1 text-body font-bold text-warning-ink">
-          {EXAM_TYPE_LABELS[item.exam.exam_type] ?? "اختبار"} {item.exam.subject}
-        </p>
-      </div>
-    );
-  }
-  if (item.task.targetDate) {
-    return (
-      <div className="flex gap-3">
-        <Clock start={item.start} />
-        <p className="min-w-0 flex-1 text-body">
-          <span className="text-ink-muted">{TYPE_LABEL[item.task.taskType ?? "other"] ?? "موعد"} </span>
-          <span className="font-bold">{item.task.title}</span>
-        </p>
-      </div>
-    );
-  }
-  return <SessionCard task={item.task} taskKey={item.key} done={item.done} start={item.start} end={item.end} color={colors[item.task.courseCode] ?? "#6d5ae6"} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete} />;
-}
-
-function SessionCard({
-  task,
-  taskKey: key,
-  done,
-  start,
-  end,
-  color,
-  onToggle,
-  onEdit,
-  onDelete,
-}: {
-  task: PlanTask;
-  taskKey: string;
-  done: boolean;
-  start: number;
-  end: number;
-  color: string;
-  onToggle: (key: string) => void;
-  onEdit: (task: PlanTask) => void;
-  onDelete: (task: PlanTask) => void;
-}) {
-  const [why, setWhy] = useState(false);
-  const priority = PRIORITY_LABEL[task.priority];
-  return (
-    <div className="flex gap-3">
-      <Clock start={start} />
-      <article className="min-w-0 flex-1 space-y-1">
-        <div className="flex items-start gap-3">
-          <Button variant="bare"
-            type="button"
-            onClick={() => onToggle(key)}
-            aria-pressed={done}
-            aria-label={done ? `إلغاء إنجاز ${task.title}` : `تم: ${task.title}`}
-            className="tap-area mt-0.5 w-7 h-7 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors"
-            style={{ borderColor: color, backgroundColor: done ? color : "transparent" }}
-          >
-            {done && <Check className="w-4 h-4 text-white" strokeWidth={3} aria-hidden />}
-          </Button>
-          <div className="flex-1 min-w-0">
-            <h3 className={cn("font-bold leading-6", done && "line-through text-ink-muted")}>{task.title}</h3>
-            <p className="text-small text-ink-muted mt-0.5 flex flex-wrap items-center gap-x-2">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} aria-hidden />
-                <CourseLink code={task.courseCode}>{task.courseName || task.courseCode}</CourseLink>
-              </span>
-              <span>
-                {task.durationMinutes} دقيقة، حتى {formatMinutes(end)}
-              </span>
-              {priority && <span className={task.priority === "high" ? "font-bold text-danger-ink" : ""}>{priority}</span>}
-            </p>
-          </div>
-          {!done && (
-            <StartButton
-              variant="primary"
-              size="sm"
-              task={task}
-              sessionKey={key}
-              className="tap-area shrink-0"
-            />
-          )}
-        </div>
-        <div className="flex items-center justify-between gap-2 ps-10">
-          {task.reason ? (
-            <Button variant="bare" type="button" onClick={() => setWhy((w) => !w)} aria-expanded={why} className="tap-area text-caption font-bold text-ink-muted hover:text-ink inline-flex items-center gap-1">
-              ليش هذي الجلسة؟
-              <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", why && "rotate-180")} aria-hidden />
-            </Button>
-          ) : (
-            <span />
-          )}
-          {/* a review moves with its exam and the week: nothing of its own to edit */}
-          {!task.review && (
-            <span className="flex items-center gap-3 lg:gap-1">
-              <Button variant="bare" type="button" onClick={() => onEdit(task)} aria-label={`تعديل ${task.title}`} className="tap-area w-8 h-8 rounded-control text-ink-muted hover:text-ink hover:bg-surface-sunken inline-flex items-center justify-center">
-                <Pencil className="w-4 h-4" aria-hidden />
-              </Button>
-              <Button variant="bare" type="button" onClick={() => onDelete(task)} aria-label={`حذف ${task.title}`} className="tap-area w-8 h-8 rounded-control text-ink-muted hover:text-danger-ink hover:bg-danger-soft inline-flex items-center justify-center">
-                <Trash2 className="w-4 h-4" aria-hidden />
-              </Button>
-            </span>
-          )}
-        </div>
-        {why && task.reason && <p className="ps-10 text-small leading-7 text-ink-muted">{task.reason}</p>}
-      </article>
-    </div>
   );
 }
 
@@ -798,11 +490,9 @@ function SessionCard({
 
 function CourseBalance({
   shares,
-  colors,
   onAdd,
 }: {
   shares: ReturnType<typeof courseShares>;
-  colors: Record<string, string>;
   onAdd: (code: string) => void;
 }) {
   const max = Math.max(60, ...shares.map((s) => s.plannedMin));
@@ -810,20 +500,15 @@ function CourseBalance({
     <section aria-labelledby="balance-title" className="rounded-card border border-line p-5 space-y-4">
       <h2 id="balance-title" className="font-bold">وقتك على المواد</h2>
       <ul className="space-y-3.5">
-        {shares.map((s) => {
-          const color = colors[s.code] ?? "#6d5ae6";
-          return (
+        {shares.map((s) => (
             <li key={s.code} className="space-y-1.5">
               <div className="flex items-center justify-between gap-3 text-small">
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} aria-hidden />
-                  <span className="font-bold truncate">
-                    <CourseLink code={s.code}>{s.name}</CourseLink>
-                  </span>
+                <span className="min-w-0 truncate font-bold">
+                  <CourseLink code={s.code}>{s.name}</CourseLink>
                 </span>
                 {s.sessions > 0 ? (
-                  <span className="text-ink-muted shrink-0">
-                    {minutesShort(s.doneMin)} من {minutesShort(s.plannedMin)}
+                  <span className="nums shrink-0 text-ink-muted">
+                    {s.doneMin ? `${lengthInWords(s.doneMin)} من ` : ""}{lengthInWords(s.plannedMin)}
                   </span>
                 ) : (
                   <span className="flex items-center gap-2 shrink-0 text-caption">
@@ -836,12 +521,11 @@ function CourseBalance({
               </div>
               {/* planned (faded) under done (solid), both from the start edge */}
               <div className="relative h-2 rounded-full bg-surface-sunken overflow-hidden" aria-hidden>
-                <div className="absolute inset-y-0 start-0 rounded-full" style={{ width: `${(s.plannedMin / max) * 100}%`, backgroundColor: color, opacity: 0.35 }} />
-                <div className="absolute inset-y-0 start-0 rounded-full" style={{ width: `${(s.doneMin / max) * 100}%`, backgroundColor: color }} />
+                <div className="absolute inset-y-0 start-0 rounded-full bg-info-line" style={{ width: `${(s.plannedMin / max) * 100}%` }} />
+                <div className="absolute inset-y-0 start-0 rounded-full bg-brand" style={{ width: `${(s.doneMin / max) * 100}%` }} />
               </div>
             </li>
-          );
-        })}
+        ))}
       </ul>
     </section>
   );
@@ -960,114 +644,6 @@ function AboutPlan({
         </div>
       </dl>
       {built && <p className="text-caption text-ink-muted">بنيتها {built}. لو غيّرت تفضيلاتك، أعد بناء الأسبوع عشان تنطبق.</p>}
-    </section>
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  Before the first plan, and while building
-// ═══════════════════════════════════════════════════════════════════════
-
-function BuildPanel({
-  hasGradedRecord,
-  courseCount,
-  hasSchedule,
-  peak,
-  focus,
-  dayOff,
-  onEditPrefs,
-  onBuild,
-}: {
-  hasGradedRecord: boolean;
-  courseCount: number;
-  hasSchedule: boolean;
-  peak: string;
-  focus: number;
-  dayOff: string | null;
-  onEditPrefs: () => void;
-  onBuild: () => void;
-}) {
-  if (courseCount === 0) {
-    return (
-      <section aria-labelledby="build-title" className="space-y-3 rounded-card bg-brand p-6 text-on-brand shadow-card md:p-8">
-        <h2 id="build-title" className="text-heading font-bold">{hasGradedRecord ? "ما فيه مواد مسجّلة في سجلك الحين" : "نحتاج مواد فصلك عشان نبني خطتك"}</h2>
-        <p className="max-w-xl text-body text-white/90">
-          {hasGradedRecord
-            ? "سجلك المرفوع مرصود بالكامل (بين فصلين أو بعد التخرج). بعد ما تسجّل مواد الفصل الجديد ارفع السجل مرة ثانية."
-            : "ارفع سجلك الأكاديمي من الملف الشخصي. منه نعرف مواد الفصل ونوزّع عليها جلسات المراجعة."}
-        </p>
-        <Link href="/profile" prefetch={false} className="inline-flex h-11 items-center rounded-control bg-white px-5 font-semibold text-brand focus-ring">
-          ارفع السجل
-        </Link>
-      </section>
-    );
-  }
-  return (
-    <section aria-labelledby="build-title" className="space-y-5 rounded-card bg-brand p-6 text-on-brand shadow-card md:p-8">
-      <div className="space-y-1.5 max-w-xl">
-        <h2 id="build-title" className="text-heading font-bold">ابنِ أسبوعك</h2>
-        <p className="text-body text-white/90">نوزّع جلسات مراجعة على فراغات جدولك في وقت نشاطك، ونبعد عن محاضراتك ويوم راحتك.</p>
-      </div>
-      <ul className="space-y-2 text-small">
-        <Check3 ok text={`${courseCount} ${courseCount === 1 ? "مادة" : courseCount <= 10 ? "مواد" : "مادة"} من سجلك هذا الفصل`} />
-        <Check3
-          ok={hasSchedule}
-          text={hasSchedule ? "جدول محاضراتك" : "جدول المحاضرات غير مرفوع — الخطة تنفع بدونه، بس أدق معه"}
-          action={!hasSchedule ? { href: "/schedule", label: "ارفعه" } : undefined}
-        />
-        <li className="flex items-center gap-2.5">
-          <Check className="w-4 h-4 shrink-0" aria-hidden />
-          <span>
-            نشاطك {peak}، جلسات {focus} دقيقة{dayOff ? `، وراحتك يوم ${dayOff}` : ""}
-          </span>
-          <Button variant="bare" type="button" onClick={onEditPrefs} className="rounded-sm font-semibold underline decoration-white/50 underline-offset-4 focus-ring">
-            غيّرها
-          </Button>
-        </li>
-      </ul>
-      <Button data-fennec="build-week" variant="bare" type="button" onClick={onBuild} className="h-12 rounded-control bg-white px-6 text-subheading font-bold text-brand hover:bg-white/90 focus-ring">
-        ابنِ خطة الأسبوع
-      </Button>
-    </section>
-  );
-}
-
-function Check3({ ok, text, action }: { ok: boolean; text: string; action?: { href: string; label: string } }) {
-  return (
-    <li className="flex items-center gap-2.5">
-      {ok ? <Check className="w-4 h-4 shrink-0" aria-hidden /> : <span className="size-4 shrink-0 rounded-full border-2 border-white/60" aria-hidden />}
-      <span className={ok ? "" : "text-white/90"}>{text}</span>
-      {action && (
-        <Link href={action.href} prefetch={false} className="rounded-sm font-semibold underline decoration-white/50 underline-offset-4 focus-ring">
-          {action.label}
-        </Link>
-      )}
-    </li>
-  );
-}
-
-function Building() {
-  const [step, setStep] = useState(0);
-  useEffect(() => {
-    const t = window.setInterval(() => setStep((i) => Math.min(BUILD_STEPS.length - 1, i + 1)), 5000);
-    return () => window.clearInterval(t);
-  }, []);
-  return (
-    <section aria-busy="true" className="space-y-4 rounded-card bg-brand p-6 text-on-brand shadow-card md:p-8">
-      <h2 className="text-heading font-bold">أبني أسبوعك</h2>
-      <ol className="space-y-2 text-small">
-        {BUILD_STEPS.map((s, i) => (
-          <li key={s} className={cn("flex items-center gap-2.5 transition-opacity", i > step && "opacity-70")}>
-            {i < step ? (
-              <Check className="w-4 h-4 shrink-0" aria-hidden />
-            ) : (
-              <span className={cn("size-4 shrink-0 rounded-full border-2 border-white/70", i === step && "bg-white/40 motion-safe:animate-pulse")} aria-hidden />
-            )}
-            <span aria-live={i === step ? "polite" : undefined}>{s}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="text-caption text-white/90">قد تاخذ حتى دقيقة.</p>
     </section>
   );
 }

@@ -5,6 +5,8 @@
  */
 
 import { AR_WEEKDAYS } from "@/lib/academic-term";
+import { teachesOn } from "@/lib/teaching-days";
+import { formatDayShort } from "@/lib/format-date";
 import { parseTimeToMinutes } from "@/lib/schedule-grid";
 import { dayKey, type Exam } from "@/lib/exams";
 import type { PrayerTime } from "@/lib/prayer-times";
@@ -14,7 +16,8 @@ import type { ScheduleSlot } from "@/store/scheduleStore";
 
 export type AgendaItem =
   | { kind: "lecture"; start: number; end: number; slot: ScheduleSlot }
-  | { kind: "task"; start: number; end: number; task: PlanTask; key: string; done: boolean }
+  /** `open`: it is for this day but at no hour yet; `start` is only a time that suits it. */
+  | { kind: "task"; start: number; end: number; task: PlanTask; key: string; done: boolean; open?: boolean }
   | { kind: "exam"; start: number; end: number; exam: Exam }
   | { kind: "prayer"; start: number; end: number; name: string; time: string };
 
@@ -29,6 +32,15 @@ export interface AgendaInput {
   prayers?: PrayerTime[];
 }
 
+/**
+ * A weekly session put in another hour of its week: a dated copy that names
+ * the one it stands for (`movedFrom`, its key in that week).
+ */
+export type MovedTask = PlanTask & { movedFrom?: string };
+
+/** Something with a date that is not study: a deadline, a quiz. A moved session has a date too, and is still a session. */
+export const isAppointment = (t: PlanTask) => isDatedEvent(t) && t.taskType !== "study";
+
 /** Sunday → Saturday of the week that contains `now` (local midnight). */
 export function weekDates(now: Date): Date[] {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
@@ -37,15 +49,21 @@ export function weekDates(now: Date): Date[] {
 
 const ORDER: Record<AgendaItem["kind"], number> = { exam: 0, lecture: 1, task: 2, prayer: 3 };
 
-/** Everything on one date, in time order, with prayer dividers in between. */
+/** Keys of the weekly sessions that stand somewhere else in their week. */
+export function movedKeys(tasks: MovedTask[]): Set<string> {
+  return new Set(tasks.flatMap((t) => (t.movedFrom ? [t.movedFrom] : [])));
+}
+
+/** Everything on one date, in time order, with prayer dividers in between; what has no hour comes last. */
 export function buildAgenda(date: Date, input: AgendaInput): AgendaItem[] {
   const weekday = AR_WEEKDAYS[date.getDay()];
   const key = dayKey(date);
   const done = new Set(input.completed);
   const week = weekOf(date);
   const items: AgendaItem[] = [];
+  const moved = movedKeys(input.tasks);
 
-  for (const slot of input.schedule) {
+  for (const slot of teachesOn(date) ? input.schedule : []) {
     if (String(slot.day ?? "").trim() !== weekday) continue;
     const start = parseTimeToMinutes(slot.start_time ?? "");
     if (start === null) continue;
@@ -59,11 +77,12 @@ export function buildAgenda(date: Date, input: AgendaInput): AgendaItem[] {
     const start = parseTimeToMinutes(task.suggestedTime ?? "");
     if (start === null) continue;
     const k = doneKey(task, week);
+    if (moved.has(k)) continue;
     items.push({ kind: "task", start, end: start + (task.durationMinutes || 0), task, key: k, done: isTaskDone(done, task, week) });
   }
 
   for (const r of input.reviews?.get(key) ?? []) {
-    items.push({ kind: "task", start: r.start, end: r.start + r.minutes, task: r.task, key: r.key, done: r.done });
+    items.push({ kind: "task", start: r.start, end: r.start + r.minutes, task: r.task, key: r.key, done: r.done, ...(r.placed || r.done ? {} : { open: true }) });
   }
 
   for (const exam of input.exams) {
@@ -72,20 +91,26 @@ export function buildAgenda(date: Date, input: AgendaInput): AgendaItem[] {
     items.push({ kind: "exam", start, end: start + (exam.duration_minutes || 0), exam });
   }
 
-  items.sort((a, b) => a.start - b.start || ORDER[a.kind] - ORDER[b.kind]);
+  items.sort(inOrder);
   if (items.length === 0 || !input.prayers?.length) return items;
 
   // Prayers only where they break up the day: after the first thing starts
   // and before the last thing ends.
-  const first = items[0].start;
-  const last = Math.max(...items.map((i) => i.end));
+  const timed = items.filter((i) => !isOpen(i));
+  if (timed.length === 0) return items;
+  const first = timed[0].start;
+  const last = Math.max(...timed.map((i) => i.end));
   for (const p of input.prayers) {
     const m = parseTimeToMinutes(p.time);
     if (m === null || m <= first || m >= last) continue;
     items.push({ kind: "prayer", start: m, end: m, name: p.name, time: p.time });
   }
-  return items.sort((a, b) => a.start - b.start || ORDER[a.kind] - ORDER[b.kind]);
+  return items.sort(inOrder);
 }
+
+/** A session for this day that has no hour yet. */
+export const isOpen = (i: AgendaItem) => i.kind === "task" && Boolean(i.open);
+const inOrder = (a: AgendaItem, b: AgendaItem) => Number(isOpen(a)) - Number(isOpen(b)) || a.start - b.start || ORDER[a.kind] - ORDER[b.kind];
 
 /** "13:05" → "1:05 م" · "09:00" → "9:00 ص". */
 export function formatClock(time: string): string {
@@ -103,18 +128,8 @@ export function formatMinutes(m: number): string {
   return formatClock(`${String(h).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
 }
 
-/**
- * Deep link into the indoor map for a timetable room. The map's rooms are
- * numbered «قاعة 12» → Room_12. A code with a building letter (C-015) is another
- * building's room: it must never lead to this plan's «قاعة 15», so the map opens
- * and says it does not have it.
- */
-export function roomHref(room: string | undefined | null): string {
-  const name = String(room ?? "").trim();
-  if (!name) return "/locations";
-  const n = name.match(/^(?:قاعة|معمل|مكتب)?\s*(\d{1,3})$/);
-  return n ? `/locations?target=Room_${Number(n[1])}` : `/locations?room=${encodeURIComponent(name)}`;
-}
+/** Days looked through for the next thing: the longest break of a year fits in it. */
+export const LOOK_AHEAD = 35;
 
 export interface NextUp {
   item: Exclude<AgendaItem, { kind: "prayer" }>;
@@ -127,17 +142,17 @@ export interface NextUp {
 
 /**
  * «التالي» — the thing in progress or the next one: a lecture, a study
- * session not yet done, an exam or an appointment, looking up to a week
- * ahead. Done sessions and prayer dividers are skipped.
+ * session not yet done, an exam or an appointment, looking far enough
+ * ahead to see past a break. Done sessions, prayer dividers and what has no hour are skipped.
  */
 export function nextUp(now: Date, input: AgendaInput): NextUp | null {
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  for (let offset = 0; offset < 7; offset++) {
+  for (let offset = 0; offset < LOOK_AHEAD; offset++) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     const items = buildAgenda(date, { ...input, prayers: undefined });
     for (const it of items) {
       if (it.kind === "prayer") continue;
-      if (it.kind === "task" && it.done) continue;
+      if (it.kind === "task" && (it.done || it.open)) continue;
       const end = Math.max(it.end, it.start + 1);
       if (offset === 0 && end <= nowMin) continue;
       return { item: it, dayOffset: offset, date, now: offset === 0 && it.start <= nowMin };
@@ -146,16 +161,10 @@ export function nextUp(now: Date, input: AgendaInput): NextUp | null {
   return null;
 }
 
-/** "الآن" · "بعد 25 د" · "بعد ساعة" · "2:00 م" · "بكرة 8:00 ص" · "الأحد 8:00 ص". */
-export function nextUpWhen(n: NextUp, now: Date): string {
+/** "بكرة 8:00 ص" · "الأحد 8:00 ص" · "الأحد 29 نوفمبر، 8:00 ص", for what is not today. */
+export function nextUpWhen(n: NextUp): string {
   const time = formatMinutes(n.item.start);
-  if (n.dayOffset === 0) {
-    if (n.now) return "الآن";
-    const diff = n.item.start - (now.getHours() * 60 + now.getMinutes());
-    if (diff < 60) return `بعد ${diff} د`;
-    if (diff < 120) return "بعد ساعة";
-    return time;
-  }
   if (n.dayOffset === 1) return `بكرة ${time}`;
-  return `${AR_WEEKDAYS[n.date.getDay()]} ${time}`;
+  const day = AR_WEEKDAYS[n.date.getDay()];
+  return n.dayOffset < 7 ? `${day} ${time}` : `${day} ${formatDayShort(n.date)}، ${time}`;
 }

@@ -28,6 +28,10 @@ describe("parseSse", () => {
     ]);
   });
 
+  it("says how a step went", () => {
+    expect(parseSse('data: {"type":"step","tool":"record_absence","ok":false}\n\n').events).toEqual([{ type: "step", tool: "record_absence", ok: false }]);
+  });
+
   it("handles CRLF and ignores malformed data", () => {
     const { events } = parseSse('data: {"type":"token","text":"a"}\r\n\r\ndata: not-json\n\n');
     expect(events).toEqual([{ type: "token", text: "a" }]);

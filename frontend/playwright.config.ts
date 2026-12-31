@@ -15,6 +15,8 @@ const WEB_PORT = 3100;
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.spec.ts",
+  // six pages at once on one computer: what takes a third of a second alone can take four
+  expect: { timeout: 10_000 },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

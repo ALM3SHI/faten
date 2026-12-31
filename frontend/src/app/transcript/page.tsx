@@ -1,10 +1,10 @@
-﻿"use client";
+"use client";
 
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Upload, FileText, CheckCircle2, AlertCircle, BarChart3, ArrowLeft, Sparkles, Loader2 } from "lucide-react";
+import { CheckCircle2, AlertCircle, BarChart3, ArrowLeft, Sparkles, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -16,6 +16,9 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { saveRecord } from "@/lib/record";
 import { safeNextPath } from "@/lib/routes";
 import { count as countNoun, formatDay } from "@/lib/format-date";
+import Link from "next/link";
+import { Button as DsButton } from "@/components/ds/button";
+import { FileDrop } from "@/components/ds/field";
 import { PAGE } from "@/components/ds/page";
 import dynamic from "next/dynamic";
 import { Stage } from "@/components/look/stage";
@@ -66,7 +69,6 @@ function termGpa(courses: { grade?: string | null; creditHours?: number | null }
 }
 
 export default function TranscriptParserPage() {
-  const [file, setFile] = useState<File | null>(null);
   const [isParsing, setIsParsing] = useState(false);
   const [parsedData, setParsedData] = useState<UIState>(null);
   const router = useRouter();
@@ -74,23 +76,15 @@ export default function TranscriptParserPage() {
   const [replacing, setReplacing] = useState(false);
   const record = useTranscriptStore();
   const saved = useMemo<RecordView | null>(
-    () => (record.completedCourses.length > 0 ? { ...record, registeredCourses: record.currentCourses } : null),
+    () => (record.completedCourses.length + record.currentCourses.length > 0 ? { ...record, registeredCourses: record.currentCourses } : null),
     [record],
   );
   // A file just parsed wins; otherwise the record already in the account.
   const shown: UIState = parsedData ?? (replacing ? null : saved);
   const isSaved = !!shown && !("error" in shown) && !shown.fresh;
 
-  const pickFile = (picked: File | undefined) => {
-    if (picked) setFile(picked);
-  };
   const startOver = () => {
     setParsedData(null);
-    setFile(null);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    pickFile(e.target.files?.[0]);
   };
 
   const analyze = async (view: Exclude<UIState, { error: string } | null>) => {
@@ -152,9 +146,7 @@ export default function TranscriptParserPage() {
     }
   };
 
-  const parseTranscript = async () => {
-    if (!file) return;
-
+  const parseTranscript = async (file: File) => {
     setIsParsing(true);
     try {
       // Step 1 — Local parse via pdfjs. Deterministic, fast, accurate.
@@ -194,39 +186,20 @@ export default function TranscriptParserPage() {
             text={
               isSaved
                 ? `سجلك محفوظ في حسابك${record.lastUpdated ? `، آخر تحديث ${formatDay(record.lastUpdated)}` : ""}.`
-                : "ارفع سجلك من البوابة الأكاديمية (PDF)، ونستخرج منه موادك ودرجاتك."
+                : "ارفع سجلك من البوابة الأكاديمية، وأعرف منه موادك ومعدلك وكم باقي لك."
             }
           />
         </div>
 
         {!shown && !isParsing ? (
-          <Card data-fennec="upload-record" className="border border-line bg-surface shadow-card border-dashed rounded-card p-12 text-center flex flex-col items-center gap-6 group hover:border-info-line transition-all cursor-pointer relative overflow-hidden" onClick={() => document.getElementById('file-upload')?.click()}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files?.[0]); }}
-          >
-            <div className="w-24 h-24 rounded-card bg-info-soft flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Upload className="w-10 h-10 text-info-ink" />
-            </div>
-            <div>
-              <h2 className="text-heading font-bold mb-2">ارفع سجلك الأكاديمي (PDF)</h2>
-              <p className="text-ink-muted max-w-sm mx-auto">
-                اسحبه هنا أو اضغط لاختياره من جهازك.
-              </p>
-            </div>
-            <input type="file" id="file-upload" className="hidden" accept=".pdf" onChange={handleFileChange} />
-            {file && (
-              <div className="flex items-center gap-2 px-4 py-2 rounded-control bg-surface-sunken border border-line animate-in zoom-in-95">
-                <FileText className="w-4 h-4 text-info-ink" />
-                <span className="text-small font-medium">{file.name}</span>
-                <Button onClick={(e) => { e.stopPropagation(); void parseTranscript(); }} className="mr-4 rounded-control bg-brand hover:bg-brand-hover">اقرأ السجل</Button>
-              </div>
+          <div data-fennec="upload-record" className="space-y-4">
+            <FileDrop title="ارفع سجلك الأكاديمي (PDF)" hint="الملف ينقرأ على جهازك، وتراجعه قبل ما ينحفظ" accept="application/pdf,.pdf" onFile={(f) => void parseTranscript(f)} className="py-12" />
+            {saved ? (
+              <DsButton variant="quiet" onClick={() => setReplacing(false)}>رجوع لسجلي المحفوظ</DsButton>
+            ) : (
+              <p className="px-1 text-small text-ink-muted">أول فصل لك؟ ما تحتاجه الحين. <Link href="/schedule" prefetch={false} className="font-semibold text-info-ink underline underline-offset-4">أضف جدولك</Link> ويكفي.</p>
             )}
-            {saved && (
-              <Button variant="outline" onClick={(e) => { e.stopPropagation(); setFile(null); setReplacing(false); }} className="rounded-control">
-                رجوع لسجلي المحفوظ
-              </Button>
-            )}
-          </Card>
+          </div>
         ) : isParsing ? (
           <div role="status" className="flex flex-col items-center gap-4 rounded-card border border-line bg-surface px-6 py-10 text-center shadow-card">
             <div className="h-36">

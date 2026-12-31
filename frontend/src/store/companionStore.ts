@@ -10,12 +10,10 @@ interface CompanionState {
   awayDay: string | null;
   /** When each hint was last said (lib/companion.ts). */
   said: Record<string, number>;
-  /** Other scenes on the page that have him now (the climb, the route, a lone figure): there is one فطن. */
+  /** Other scenes on the page that have him now (the way to the GPA, the route, a lone figure): there is one فطن. */
   busy: number;
   /** He has left his scene for a moment to say something: the scene draws itself without him. */
   visiting: boolean;
-  /** A place on his ground to run to, as a part of its width (the day's sun); none, and he does as he likes. */
-  follow: number | null;
   /** There is work on the page he is doing (components/chat/work-card.tsx). */
   working: boolean;
   /** What to show on the page the student is on the way to (data-fennec): a way was opened for them. */
@@ -34,7 +32,6 @@ export const useCompanion = create<CompanionState>()(
       said: {},
       busy: 0,
       visiting: false,
-      follow: null,
       working: false,
       pointTo: null,
       setMode: (mode) => set({ mode, awayDay: null }),

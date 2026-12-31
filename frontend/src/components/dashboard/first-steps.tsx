@@ -8,14 +8,18 @@ import { usePlanStore } from "@/store/planStore";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 
-/** A new student's day: three things to give, and what each gives back. */
+/**
+ * A new student's day: three things to give, and what each gives back. The
+ * timetable first: everyone has one, and the day is made of it. A first-year
+ * has no record yet, so it says who it is for.
+ */
 export function FirstSteps() {
   const record = useTranscriptStore((s) => s.completedCourses.length + s.currentCourses.length > 0);
   const schedule = useScheduleStore((s) => s.schedule.length > 0);
   const plan = usePlanStore((s) => Boolean(s.plan?.tasks.length));
   const steps = [
-    { title: "سجلك الأكاديمي", gives: "وأعرف موادك ومعدلك وكم باقي لك", action: "ارفعه", href: "/transcript", done: record },
-    { title: "جدولك", gives: "وأذكّرك بمحاضراتك وأحسب لك غيابك", action: "ارفعه", href: "/schedule", done: schedule },
+    { title: "جدولك", gives: "وأذكّرك بمحاضراتك وأحسب لك غيابك. صورة، أو ملف، أو بيدك", action: "أضفه", href: "/schedule", done: schedule },
+    { title: "سجلك الأكاديمي", gives: "إذا خلّصت فصل قبل: أعرف معدلك وكم باقي لك", action: "ارفعه", href: "/transcript", done: record },
     { title: "خطة أسبوعك", gives: "وأوزّع مذاكرتك على وقت فراغك", action: "ابنِها", href: "/time", done: plan },
   ];
   const next = steps.findIndex((s) => !s.done);

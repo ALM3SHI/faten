@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart3, MapPin, MessagesSquare, User, UserCog } from "lucide-react";
+import { BarChart3, MapPin, User, UserCog } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,13 +18,12 @@ import { PageIcon, hasPageIcon } from "@/components/look/page-icon";
 const ICONS: Record<string, typeof User> = {
   "/profile": UserCog,
   "/locations": MapPin,
-  "/community": MessagesSquare,
   "/admin": BarChart3,
 };
 
 /**
- * The avatar menu: everything that is not one of the four spaces —
- * profile and goals, rooms and the indoor map, course reviews, and the
+ * The avatar menu: everything that is not one of the spaces: profile
+ * and goals, rooms and the indoor map, and the
  * admin dashboard for admins.
  */
 export function AccountMenu({ name, active }: { name: string; active: boolean }) {

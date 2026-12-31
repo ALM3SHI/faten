@@ -30,7 +30,7 @@ export function ExamStudyPlanCard({
   onToggle: (key: string) => void;
 }) {
   const plan = view.exams;
-  const tight = plan.coverage.filter((c) => plan.tight.includes(c.examId));
+  const tight = plan.coverage.filter((c) => plan.tight.includes(c.examId) && !plan.days.some((d) => d.date === today && d.examsToday.some((e) => e.id === c.examId)));
   const [showAll, setShowAll] = useState(false);
   const days = showAll ? plan.days : plan.days.slice(0, VISIBLE_DAYS);
   const hidden = plan.days.length - days.length;
@@ -61,7 +61,7 @@ export function ExamStudyPlanCard({
       {tight.length > 0 && (
         <p className="flex items-start gap-2 text-small font-bold text-warning-ink bg-warning-soft border border-warning-line rounded-card p-3">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
-          الوقت ضيق لـ {tight.map((t) => t.subject).join("، ")} — زد وقتك اليومي أو ابدأ بالأهم.
+          الوقت ضيق لـ {tight.map((t) => t.subject).join("، ")}. زد وقتك اليومي أو ابدأ بالأهم.
         </p>
       )}
 
@@ -119,7 +119,7 @@ function DaySessions({ reviews, weekly, onToggle }: { reviews: Review[]; weekly:
               {r.finalReview ? "مراجعة نهائية: " : ""}
               {r.name}
             </span>
-            <span className="text-caption font-bold text-ink-muted">{formatMinutes(r.start)}، {minutesLabel(r.minutes)}</span>
+            <span className="text-caption font-bold text-ink-muted">{r.placed ? `${formatMinutes(r.start)}، ` : ""}{minutesLabel(r.minutes)}</span>
           </Button>
         </li>
       ))}

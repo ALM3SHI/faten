@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brief, pick, thoughts, type Situation } from "@/lib/companion";
+import { brief, pick, thoughts, unasked, type Situation } from "@/lib/companion";
 
 const calm: Situation = {
   path: "/dashboard", ready: true, hour: 10, hasRecord: true, hasSchedule: true, lecture: null, lecturesLeft: 0, exam: { subject: "قواعد البيانات", days: 20, studied: false }, exams: 1,
@@ -9,14 +9,14 @@ const ids = (s: Partial<Situation>) => thoughts({ ...calm, ...s }).map((h) => h.
 const NOW = 1_800_000_000_000;
 
 describe("فطن's mind", () => {
-  it("has nothing to press on a calm day but the page's own tip", () => {
-    expect(ids({})).toEqual(["tip:sun"]);
+  it("has nothing to say on a calm day", () => {
+    expect(ids({})).toEqual([]);
     expect(ids({ ready: false })).toEqual([]);
   });
 
   it("puts what costs most first", () => {
     const all = thoughts({ ...calm, lecture: { name: "الشبكات", inMin: 20, room: "B-112", roomHref: "/locations" }, exam: { subject: "أمن", days: 1, studied: false }, absence: { name: "الشبكات", remaining: 0, over: false }, missed: 3 });
-    expect(all.map((h) => h.weight)).toEqual(["must", "must", "must", "useful", "tip"]);
+    expect(all.map((h) => h.weight)).toEqual(["must", "must", "must", "useful"]);
     expect(all[0].text).toBe("محاضرة الشبكات بعد 20 دقيقة، قاعة \u2066B\u2011112\u2069. تبغى تعرف الطريق؟");
   });
 
@@ -25,20 +25,17 @@ describe("فطن's mind", () => {
     expect([away.at, away.go]).toEqual([undefined, "/time"]);
     const [here] = thoughts({ ...calm, hasPlan: false, path: "/time", here: new Set(["build-week"]) });
     expect(here.at).toBe("build-week");
-    expect(ids({ path: "/gpa" })).toEqual([]);
-    expect(ids({ path: "/gpa", here: new Set(["grades"]) })).toEqual(["tip:grades"]);
   });
 
   it("asks a new student for the record before anything else", () => {
-    expect(ids({ hasRecord: false, hasSchedule: false, hasPlan: false, exams: 0, exam: null })[0]).toBe("start-record");
+    expect(ids({ hasRecord: false, hasSchedule: false, hasPlan: false, exams: 0, exam: null })[0]).toBe("start-schedule");
   });
 
-  it("does not repeat what was waved away until its time, and a tip never", () => {
+  it("does not repeat what was waved away until its time", () => {
     const all = thoughts({ ...calm, missed: 2 });
     expect(pick(all, { said: {} }, NOW)?.id).toBe("missed");
-    expect(pick(all, { said: { missed: NOW - 3_600_000 } }, NOW)?.id).toBe("tip:sun");
+    expect(pick(all, { said: { missed: NOW - 3_600_000 } }, NOW)).toBeNull();
     expect(pick(all, { said: { missed: NOW - 31 * 3_600_000 } }, NOW)?.id).toBe("missed");
-    expect(pick(all, { said: { missed: NOW, "tip:sun": 1 } }, NOW)).toBeNull();
   });
 
   it("sent away, comes back only for a must", () => {
@@ -55,5 +52,18 @@ describe("فطن's mind", () => {
     const all = thoughts({ ...calm, ended: { code: "CS1", name: "الشبكات", day: "2026-11-15" } });
     expect(all[0]).toMatchObject({ text: "خلصت محاضرة الشبكات. حضرتها؟", no: "إيه حضرت", absent: { code: "CS1", day: "2026-11-15" } });
     expect(pick(all, { said: { [all[0].id]: NOW - 1000 } }, NOW)?.id).not.toBe(all[0].id);
+  });
+
+  it("unasked, never says what the page already says", () => {
+    const busy: Partial<Situation> = { lecture: { name: "الشبكات", inMin: 20, room: null, roomHref: "" }, exam: { subject: "أمن", days: 4, studied: false }, absence: { name: "الشبكات", remaining: 0, over: false, today: true }, missed: 3 };
+    const on = (path: string, more: Partial<Situation> = {}) => { const s = { ...calm, ...busy, ...more, path }; return unasked(thoughts(s), s).map((h) => h.id.split(":")[0]); };
+    expect(on("/dashboard")).toEqual([]);
+    expect(on("/time")).toEqual([]);
+    expect(on("/gpa")).toEqual(["lecture", "absence", "exam-week", "missed"]);
+    // the warning comes on the day it can still change something
+    expect(on("/gpa", { absence: { name: "الشبكات", remaining: 0, over: false, today: false } })).not.toContain("absence");
+    expect(on("/chat")).toEqual([]);
+    // only the student knows this one: it is asked wherever they are
+    expect(on("/dashboard", { ended: { code: "CS1", name: "الشبكات", day: "2026-11-15" } })).toEqual(["attended"]);
   });
 });

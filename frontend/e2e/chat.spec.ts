@@ -41,7 +41,7 @@ test("فطن does the work in sight, step by step, and the answer keeps what it 
   await expect(trace).toContainText("جدولك، غيابك، اللوائح");
   await trace.click();
   await expect(page.getByText("«الغياب»")).toBeVisible();
-  await expect(page.getByRole("group", { name: "أسئلة تكمّل" }).getByRole("button")).toHaveCount(3);
+  await expect(page.getByRole("group", { name: "أسئلة تكمّل" }).getByRole("button")).toHaveCount(2);
 });
 
 test("a date answer cites the academic calendar", async ({ page }) => {

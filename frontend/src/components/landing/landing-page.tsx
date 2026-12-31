@@ -95,7 +95,8 @@ function Hero({ href, signedIn }: { href: string; signedIn: boolean }) {
             <Link href={href} className={skyButton()}>
               {signedIn ? "افتح فطن" : "ابدأ مجانًا"}
             </Link>
-            <TidyButton tidy={tidy} onChange={setTidy} className={skyButton(true)} />
+            {/* a toy beside the one thing to press: it does not look like it */}
+            <TidyButton tidy={tidy} onChange={setTidy} className="focus-ring inline-flex min-h-12 items-center gap-2 rounded-control px-3 text-small font-semibold text-inherit underline-offset-4 hover:underline" />
           </div>
         </div>
       </div>

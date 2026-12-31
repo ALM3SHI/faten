@@ -160,7 +160,7 @@ test("the file follows even through the page's own tab, and can be removed", asy
   await openChat(page);
   await attach(page, "lecture.pdf", LECTURE);
   await expect(card(page).getByRole("button", { name: "إيه، اشرحها لي" })).toBeVisible();
-  await page.getByRole("navigation", { name: "وضع فطن" }).getByRole("link", { name: "ذاكر محاضرة" }).click();
+  await page.getByRole("navigation", { name: /^(وضع فطن|صفحات فطن)$/ }).getByRole("link", { name: "ذاكر محاضرة" }).click();
   await expectPicked(page, "lecture");
   await page.getByRole("button", { name: "اختر ملفاً آخر" }).click();
   await expect(page.getByText("اختر ملف المحاضرة (PDF)")).toBeVisible();

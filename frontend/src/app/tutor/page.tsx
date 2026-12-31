@@ -68,6 +68,7 @@ import { useCompanion } from "@/store/companionStore";
 import { feel } from "@/store/fennecStore";
 import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useProfileStore } from "@/store/profileStore";
+import { reviewQueue } from "@/lib/review-queue";
 import { finishSession } from "@/lib/study-session";
 import { useStudyStore } from "@/store/studyStore";
 
@@ -78,7 +79,6 @@ const TopicPanel = dynamic(() => import("@/components/tutor/topic-panel").then((
 const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
 const MistakesDialog = dynamic(() => import("@/components/tutor/mistakes-dialog").then((m) => m.MistakesDialog), { ssr: false });
 const DeskCanvas = dynamic(() => import("@/components/fennec/desk-canvas"), { ssr: false });
-const SpotCanvas = dynamic(() => import("@/components/fennec/spot-canvas"), { ssr: false });
 const ExamClock = dynamic(() => import("@/components/tutor/exam-clock").then((m) => m.ExamClock), { ssr: false });
 
 export default function TutorPage() {
@@ -145,6 +145,9 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [skew, setSkew] = useState(() => (tutorHandoff.session && tutorHandoff.session.lecture.id === id ? clockSkew(tutorHandoff.session.focus?.serverNow) : 0));
   const prefs = useProfileStore((s) => s.preferences);
+  const router = useRouter();
+  const [nextReview] = useState(() => reviewQueue.after(id));
+  useEffect(() => reviewQueue.opened(id), [id]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -515,6 +518,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
             <MessageRow
               key={m.seq}
               m={m}
+              fox={teacher && !busy && m.seq === newestTutor}
               pendingId={m.seq === lastPendingSeq ? pendingId : null}
               attempt={m.seq === lastPendingSeq ? (state.pending?.attempts ?? 0) : 0}
               busy={!!busy}
@@ -561,14 +565,8 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
         {/* Next steps + ask anything — aligned with the lesson column */}
         <div className="shrink-0 border-t border-line bg-surface">
         <div className="relative mx-auto w-full max-w-4xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 space-y-2 sm:px-8">
-          {/* the teacher, on the box one asks him in; while he works he is at his desk above */}
-          {teacher && !busy && (
-            <div className="pointer-events-none absolute end-2 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+2.65rem)] sm:end-10">
-              <SpotCanvas size={74} pose="sit" mood={pendingId ? "listen" : "neutral"} talk={newestTutor} />
-            </div>
-          )}
           {actions.length > 0 && !busy && (
-            <div className={cn("flex flex-wrap gap-2", teacher && "pe-24 sm:pe-32")}>
+            <div className="flex flex-wrap gap-2">
               {pendingId && !questionSeen && (
                 <Button variant="primary" size="sm" className="h-10" onClick={() => questionRow()?.scrollIntoView({ block: "start", behavior: "smooth" })}>
                   <ArrowDown aria-hidden /> جاهز للسؤال؟
@@ -588,6 +586,12 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
                 </Button>
               ))}
             </div>
+          )}
+          {/* «مراجعة اليوم» has questions from another lecture too */}
+          {nextReview && !busy && state.phase !== "review" && state.phase !== "final" && !state.reviewDue.length && (
+            <Button size="sm" className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-start" onClick={() => router.push(`/tutor?lecture=${encodeURIComponent(nextReview.id)}&review=1`)}>
+              <RotateCcw aria-hidden /> كمّل مراجعة اليوم: {nextReview.title}
+            </Button>
           )}
           {state.phase === "done" && !busy && (
             <Button variant="bare" type="button" onClick={() => setResetOpen(true)} className="text-small text-ink-muted hover:text-ink inline-flex items-center gap-1">
@@ -698,6 +702,7 @@ function lastSeqWithQuestion(messages: TutorMessage[], qid: string): number {
 
 function MessageRow({
   m,
+  fox,
   pendingId,
   attempt,
   busy,
@@ -707,6 +712,8 @@ function MessageRow({
   onDeepDive,
 }: {
   m: TutorMessage;
+  /** The newest thing said: if it is a verdict, he is there for it. */
+  fox: boolean;
   pendingId: string | null;
   attempt: number;
   busy: boolean;
@@ -725,7 +732,7 @@ function MessageRow({
   return (
     <div data-seq={m.seq} className="min-w-0 space-y-4">
       {m.blocks.map((b, i) => (
-        <TutorBlock key={i} block={b} onSlide={onSlide} pendingId={pendingId} attempt={attempt} busy={busy} onAnswer={onAnswer} onReport={onReport} onDeepDive={onDeepDive} />
+        <TutorBlock key={i} block={b} fox={fox} onSlide={onSlide} pendingId={pendingId} attempt={attempt} busy={busy} onAnswer={onAnswer} onReport={onReport} onDeepDive={onDeepDive} />
       ))}
     </div>
   );

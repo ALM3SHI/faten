@@ -120,36 +120,6 @@ function CourseRow({ course: c, rank }: { course: CourseAdvice; rank: number }) 
   );
 }
 
-/** What the next term does to the GPA: press an average, see the number. */
-export function WhatIf({ run }: { run: AdvisorRun }) {
-  const what = run.gpa_what_if;
-  const [pick, setPick] = useState(() => (what.available ? (what.rows.find((r) => r.term_average === "B")?.term_average ?? what.rows[0]?.term_average) : undefined));
-  if (!what.available) return null;
-  const row = what.rows.find((r) => r.term_average === pick) ?? what.rows[0];
-  if (!row) return null;
-  const diff = row.resulting_gpa - what.current_gpa;
-  return (
-    <section aria-labelledby="whatif-title" className={cn(CARD, "flex flex-col gap-4 p-5")}>
-      <h2 id="whatif-title" className="text-heading font-bold">لو كان متوسطك الفصل الجاي…</h2>
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="متوسطك في الفصل القادم">
-        {what.rows.map((r) => (
-          <Button key={r.term_average} variant="bare" role="radio" aria-checked={r === row} onClick={() => setPick(r.term_average)} dir="ltr" className={cn("focus-ring h-10 min-w-10 rounded-control border px-2 text-small font-bold", r === row ? "border-brand bg-brand text-on-brand" : "border-line-strong hover:bg-surface-sunken")}>
-            {r.term_average}
-          </Button>
-        ))}
-      </div>
-      <p className="flex items-baseline gap-3" role="status">
-        <span className="nums text-display font-bold">{row.resulting_gpa.toFixed(2)}</span>
-        <span className={cn("nums text-small font-bold", diff >= 0 ? "text-success-ink" : "text-danger-ink")} dir="ltr">
-          {diff >= 0 ? "+" : "−"}{Math.abs(diff).toFixed(2)}
-        </span>
-        <span className="text-small text-ink-muted">بدل {what.current_gpa.toFixed(2)}</span>
-      </p>
-      <p className="text-caption leading-6 text-ink-muted">{what.note}</p>
-    </section>
-  );
-}
-
 const ORDER: Strategy[] = ["fastest", "balanced", "recovery"];
 /** Terms shown before «باقي الطريق». */
 const NEAR = 3;

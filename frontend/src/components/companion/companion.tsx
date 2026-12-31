@@ -20,26 +20,34 @@ import { remainingFor, situation } from "@/components/companion/situation";
 import { Button, IconButton } from "@/components/ds/button";
 import { LogoMark } from "@/components/logo";
 import { FACE_OF } from "@/components/fennec/actor";
-import { SHOWN, brief, guide, pick, thoughts, type Hint, type Weight } from "@/lib/companion";
+import { askChat } from "@/lib/ask-chat";
+import { SHOWN, brief, guide, pick, thoughts, unasked, type Hint, type Weight } from "@/lib/companion";
 import { dayKey } from "@/lib/day";
 import { wayFor } from "@/lib/find-way";
 import { normalizePath } from "@/lib/routes";
 import { count } from "@/lib/format-date";
 import { useLook } from "@/lib/look";
 import { useToastStore } from "@/lib/toast";
+import { useBackendStatus } from "@/lib/backend-status";
 import { cn } from "@/lib/utils";
 import { useAttendanceStore } from "@/store/attendanceStore";
 import { useCompanion } from "@/store/companionStore";
 import { useFennec } from "@/store/fennecStore";
 import css from "./companion.module.css";
 
-/** Seconds on a page before he brings anything up, and between two things. */
+/** Seconds on a page before he brings anything up, and how long it stays before it folds away. */
 const SETTLE = 3.5;
-const BETWEEN = 75;
-/** Seconds on a page with nothing pressed, after which he offers to show it. */
-const LOST = 28;
+const FOLD = 9;
+/** He brings nothing up while the student is at something: this long after their last press. */
+const QUIET_MS = 5000;
+/** Kept clear at the foot of the window for his words, on a phone over the tabs. */
+const FOOT = 170;
+/** When he last spoke unasked in this visit. After that only a «must» comes, and not on the heels of the first. */
+let spoke: number | null = null;
+const APART = 20 * 60_000;
 
-type Speech = { kind: "hint"; hint: Hint } | { kind: "guide"; step: number; of: number; text: string } | { kind: "menu"; text: string } | { kind: "words"; text: string };
+/** `docked`: he brought it up himself, so it lies at the foot of the page and covers nothing. */
+type Speech = { kind: "hint"; hint: Hint; docked?: boolean } | { kind: "guide"; step: number; of: number; text: string } | { kind: "menu"; text: string } | { kind: "words"; text: string };
 
 const find = (name?: string) => (name ? ([...document.querySelectorAll(`[data-fennec="${name}"]`)].find((el) => el.getClientRects().length > 0) ?? null) : null);
 const busyElsewhere = () => Boolean(document.querySelector("[role=dialog],[role=alertdialog],[role=menu],[role=listbox]")) || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName ?? "");
@@ -55,13 +63,15 @@ export default function Companion({ ready }: { ready: boolean }) {
   const [speech, setSpeech] = useState<Speech | null>(null);
   const [away, setAway] = useState(false);
   const speaking = useRef<Speech | null>(null);
+  /** When the student last pressed anything. */
+  const pressed = useRef(-QUIET_MS);
   /** On his way to say something. */
   const going = useRef(false);
   const arrived = useRef(0);
-  /** They have pressed something on this page: they know their way. */
-  const pressed = useRef(false);
+  /** What he said and nobody answered: a dot on his ears, and there when they are pressed. */
+  const [kept, setKept] = useState<Hint | null>(null);
+  const held = useRef(false);
   const [ask, setAsk] = useState("");
-  const lastHint = useRef(0);
   const look = useLook((s) => s.look);
   const { mode, awayDay, heard, sendAway } = useCompanion();
   const busy = useCompanion((s) => s.busy > 0);
@@ -108,9 +118,9 @@ export default function Companion({ ready }: { ready: boolean }) {
       if (useCompanion.getState().busy) useCompanion.setState({ visiting: true });
       const tell = () => {
         going.current = false;
-        lastHint.current = performance.now();
         w.actor.face = hint.face;
-        say({ kind: "hint", hint });
+        // pointing at a thing, his words are at the foot of the page and never on it
+        say({ kind: "hint", hint, docked: Boolean(hint.at) });
       };
       const start = () => {
         const el = find(hint.at);
@@ -121,11 +131,12 @@ export default function Companion({ ready }: { ready: boolean }) {
           });
         }
         const r = el.getBoundingClientRect();
-        if (r.top < 90 || r.bottom > window.innerHeight - 20) el.scrollIntoView({ block: "center", behavior: w.motion ? "smooth" : "auto" });
-        setTimeout(() => w.show(el, tell), r.top < 90 || r.bottom > window.innerHeight - 20 ? 480 : 0);
+        const hidden = r.top < 90 || r.bottom > window.innerHeight - FOOT;
+        if (hidden) el.scrollIntoView({ block: "center", behavior: w.motion ? "smooth" : "auto" });
+        setTimeout(() => w.show(el, tell), hidden ? 480 : 0);
       };
       if (w.here) start();
-      else w.enter(start);
+      else w.enter(start, true);
     },
     [heard, say],
   );
@@ -154,7 +165,7 @@ export default function Companion({ ready }: { ready: boolean }) {
       window.innerWidth < 640 ? 84 : 110,
       motion,
     );
-    w.chase = () => useCompanion.getState().follow;
+    w.homeOnly = true;
     walker.current = w;
     return () => {
       w.stop();
@@ -173,10 +184,10 @@ export default function Companion({ ready }: { ready: boolean }) {
     const w = walker.current;
     if (!w) return;
     arrived.current = performance.now();
-    pressed.current = false;
     going.current = false;
     useCompanion.setState({ visiting: false });
     say(null);
+    setKept(null);
     w.relax();
     if (busy || gone || mode !== "on") {
       if (w.here) w.vanish();
@@ -184,8 +195,8 @@ export default function Companion({ ready }: { ready: boolean }) {
       setAway(!busy);
       return;
     }
-    setAway(false);
-    const t = setTimeout(() => w.enter(), w.here ? 0 : 700);
+    // he comes where the page has a place for him; elsewhere his ears wait at the edge
+    const t = setTimeout(() => (w.welcome ? w.enter() : setAway(true)), w.here ? 0 : 700);
     return () => clearTimeout(t);
   }, [pathname, busy, gone, mode, say]);
 
@@ -226,27 +237,61 @@ export default function Companion({ ready }: { ready: boolean }) {
     const tick = setInterval(() => {
       const w = walker.current;
       const now = performance.now();
-      if (!w || document.hidden || speaking.current || going.current || useCompanion.getState().working || (w.here && !w.settled) || busyElsewhere()) return;
+      if (!w || document.hidden || speaking.current || going.current || useCompanion.getState().working || busyElsewhere()) return;
       const s = situation(pathname, ready);
       w.napping = s.focusing;
       const night = s.hour >= 23 || s.hour < 5;
       w.resting = night ? "sleepy" : "calm";
-      if (now - arrived.current < SETTLE * 1000 || s.focusing || (lastHint.current && now - lastHint.current < BETWEEN * 1000)) return;
-      const all = thoughts(s);
-      // still, and nothing pressed: perhaps they do not know where to start
-      if (!pressed.current && now - arrived.current > LOST * 1000 && guide(s).length > 1) all.push({ id: `guide:${s.path}`, weight: "tip", face: "listen", text: "أول مرة هنا؟ أقدر أوريك كل شي في الصفحة، واحد واحد.", label: "ورّني", again: 24 * 90 });
-      const hint = pick(all, useCompanion.getState(), Date.now(), only());
-      if (hint && (!useCompanion.getState().busy || hint.weight === "must")) present(hint);
+      const { mode: how, awayDay: off } = useCompanion.getState();
+      // his place has come onto the screen, or gone from it
+      if (how === "on" && off !== today() && !useCompanion.getState().busy) {
+        if (!w.here && w.welcome) w.enter();
+        setAway(!w.onScreen);
+      }
+      if (now - pressed.current < QUIET_MS || useToastStore.getState().toasts.length > 0 || useBackendStatus.getState().status === "waking") return;
+      if (now - arrived.current < SETTLE * 1000 || (spoke !== null && Date.now() - spoke < APART)) return;
+      const hint = pick(unasked(thoughts(s), s), useCompanion.getState(), Date.now(), spoke !== null ? ["must"] : only());
+      if (!hint) return;
+      heard(hint.id);
+      spoke = Date.now();
+      w.feel(hint.face, 5);
+      say({ kind: "hint", hint, docked: true });
     }, 1500);
     return () => clearInterval(tick);
-  }, [pathname, ready, only, present]);
+  }, [pathname, ready, only, heard, say]);
+
+  // left alone, what he brought up folds into a dot on his ears
+  useEffect(() => {
+    if (speech?.kind !== "hint" || !speech.docked) return;
+    const { hint } = speech;
+    const t = setInterval(() => {
+      if (held.current) return;
+      setKept(hint);
+      say(null);
+    }, FOLD * 1000);
+    // a press on the page, or news of what it did, comes before what he had to say
+    const fold = () => {
+      setKept(hint);
+      say(null);
+    };
+    const onPress = (e: PointerEvent) => !(e.target as Element | null)?.closest?.("[data-companion]") && fold();
+    window.addEventListener("pointerdown", onPress);
+    const offToast = useToastStore.subscribe((s, before) => s.toasts.length > before.toasts.length && fold());
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("pointerdown", onPress);
+      offToast();
+    };
+  }, [speech, say]);
 
   useEffect(() => {
-    const down = (e: PointerEvent) => {
-      if (!(e.target as Element).closest?.("[data-companion]")) pressed.current = true;
+    const press = () => (pressed.current = performance.now());
+    window.addEventListener("pointerdown", press);
+    window.addEventListener("keydown", press);
+    return () => {
+      window.removeEventListener("pointerdown", press);
+      window.removeEventListener("keydown", press);
     };
-    window.addEventListener("pointerdown", down, { passive: true });
-    return () => window.removeEventListener("pointerdown", down);
   }, []);
 
   // what happens on the page shows on him
@@ -295,7 +340,8 @@ export default function Companion({ ready }: { ready: boolean }) {
     if (!el) return explain(step + 1);
     say(null);
     el.scrollIntoView({ block: "center", behavior: w.motion ? "smooth" : "auto" });
-    setTimeout(() => w.show(el, () => say({ kind: "guide", step, of: steps.length, text: steps[step].text })), w.motion ? 450 : 0);
+    const show = () => w.show(el, () => say({ kind: "guide", step, of: steps.length, text: steps[step].text }));
+    setTimeout(() => (w.here ? show() : w.enter(show, true)), w.motion ? 450 : 0);
   };
 
   /** What they typed to him: a thing to do, and he takes them to its button; a question, and the chat has it. */
@@ -305,7 +351,10 @@ export default function Companion({ ready }: { ready: boolean }) {
     setAsk("");
     const way = wayFor(q, situation(pathname, ready).hasPlan);
     hush();
-    if (!way) return router.push(`/chat?query=${encodeURIComponent(q)}`);
+    if (!way) {
+      askChat.hand(q);
+      return router.push("/chat");
+    }
     if (way.path !== normalizePath(pathname)) {
       useCompanion.setState({ pointTo: way.at });
       return router.push(way.path);
@@ -326,6 +375,7 @@ export default function Companion({ ready }: { ready: boolean }) {
       return say({ kind: "words", text: left === null ? "سجّلتها عليك." : left > 0 ? `سجّلتها. باقي لك ${left === 1 ? "غياب واحد" : count(left, "غياب", "غيابات", "غيابين")}.` : "سجّلتها. ما بقى لك ولا غياب، انتبه." });
     }
     const el = find(hint.at);
+    setKept(null);
     hush();
     walker.current?.feel("happy", 1.6);
     if (el && !hint.go) (el.matches("a,button") ? (el as HTMLElement) : el.querySelector<HTMLElement>("a,button"))?.click();
@@ -338,6 +388,8 @@ export default function Companion({ ready }: { ready: boolean }) {
     if (!w) return;
     if (speech?.kind === "menu") return hush();
     if (speech?.kind === "hint") return;
+    // pressed after his line folded away: he says it again
+    if (kept) return callBack();
     w.relax();
     w.hold = true;
     w.say("wave");
@@ -356,7 +408,14 @@ export default function Companion({ ready }: { ready: boolean }) {
   };
 
   const callBack = () => {
+    if (kept) {
+      say({ kind: "hint", hint: kept, docked: true });
+      return setKept(null);
+    }
     sendAway(null);
+    const w = walker.current;
+    // no place for him here: what he can do, at the foot of the page
+    if (!w?.welcome) return say(speech?.kind === "menu" ? null : { kind: "menu", text: brief(situation(pathname, ready)) });
     setAway(false);
     walker.current?.enter(() => {
       walker.current?.feel("happy", 1.6);
@@ -364,12 +423,27 @@ export default function Companion({ ready }: { ready: boolean }) {
     });
   };
 
+  // at the foot of the page: what he brought up himself, and all he says when he has no place to stand here
+  const docked = Boolean(speech && ((speech.kind === "hint" && speech.docked) || (away && speech.kind !== "guide")));
+
   return (
     <div className={css.layer} data-companion>
       <div ref={ring} hidden className={css.ring} aria-hidden />
       <canvas ref={canvas} hidden className={css.body} aria-hidden />
       <Button ref={hit} hidden variant="bare" className={css.hit} aria-label="كلّم فطن" aria-expanded={speech?.kind === "menu"} onClick={greet} />
-      <div ref={bubble} hidden={!speech} className={css.bubble} dir="rtl">
+      <div
+        ref={bubble}
+        hidden={!speech}
+        data-docked={docked || undefined}
+        className={css.bubble}
+        dir="rtl"
+        onPointerEnter={() => (held.current = true)}
+        onPointerLeave={() => (held.current = false)}
+        onFocusCapture={() => (held.current = true)}
+        onBlurCapture={() => (held.current = false)}
+      >
+        {/* no body on this page to say it: his face, so it is clear who is talking */}
+        {docked && away && speech?.kind === "hint" && <LogoMark className="size-8 shrink-0" />}
         <p role="status" className="text-small font-semibold">
           {speech?.kind === "hint" ? speech.hint.text : speech?.text}
         </p>
@@ -431,9 +505,10 @@ export default function Companion({ ready }: { ready: boolean }) {
           </>
         )}
       </div>
-      {away && (
-        <Button variant="bare" className={cn(css.tab, "focus-ring")} aria-label="ناد فطن" title="ناد فطن" onClick={callBack}>
+      {away && !docked && (
+        <Button variant="bare" className={cn(css.tab, "focus-ring")} aria-label={kept ? "ناد فطن، عنده لك شي" : "ناد فطن"} title="ناد فطن" onClick={callBack}>
           <LogoMark className="size-9" />
+          {kept && <span className={css.dot} aria-hidden />}
         </Button>
       )}
     </div>

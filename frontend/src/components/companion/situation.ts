@@ -1,11 +1,13 @@
-import { roomHref } from "@/lib/agenda";
+import { roomOnMap } from "@/lib/rooms";
 import { parseTimeToMinutes } from "@/lib/schedule-grid";
 import { getCurrentTerm, weekdayIndex } from "@/lib/academic-term";
+import { teachesOn } from "@/lib/teaching-days";
 import { absenceStatus, coursesFromSchedule, estimateSessions } from "@/lib/attendance";
 import type { Situation } from "@/lib/companion";
 import { dayKey, daysBetween, upcomingExams } from "@/lib/exams";
 import { courseKey } from "@/lib/courses";
 import { normalizePath } from "@/lib/routes";
+import { missedSessions } from "@/lib/due";
 import { lecturesLeftToday, nextLecture } from "@/lib/today";
 import { isDatedEvent, isTaskDone, usePlanStore, weekOf } from "@/store/planStore";
 import { useAttendanceStore } from "@/store/attendanceStore";
@@ -29,10 +31,10 @@ export function situation(pathname: string, ready: boolean, now = new Date()): S
   const minute = now.getHours() * 60 + now.getMinutes();
 
   const next = nextLecture(schedule, now);
-  const lecture = next && next.dayOffset === 0 ? { name: next.slot.course_name || next.slot.course_code, inMin: next.startMin - minute, room: next.slot.room || null, roomHref: roomHref(next.slot.room) } : null;
+  const lecture = next && next.dayOffset === 0 ? { name: next.slot.course_name || next.slot.course_code, inMin: next.startMin - minute, room: next.slot.room || null, roomHref: roomOnMap(next.slot.room, next.slot.building) ?? "" } : null;
 
   // the last lecture that is over, asked about while it is still fresh
-  const over = schedule
+  const over = (teachesOn(now) ? schedule : [])
     .filter((s) => weekdayIndex(String(s.day ?? "")) === now.getDay())
     .map((s) => ({ s, end: parseTimeToMinutes(s.end_time ?? "") ?? -1 }))
     .filter(({ s, end }) => end >= 0 && end <= minute && minute - end <= 180 && !attendance.courses[s.course_code]?.entries.some((e) => e.date === today))
@@ -50,7 +52,7 @@ export function situation(pathname: string, ready: boolean, now = new Date()): S
     const saved = attendance.courses[c.code];
     if (!saved?.entries.length) continue;
     const st = absenceStatus(saved.entries, saved.totalOverride ?? estimateSessions(c, term));
-    if (st.total > 0 && (!absence || st.remaining < absence.remaining)) absence = { name: c.name, remaining: st.remaining, over: st.level === "deprived" };
+    if (st.total > 0 && (!absence || st.remaining < absence.remaining)) absence = { name: c.name, remaining: st.remaining, over: st.level === "deprived", today: teachesOn(now) && c.weekdays.includes(now.getDay()) };
   }
 
   const week = weekOf(now);
@@ -69,7 +71,7 @@ export function situation(pathname: string, ready: boolean, now = new Date()): S
     exam: first ? { subject: first.subject, days: daysBetween(today, first.date), studied } : null,
     exams: coming.length,
     absence,
-    missed: open.filter((t) => { const d = weekdayIndex(t.suggestedDay); return d >= 0 && d < dow; }).length,
+    missed: missedSessions(now, { schedule, tasks: plan?.tasks ?? [], completed, exams: useExamsStore.getState().exams }).filter((d) => d.date !== today).length,
     sessionsToday: open.filter((t) => weekdayIndex(t.suggestedDay) === dow).length,
     hasPlan: Boolean(plan?.tasks.length),
     focusing: usePomodoroStore.getState().timerState === "running",

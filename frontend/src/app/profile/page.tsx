@@ -10,9 +10,11 @@ import {
   LogOut,
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
   Settings2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { logoutAndPurge } from "@/lib/auth-utils";
 import { toast } from "@/lib/toast";
 import { useTranscriptStore } from "@/store/transcriptStore";
@@ -27,11 +29,9 @@ import dynamic from "next/dynamic";
 import { useLatch } from "@/lib/use-latch";
 import { PrivacyCard } from "@/components/profile/privacy-card";
 import { NotificationsCard } from "@/components/profile/notifications-card";
-import { ReplayTourButton } from "@/components/profile/replay-tour-button";
 import { AdminLink } from "@/components/profile/admin-link";
 import { PageTabs } from "@/components/ui/page-tabs";
 // Dialogs load the first time they open, not with the page.
-const SetupWizard = dynamic(() => import("@/components/setup-wizard/SetupWizard").then((m) => m.SetupWizard), { ssr: false });
 const SmartPreferencesModal = dynamic(() => import("@/components/profile/SmartPreferencesModal").then((m) => m.SmartPreferencesModal), { ssr: false });
 import { summarizePreferences } from "@/components/profile/preferenceOptions";
 import { cn } from "@/lib/utils";
@@ -59,9 +59,7 @@ function draftFromStore(): ProfileDraft {
 }
 
 export default function ProfilePage() {
-  const [isWizardOpen, setIsWizardOpen] = useState(false);
   const [isPrefsOpen, setIsPrefsOpen] = useState(false);
-  const wizardMounted = useLatch(isWizardOpen);
   const prefsMounted = useLatch(isPrefsOpen);
 
   // Phase 4B.4 — edit in local draft; commit to store only on "حفظ التغييرات".
@@ -92,12 +90,24 @@ export default function ProfilePage() {
     }
   }, [storeBasic, storeGoals, storePreferences, dirty, recordName, recordNameEn, recordId, recordMajor, recordGpa]);
 
+  // «/profile#notifications» is linked from the timetable: the settings tab, at that card.
+  const notifications = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const go = () => {
+      if (window.location.hash !== "#notifications") return;
+      history.replaceState(null, "", "#settings");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      requestAnimationFrame(() => notifications.current?.scrollIntoView({ block: "start" }));
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, []);
+
   const summaryChips = summarizePreferences(draft.preferences);
 
-  // Zustand-backed state for the unified setup card. We read the data
-  // fields (not the function) so the component re-renders when either
-  // store changes (e.g., when the wizard finishes).
-  const hasTranscript = useTranscriptStore((s) => s.completedCourses.length > 0);
+  // What the student has given so far.
+  const hasTranscript = useTranscriptStore((s) => s.completedCourses.length + s.currentCourses.length > 0);
   const transcriptCourses = useTranscriptStore((s) => s.completedCourses.length);
   const transcriptCurrent = useTranscriptStore((s) => s.currentCourses.length);
   const transcriptUpdated = useTranscriptStore((s) => s.lastUpdated);
@@ -146,50 +156,26 @@ export default function ProfilePage() {
               content: (
                 <div className="space-y-6">
         <section aria-labelledby="papers-title" className="space-y-3">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 id="papers-title" className="text-heading font-bold">سجلك وجدولك</h2>
-              <p className="mt-0.5 text-small text-ink-muted">
-                {hasTranscript && hasSchedule ? "كل شي محفوظ. حدّثهم متى ما تغيّر شي." : "ارفعهم مرة وحدة، ويقرأ منهم الموقع كله."}
-              </p>
-            </div>
-            <DsButton variant={hasTranscript && hasSchedule ? "secondary" : "primary"} onClick={() => setIsWizardOpen(true)}>
-              {hasTranscript && hasSchedule ? "عرض أو تعديل" : "ارفع بياناتك"}
-            </DsButton>
+          <div>
+            <h2 id="papers-title" className="text-heading font-bold">جدولك وسجلك</h2>
+            <p className="mt-0.5 text-small text-ink-muted">
+              {hasTranscript && hasSchedule ? "كل شي محفوظ. حدّثهم متى ما تغيّر شي." : "تعطيني إياهم مرة وحدة، ويقرأ منهم الموقع كله."}
+            </p>
           </div>
-
-          {(hasTranscript || hasSchedule) && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <SetupSummaryCard
-                title="السجل الأكاديمي"
-                isReady={hasTranscript}
-                primaryLine={
-                  hasTranscript
-                    ? `${count(transcriptCourses, "مادة منجزة", "مواد منجزة", "مادتين منجزتين")}، و${transcriptCurrent} هذا الفصل`
-                    : "ما رفعته للحين"
-                }
-                secondaryLine={
-                  transcriptUpdated
-                      ? formatDay(transcriptUpdated)
-                      : undefined
-                }
-              />
-              <SetupSummaryCard
-                title="الجدول الدراسي"
-                isReady={hasSchedule}
-                primaryLine={
-                  hasSchedule
-                    ? `${count(scheduleSlots, "محاضرة", "محاضرات", "محاضرتين")} في الأسبوع`
-                    : "ما رفعته للحين"
-                }
-                secondaryLine={
-                  scheduleUpdated
-                    ? formatDay(scheduleUpdated)
-                    : undefined
-                }
-              />
-            </div>
-          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <PaperCard
+              title="الجدول الدراسي"
+              href="/schedule"
+              ready={hasSchedule}
+              line={hasSchedule ? [`${count(scheduleSlots, "محاضرة", "محاضرات", "محاضرتين")} في الأسبوع`, scheduleUpdated && formatDay(scheduleUpdated)].filter(Boolean).join("، ") : "أضفه: صورة، أو ملف، أو بيدك"}
+            />
+            <PaperCard
+              title="السجل الأكاديمي"
+              href="/transcript"
+              ready={hasTranscript}
+              line={hasTranscript ? [`${count(transcriptCourses, "مادة منجزة", "مواد منجزة", "مادتين منجزتين")} و${transcriptCurrent} هذا الفصل`, transcriptUpdated && formatDay(transcriptUpdated)].filter(Boolean).join("، ") : "ارفعه إذا خلّصت فصل قبل"}
+            />
+          </div>
         </section>
 
                   <div className="grid md:grid-cols-2 gap-6">
@@ -337,7 +323,7 @@ export default function ProfilePage() {
               ),
             },
             {
-              value: "notifications",
+              value: "settings",
               label: "الإعدادات",
               content: (
                 <div className="grid gap-6">
@@ -377,7 +363,7 @@ export default function ProfilePage() {
               ))}
             </div>
           </Card>
-                  <NotificationsCard />
+                  <div ref={notifications} className="scroll-mt-20"><NotificationsCard /></div>
                 </div>
               ),
             },
@@ -388,7 +374,6 @@ export default function ProfilePage() {
                 <div className="grid gap-6">
                   <PrivacyCard />
                   <div>
-                    <ReplayTourButton />
                     <AdminLink />
                   </div>
                 </div>
@@ -420,7 +405,6 @@ export default function ProfilePage() {
         )}
       </main>
 
-      {wizardMounted && <SetupWizard isOpen={isWizardOpen} onClose={() => setIsWizardOpen(false)} />}
       {prefsMounted && (
         <SmartPreferencesModal
           isOpen={isPrefsOpen}
@@ -434,24 +418,16 @@ export default function ProfilePage() {
   );
 }
 
-function SetupSummaryCard({
-  title,
-  isReady,
-  primaryLine,
-  secondaryLine,
-}: {
-  title: string;
-  isReady: boolean;
-  primaryLine: string;
-  secondaryLine?: string;
-}) {
+/** One of the two papers the site reads from: what we have of it, and the page that takes it. */
+function PaperCard({ title, href, ready, line }: { title: string; href: string; ready: boolean; line: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
-      {isReady ? <CheckCircle2 className="size-6 shrink-0 text-success-ink" aria-label="محفوظ" /> : <CalendarDays className="size-6 shrink-0 text-ink-muted" aria-hidden />}
-      <div className="min-w-0">
-        <p className="font-bold">{title}</p>
-        <p className="text-small text-ink-muted">{[primaryLine, secondaryLine].filter(Boolean).join("، ")}</p>
-      </div>
-    </div>
+    <Link href={href} prefetch={false} className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card motion-fast transition-colors hover:border-line-strong focus-ring">
+      {ready ? <CheckCircle2 className="size-6 shrink-0 text-success-ink" aria-label="محفوظ" /> : <CalendarDays className="size-6 shrink-0 text-ink-muted" aria-hidden />}
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">{title}</span>
+        <span className="block text-small text-ink-muted">{line}</span>
+      </span>
+      <ChevronLeft className="size-4 shrink-0 text-ink-muted" aria-hidden />
+    </Link>
   );
 }

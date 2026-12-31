@@ -14,15 +14,17 @@ import {
   MAP_DATA,
   NAV_GRAPH,
   DEFAULT_START_ROOM_ID,
+  hasWay,
   isSelectableRoom,
   roomGroup,
   type Room,
   type RoomGroup,
 } from "@/data/mapData";
 import { NavEngine, type PathResult } from "@/lib/navEngine";
+import { RoomNote } from "@/components/locations/room-note";
+import { normalize } from "@/lib/commands";
 import { GROUP_ORDER, GroupedList, SearchResults } from "@/components/locations/room-list";
 import { SelectedRoomCard, ActiveRoutePanel, PickStart } from "@/components/locations/route-panels";
-import { FennecHome } from "@/components/fennec/home";
 import { cn } from "@/lib/utils";
 
 // ── Page ──────────────────────────────────────────────────────────────
@@ -74,30 +76,25 @@ export function LocationsContent() {
     return map;
   }, [selectable]);
 
+  // a way starts at a door
+  const starts = useMemo(() => new Map([...grouped].map(([g, rooms]) => [g, rooms.filter(hasWay)])), [grouped]);
+
   // ── Filtered (when user is searching) ────────────────────────────
   const filtered = useMemo(() => {
     const q = searchQuery.trim();
     if (!q) return [];
-    const needle = q.toLowerCase();
+    const needle = normalize(q);
     return selectable
-      .filter(
-        (r) =>
-          r.label?.toLowerCase().includes(needle) ||
-          r.id?.toLowerCase().includes(needle),
-      )
+      .filter((r) => normalize(r.label).includes(needle))
       .slice(0, 30);
   }, [searchQuery, selectable]);
 
   const pickStartFiltered = useMemo(() => {
     const q = pickStartQuery.trim();
     if (!q) return [];
-    const needle = q.toLowerCase();
+    const needle = normalize(q);
     return selectable
-      .filter(
-        (r) =>
-          r.label?.toLowerCase().includes(needle) ||
-          r.id?.toLowerCase().includes(needle),
-      )
+      .filter((r) => normalize(r.label).includes(needle))
       .slice(0, 50);
   }, [pickStartQuery, selectable]);
 
@@ -107,8 +104,10 @@ export function LocationsContent() {
     setMode("pickStart");
   };
 
-  /** A timetable room this plan does not hold (another building or floor). */
-  const unknownRoom = searchParams.get("room");
+  const wanted = searchParams.get("target");
+  const missing = wanted && !selectable.some((r) => r.id === wanted) ? wanted : null;
+  /** A room this plan does not hold (another building or floor). */
+  const unknownRoom = searchParams.get("room") ?? (missing ? missing.replace(/^Room_/, "") : null);
 
   // ── URL ?target= deep-link → auto-select + auto-route ────────────
   useEffect(() => {
@@ -118,12 +117,10 @@ export function LocationsContent() {
     if (!room || !isSelectableRoom(room)) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- deep link ?target= selects a room once
     setSelectedRoom(room);
-    // give the map a tick to fit before centering
-    requestAnimationFrame(() => mapRef.current?.panToRoom(room.id));
-    if (navStartRoom) {
-      const result = engine.findPath(navStartRoom, room.id);
-      if (result) setNavRoute(result);
-    }
+    const way = navStartRoom ? engine.findPath(navStartRoom, room.id) : null;
+    // the map brings a drawn way into view by itself; without one, it goes to the room
+    if (way) setNavRoute(way);
+    else requestAnimationFrame(() => mapRef.current?.panToRoom(room.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, engine]);
 
@@ -140,17 +137,6 @@ export function LocationsContent() {
     setNavRoute(null);
     setNavError(null);
     setMode("browse");
-  };
-
-  // ── Coordinates logging (for adding new entrance) ──────────────────
-  const handleMapClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    const svg = e.currentTarget;
-    const rect = svg.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    console.log(
-      `إحداثيات المدخل: X: ${x.toFixed(2)}, Y: ${y.toFixed(2)}`
-    );
   };
 
   // ── Navigation flow ──────────────────────────────────────────────
@@ -243,7 +229,10 @@ export function LocationsContent() {
           {/* Header — sticky title */}
           <div className="px-6 pt-4 pb-2 shrink-0 space-y-3">
             <SectionTabs />
-            <h1 className="text-heading font-bold">الخريطة والقاعات</h1>
+            <div>
+              <h1 className="text-heading font-bold">الخريطة والقاعات</h1>
+              <p className="text-small text-ink-muted">الدور الأرضي لمبنى واحد.</p>
+            </div>
           </div>
 
           {/* Sticky search — ONLY visible in browse mode. When the user
@@ -279,17 +268,18 @@ export function LocationsContent() {
               of cards on top of a long list. */}
           <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-6 space-y-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-surface-sunken [&::-webkit-scrollbar-thumb]:rounded-full">
             {unknownRoom && !selectedRoom && mode !== "pickStart" && (
-              <p role="status" className="rounded-card border border-info-line bg-info-soft p-4 text-small text-ink">
-                قاعة <b dir="ltr">{unknownRoom}</b> مو على خريطتنا للحين. اللي عندنا الدور الأرضي لمبنى واحد.
-              </p>
+              <div className="space-y-3 rounded-card border border-info-line bg-info-soft p-4 text-small text-ink">
+                <p role="status">قاعة <bdi dir="ltr" className="font-bold">{unknownRoom}</bdi> مو على خريطتنا. اكتب طريقها مرة، وتلقاه هنا كل ما احتجته.</p>
+                <RoomNote room={unknownRoom} />
+              </div>
             )}
             {mode === "pickStart" ? (
               // 1. Start-picker takes over the whole body.
               <PickStart
                 query={pickStartQuery}
                 onQueryChange={setPickStartQuery}
-                grouped={grouped}
-                searchResults={pickStartFiltered}
+                grouped={starts}
+                searchResults={pickStartFiltered.filter(hasWay)}
                 expanded={expanded}
                 onToggleGroup={(g) =>
                   setExpanded((prev) => ({ ...prev, [g]: !prev[g] }))
@@ -384,10 +374,7 @@ export function LocationsContent() {
             routeStart={navStartPoint}
             routeEnd={navEndPoint}
             onRoomClick={selectRoom}
-            onMapClick={handleMapClick}
           />
-          {/* he waits on the edge of the panel, then leads the way himself */}
-          {!navRoute && <FennecHome from={0.4} to={0.86} />}
 
 
           {/* Zoom controls */}

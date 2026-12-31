@@ -64,9 +64,9 @@ const VALID_PRIORITY = new Set<PlanPriority>(["high", "medium", "low"]);
 // Individual handlers
 // ──────────────────────────────────────────────────────────────────
 
-function dispatchAddTask(payload: Record<string, unknown>): boolean {
+function taskOf(payload: Record<string, unknown>): PlanTask | null {
   const title = asString(payload.title);
-  if (!title) return false;
+  if (!title) return null;
   const courseCode = asString(payload.courseCode) ?? "";
   const courseName = asString(payload.courseName);
   const durationMinutes = clamp(asNumber(payload.durationMinutes) ?? 25, 15, 240);
@@ -79,7 +79,7 @@ function dispatchAddTask(payload: Record<string, unknown>): boolean {
   const reason = asString(payload.reason) ?? "أُضيفت من المساعد الذكي";
   const targetDate = asString(payload.targetDate);
 
-  const task: PlanTask = {
+  return {
     title,
     courseCode,
     courseName,
@@ -90,8 +90,12 @@ function dispatchAddTask(payload: Record<string, unknown>): boolean {
     priority,
     reason,
   };
-  usePlanStore.getState().addTask(task);
-  return true;
+}
+
+function dispatchAddTask(payload: Record<string, unknown>): boolean {
+  const task = taskOf(payload);
+  if (task) usePlanStore.getState().addTask(task);
+  return task !== null;
 }
 
 function dispatchToggleTaskDone(payload: Record<string, unknown>): boolean {
@@ -200,17 +204,22 @@ export function dispatchClientAction(action: ClientAction): boolean {
   }
 }
 
-export function dispatchClientActions(actions: ClientAction[] | undefined): number {
-  if (!Array.isArray(actions) || actions.length === 0) return 0;
-  let applied = 0;
-  for (const a of actions) {
+export function applyClientActions(actions: ClientAction[] | undefined, log?: { tool?: string; result?: unknown }[]): void {
+  if (!Array.isArray(actions)) return;
+  // the server's log holds the same actions in the same order: what was done, and
+  // what was there before, is kept with it for the card and its undo (lib/result-cards.ts)
+  const sent = (log ?? []).filter((a) => a.tool === "emit_client_action" && (a.result as { success?: boolean } | null)?.success);
+  actions.forEach((a, i) => {
+    const before = useProfileStore.getState().goals.targetGpa;
     try {
-      if (dispatchClientAction(a)) applied += 1;
+      if (!dispatchClientAction(a)) return;
     } catch (err) {
-      console.error("[chat] client_action dispatch failed:", a, err);
+      return console.error("[chat] client_action dispatch failed:", a, err);
     }
-  }
-  return applied;
+    const entry = sent.length === actions.length ? (sent[i].result as Record<string, unknown>) : null;
+    if (entry && a.type === "ADD_TASK") entry.did = { task: taskOf(a.payload) };
+    if (entry && a.type === "UPDATE_TARGET_GPA") entry.did = { target: useProfileStore.getState().goals.targetGpa, before };
+  });
 }
 
 /**

@@ -20,9 +20,9 @@ test("protected pages send signed-out visitors to /login and back", async ({ pag
   await page.locator("form").getByRole("button", { name: /دخول/ }).click();
 
   await expect(page).toHaveURL(/\/dashboard\/$/);
-  // first sign-in on this account → the welcome tour opens over the dashboard
-  await page.getByRole("dialog").getByRole("button", { name: "تخطي الجولة" }).click();
+  // the day itself, with nothing opened over it
   await expect(page.getByRole("heading", { name: /^أهلاً/ })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("wrong credentials show an Arabic error and stay on /login", async ({ page }) => {

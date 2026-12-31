@@ -191,3 +191,8 @@ export function polygonCentroid(pointsStr: string): { x: number; y: number } {
   }
   return { x: sx / pts.length, y: sy / pts.length };
 }
+
+/** A way can be drawn to it: the plan says where its door is. */
+export function hasWay(room: Room): boolean {
+  return Boolean(room.doors?.length);
+}

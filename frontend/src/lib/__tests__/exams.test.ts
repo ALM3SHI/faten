@@ -33,11 +33,11 @@ describe("dates and countdown", () => {
   it("formats days and weekdays", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(weekdayAr("2026-12-23")).toBe("الأربعاء");
-    expect([0, 1, 2, 7, 12].map(whenLabel)).toEqual(["اليوم", "غداً", "بعد يومين", "بعد 7 أيام", "بعد 12 يوماً"]);
+    expect([0, 1, 2, 7, 12].map(whenLabel)).toEqual(["اليوم", "بكرة", "بعد يومين", "بعد 7 أيام", "بعد 12 يوماً"]);
   });
   it("counts down to the start time", () => {
     const e = exam("a", "2026-12-23", { time: "13:00" });
-    expect(countdown(e, new Date(2026, 11, 20, 10, 30))).toEqual({ days: 3, hours: 2, minutes: 30, started: false });
+    expect(countdown(e, new Date(2026, 11, 20, 10, 30))).toEqual({ hours: 74, minutes: 30, started: false });
     expect(countdown(e, new Date(2026, 11, 23, 13, 0)).started).toBe(true);
   });
   it("keeps upcoming, not-done exams in order", () => {

@@ -6,7 +6,7 @@
 
 import { ACCOUNT_LINKS, FORWARDS, SECTIONS } from "@/lib/nav";
 
-export type CommandGroup = "pages" | "actions" | "rooms" | "ask";
+export type CommandGroup = "courses" | "pages" | "actions" | "rooms" | "ask";
 
 export interface Command {
   id: string;
@@ -17,6 +17,8 @@ export interface Command {
   /** Extra words that should also find this command. */
   keywords?: string;
   href?: string;
+  /** A question that goes with it to the chat (lib/ask-chat.ts). */
+  ask?: string;
   /** Handled by the palette itself (it cannot be expressed as a link). */
   action?: "toggle-theme";
   adminOnly?: boolean;
@@ -27,7 +29,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   "/dashboard": "الرئيسية اليوم المحاضرة القادمة home today",
   "/time": "الأسبوع خطة المذاكرة التقويم week plan",
   "/schedule": "جدول المحاضرات schedule timetable",
-  "/exams": "اختبار امتحان نهائي ميد exams",
+  "/exams": "اختبار متى اختباري امتحان نهائي ميد exams",
   "/attendance": "غياب حضور حرمان attendance",
   "/pomodoro": "بومودورو مؤقت تركيز pomodoro timer",
   "/chat": "محادثة اسأل لوائح أنظمة chat",
@@ -36,7 +38,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   "/record": "معدل ساعات gpa",
   "/gpa": "حاسبة محاكي درجات معدل gpa calculator",
   "/transcript": "سجل كشف درجات transcript",
-  "/profile": "حساب إعدادات أهداف إشعارات خصوصية profile settings",
+  "/profile": "حساب إعدادات أهداف خصوصية تسجيل خروج profile settings logout",
   "/locations": "خريطة قاعة مكتب معمل مبنى map rooms",
   "/community": "تقييم مواد آراء نصائح reviews",
   "/admin": "إدارة admin",
@@ -74,11 +76,13 @@ function pageCommands(): Command[] {
 }
 
 const ACTIONS: Command[] = [
-  { id: "action:absence", group: "actions", label: "سجّل غيابًا", hint: "وقتي", keywords: "غبت غياب", href: "/time" },
-  { id: "action:exam", group: "actions", label: "أضف اختبارًا", hint: "الاختبارات", keywords: "اختبار جديد موعد", href: "/exams" },
+  { id: "action:absence", group: "actions", label: "سجّل غيابًا", hint: "الغياب", keywords: "غبت غياب", href: "/attendance" },
+  { id: "action:exam", group: "actions", label: "أضف اختبارًا", hint: "الاختبارات", keywords: "اختبار جديد موعد", href: "/exams?add=1" },
   { id: "action:focus", group: "actions", label: "ابدأ جلسة تركيز", hint: "بومودورو", keywords: "مؤقت مذاكرة", href: "/pomodoro" },
+  { id: "action:schedule", group: "actions", label: "أضف جدولك أو عدّله", hint: "الجدول", keywords: "رفع صورة pdf محاضرات", href: "/schedule" },
   { id: "action:lecture", group: "actions", label: "ذاكر ملف محاضرة", hint: "فطن", keywords: "رفع pdf ملخص", href: "/study" },
   { id: "action:simulate", group: "actions", label: "جرّب درجات هذا الفصل", hint: "محاكي المعدل", keywords: "توقع معدل", href: "/gpa" },
+  { id: "action:notify", group: "actions", label: "ذكّرني قبل محاضراتي واختباراتي", hint: "الإشعارات", keywords: "إشعارات تنبيه تذكير notifications", href: "/profile#notifications" },
   { id: "action:theme", group: "actions", label: "بدّل بين الوضع الداكن والفاتح", keywords: "سمة ليلي نهاري theme dark light", action: "toggle-theme" },
 ];
 
@@ -101,7 +105,8 @@ export function normalize(text: string): string {
 
 function score(command: Command, words: string[]): number {
   const label = normalize(command.label);
-  const rest = normalize(`${command.hint ?? ""} ${command.keywords ?? ""}`);
+  // a course's hint is news of it («آخر حد للغياب»), not a name anyone looks it up by
+  const rest = normalize(`${command.group === "courses" ? "" : command.hint ?? ""} ${command.keywords ?? ""}`);
   let total = 0;
   for (const word of words) {
     if (label.startsWith(word)) total += 4;
@@ -110,6 +115,25 @@ function score(command: Command, words: string[]): number {
     else return 0; // every word must match somewhere
   }
   return total;
+}
+
+export interface CourseLike {
+  key: string;
+  code: string;
+  name: string;
+  slots: { room?: string; building?: string }[];
+}
+
+/** This term's courses, found by name, by code, or by the room they are in. `newsOf`: what is worth knowing now. */
+export function courseCommands(courses: CourseLike[], newsOf: (c: CourseLike) => string | null): Command[] {
+  return courses.map((c) => ({
+    id: `course:${c.key}`,
+    group: "courses" as const,
+    label: c.name,
+    hint: newsOf(c) ?? undefined,
+    keywords: [c.code, c.key, ...c.slots.flatMap((s) => [s.room, s.building && `مبنى ${s.building}`])].filter(Boolean).join(" "),
+    href: `/course?code=${encodeURIComponent(c.key)}`,
+  }));
 }
 
 export interface RoomLike {
@@ -128,28 +152,28 @@ export function roomCommands(rooms: RoomLike[]): Command[] {
   }));
 }
 
-const LIMIT: Record<CommandGroup, number> = { pages: 8, actions: 6, rooms: 6, ask: 1 };
+const LIMIT: Record<CommandGroup, number> = { courses: 6, pages: 8, actions: 6, rooms: 6, ask: 1 };
 
 /**
  * The commands to show for a query, best first inside each group. With no
- * query: the pages and the actions. A non-empty query always ends with
+ * query: the courses, the pages and the actions. A non-empty query always ends with
  * "ask Faten" so anything can be turned into a question.
  */
-export function searchCommands(query: string, options: { rooms?: Command[]; admin?: boolean } = {}): Command[] {
+export function searchCommands(query: string, options: { courses?: Command[]; rooms?: Command[]; admin?: boolean } = {}): Command[] {
   const q = normalize(query);
   const allowed = (c: Command) => !c.adminOnly || options.admin;
-  if (!q) return COMMANDS.filter(allowed);
+  if (!q) return [...(options.courses ?? []), ...COMMANDS.filter(allowed)];
 
   const words = q.split(" ");
-  const pool = [...COMMANDS, ...(options.rooms ?? [])].filter(allowed);
+  const pool = [...(options.courses ?? []), ...COMMANDS, ...(options.rooms ?? [])].filter(allowed);
   const ranked = pool
     .map((command, index) => ({ command, index, value: score(command, words) }))
     .filter((r) => r.value > 0)
     .sort((a, b) => b.value - a.value || a.index - b.index);
 
-  const taken: Record<CommandGroup, number> = { pages: 0, actions: 0, rooms: 0, ask: 0 };
+  const taken: Record<CommandGroup, number> = { courses: 0, pages: 0, actions: 0, rooms: 0, ask: 0 };
   const out: Command[] = [];
-  for (const group of ["pages", "actions", "rooms"] as const) {
+  for (const group of ["courses", "pages", "actions", "rooms"] as const) {
     for (const { command } of ranked) {
       if (command.group !== group || taken[group] >= LIMIT[group]) continue;
       taken[group]++;
@@ -160,12 +184,14 @@ export function searchCommands(query: string, options: { rooms?: Command[]; admi
     id: "ask",
     group: "ask",
     label: `اسأل فطن: «${query.trim()}»`,
-    href: `/chat?query=${encodeURIComponent(query.trim())}`,
+    href: "/chat",
+    ask: query.trim(),
   });
   return out;
 }
 
 export const GROUP_LABEL: Record<CommandGroup, string> = {
+  courses: "موادك",
   pages: "الصفحات",
   actions: "أفعال سريعة",
   rooms: "القاعات",

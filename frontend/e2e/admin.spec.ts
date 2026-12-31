@@ -8,7 +8,7 @@ test("students cannot open the admin page and see no link to it", async ({ page 
   await page.goto("/admin/");
   await expect(page.getByRole("heading", { name: "هذي الصفحة لمشرف فطن فقط." })).toBeVisible();
   await page.goto("/profile/#account");
-  await expect(page.getByRole("button", { name: "عرض الجولة التعريفية مرة ثانية" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "الخصوصية" })).toBeVisible();
   await expect(page.getByRole("link", { name: "لوحة الإدارة" })).toHaveCount(0);
 });
 

@@ -14,17 +14,19 @@ describe("spaces", () => {
     ]) {
       expect(all).toContain(href);
     }
-    expect(SECTIONS).toHaveLength(4);
+    expect(SECTIONS).toHaveLength(5);
   });
 
   it("finds the space and page from the exported path", () => {
     expect(sectionFor("/exams/")?.id).toBe("time");
     expect(sectionFor("/transcript")?.id).toBe("record");
     expect(sectionFor("/tutor/")?.id).toBe("faten");
-    expect(sectionFor("/advisor/")?.id).toBe("faten");
+    expect(sectionFor("/advisor/")?.id).toBe("record");
+    expect(sectionFor("/course/")?.id).toBe("courses");
     expect(pageFor("/attendance/")?.label).toBe("الغياب");
     expect(sectionFor("/profile")).toBeNull();
-    expect(sectionFor("/community")).toBeNull();
+    expect(sectionFor("/community")?.id).toBe("courses");
+    expect(sectionFor("/locations")).toBeNull();
     expect(sectionFor("/studyroom")).toBeNull();
     expect(NO_APP_NAV.has("/login")).toBe(true);
   });

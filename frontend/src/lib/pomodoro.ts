@@ -52,11 +52,6 @@ function parsePomodoroTestFocusSeconds(): number | null {
   return n;
 }
 
-/** True when dev test focus duration is active. */
-export function isPomodoroTestDurationActive(): boolean {
-  return parsePomodoroTestFocusSeconds() !== null;
-}
-
 /**
  * Focus timer length in seconds. In development, NEXT_PUBLIC_POMODORO_TEST_SECONDS
  * overrides the normal minute-based duration; production uses normalMinutes only.
@@ -76,15 +71,6 @@ export function getFocusDurationSeconds(normalMinutes: number): number {
     return testSec;
   }
   return Math.max(1, normalMinutes) * 60;
-}
-
-/** Minutes sent in POST /api/pomodoro/log for a completed focus session. */
-export function getFocusDurationMinutesForLog(normalMinutes: number): number {
-  const testSec = parsePomodoroTestFocusSeconds();
-  if (testSec !== null) {
-    return Math.max(1, Math.ceil(testSec / 60));
-  }
-  return normalMinutes;
 }
 
 /** Local calendar date as YYYY-MM-DD (for session `date` field). */

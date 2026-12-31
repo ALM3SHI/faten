@@ -9,10 +9,3 @@
 :global([data-look="desert"]) .scene[data-band] { padding-bottom: 26px; }
 :global([data-look="desert"]) .scene[data-band] .land { bottom: 24px; }
 @media (prefers-reduced-motion: reduce) { .sun { transition: none; } }
-
-/* mirrored, so the peak stands clear of the words on the right */
-.scene[data-mirror] .land { --peak: 0.36; }
-.scene[data-mirror] .painted { scale: -1 1; }
-
-/* the climb (gpa-climb.tsx) */
-.goal { position: absolute; right: 69.6%; top: 4%; translate: 0 -50%; }

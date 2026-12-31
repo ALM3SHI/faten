@@ -115,7 +115,7 @@ export function Navbar() {
             ) : user ? (
               <AccountMenu
                 name={profileName || user.displayName || user.email?.split("@")[0] || ""}
-                active={["/profile", "/locations", "/community", "/admin"].some((h) => isActivePath(pathname, h))}
+                active={["/profile", "/locations", "/admin"].some((h) => isActivePath(pathname, h))}
               />
             ) : (
               <Link href="/login" className={buttonClass({ variant: "primary", size: "sm", className: "px-6" })}>

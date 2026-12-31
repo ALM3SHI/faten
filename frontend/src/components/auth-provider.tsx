@@ -18,6 +18,8 @@ import {
   setStoresOwnerUid,
 } from "@/lib/auth-utils";
 import { hydrateWorkspaceFromApi } from "@/lib/workspace";
+import { hasSavedCopy, holdEdits } from "@/lib/held-edits";
+import { toast } from "@/lib/toast";
 import { fetchPomodoroStats } from "@/lib/pomodoro";
 import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useWorkspaceMissing } from "@/lib/workspace-missing";
@@ -145,17 +147,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
           // Phase 1: prefer backend workspace loader; fall back to direct
           // Firestore pull if the API is unreachable.
-          const hydratedFromApi = await hydrateWorkspaceFromApi();
+          // A server that sleeps takes a minute: what this device has saved is
+          // shown at once, and what the student changes meanwhile is kept.
+          const held = holdEdits();
+          if (hasSavedCopy()) setLoading(false);
+          const hydratedFromApi = await hydrateWorkspaceFromApi(held.now);
           let known = hydratedFromApi;
           if (!hydratedFromApi) {
             try {
-              await hydrateUserWorkspace(user.uid);
+              await hydrateUserWorkspace(user.uid, held.now);
               // Firestore answered: an account with nothing in it is a new student
               known = true;
             } catch (err) {
               console.error("[auth] hydrateUserWorkspace failed:", err);
             }
           }
+          const lost = held.settle();
+          if (lost.length) toast.info(`${lost.join(" و")} تغيّر من جهاز ثاني، فتعديلك الأخير ما انحفظ. راجعه وسوّه مرة ثانية.`);
           useWorkspaceMissing.setState({
             missing:
               !known && useTranscriptStore.getState().completedCourses.length === 0 && useTranscriptStore.getState().currentCourses.length === 0 && useScheduleStore.getState().schedule.length === 0,

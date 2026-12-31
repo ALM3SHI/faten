@@ -8,7 +8,7 @@ import { NO_APP_NAV, isFocusPath, sectionFor } from "@/lib/nav";
 import { useSectionLinks } from "@/components/nav-sections";
 
 /**
- * Thumb-reachable bar for phones with the four spaces (hidden from lg up,
+ * Thumb-reachable bar for phones with the five spaces (hidden from lg up,
  * where the top navbar shows them). A space opens its hub; detail pages
  * link back to it. Full-height pages reserve the bar's space through
  * --bottom-nav-h (globals.css).
@@ -28,7 +28,7 @@ export function BottomNav() {
         aria-label="التنقل الرئيسي"
         className="fixed bottom-0 inset-x-0 z-40 lg:hidden border-t border-border bg-background/90 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
       >
-        <ul className="grid grid-cols-4 h-16">
+        <ul className="grid grid-cols-5 h-16">
           {sections.map(({ id, label, href, Icon }) => {
             const on = active === id;
             return (

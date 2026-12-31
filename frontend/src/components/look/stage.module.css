@@ -5,8 +5,8 @@
 [data-look="desert"] .picture { background-color: #1f6b78; --art: var(--desert); --art-small: var(--desert-small); }
 .picture { container-type: size; }
 .picture::before { content: ""; position: absolute; inset: 0; background: var(--art-small) left bottom / 100% auto no-repeat; -webkit-mask-image: linear-gradient(to top, #000 calc(100cqw * 0.4), transparent calc(100cqw * 0.55)); mask-image: linear-gradient(to top, #000 calc(100cqw * 0.4), transparent calc(100cqw * 0.55)); }
-.picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to left, rgb(18 14 66 / 0.52), rgb(18 14 66 / 0.28) 46%, transparent 74%); }
-[data-look="desert"] .picture::after { background: linear-gradient(to left, rgb(30 44 48 / 0.62), rgb(40 36 30 / 0.36) 46%, transparent 74%); }
+.picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to left, rgb(18 14 66 / 0.66), rgb(18 14 66 / 0.44) 46%, transparent 74%); }
+[data-look="desert"] .picture::after { background: linear-gradient(to left, rgb(26 38 42 / 0.76), rgb(34 32 28 / 0.54) 46%, transparent 74%); }
 :global(.dark) .picture::before { filter: brightness(0.82) saturate(0.95); }
 @media (min-width: 640px) {
   /* The whole picture, uncropped, on the left; behind it the same picture
@@ -19,5 +19,17 @@
   .picture { background-image: var(--art); background-size: 230% 100%; background-position: 82% 0; }
 }
 @media (max-width: 639px) {
-  .picture::after { background: linear-gradient(to bottom, rgb(18 14 66 / 0.62), rgb(18 14 66 / 0.42) 45%, transparent 85%); }
+  .picture::after { background: linear-gradient(to bottom left, rgb(18 14 66 / 0.72), rgb(18 14 66 / 0.5) 50%, rgb(18 14 66 / 0.12)); }
+  [data-look="desert"] .picture::after { background: linear-gradient(to bottom left, rgb(24 36 40 / 0.8), rgb(30 32 30 / 0.58) 50%, rgb(30 32 30 / 0.16)); }
 }
+/* The focus page's pond: one lamp on the water for each session finished
+   today, up to the four that earn a long rest. The lamps are the painting's
+   own, shown one by one through holes in a layer that lies on it. */
+.lamps { position: absolute; left: 0; bottom: 0; width: 100%; aspect-ratio: 1600 / 892; }
+.lamp { --lamps-now: var(--lamps-faten); position: absolute; inset: 0; background: var(--lamps-now) 0 0 / 100% 100%; opacity: 0; transition: opacity 1.4s ease; -webkit-mask-image: radial-gradient(ellipse var(--rx) var(--ry) at var(--x) var(--y), #000 58%, transparent); mask-image: radial-gradient(ellipse var(--rx) var(--ry) at var(--x) var(--y), #000 58%, transparent); }
+[data-look="desert"] .lamp { --lamps-now: var(--lamps-desert); }
+.lamp[data-lit] { opacity: 1; }
+@media (min-width: 640px) {
+  .lamps { width: auto; height: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .lamp { transition: none; } }

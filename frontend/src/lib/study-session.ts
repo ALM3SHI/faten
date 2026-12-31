@@ -4,12 +4,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AR_WEEKDAYS } from "@/lib/academic-term";
+import { isAppointment, type MovedTask } from "@/lib/agenda";
 import { courseKey } from "@/lib/courses";
+import { dayKey } from "@/lib/day";
+import type { Due } from "@/lib/due";
+import type { Place } from "@/lib/gaps";
 import { parseReviewKey } from "@/lib/review-key";
 import type { LectureSummary } from "@/lib/tutor";
 import { useExamsStore } from "@/store/examsStore";
 import { feel } from "@/store/fennecStore";
-import { isKeyDone, usePlanStore, type PlanTask } from "@/store/planStore";
+import { isDatedEvent, isKeyDone, taskKey, usePlanStore, type PlanTask } from "@/store/planStore";
 import { usePomodoroStore } from "@/store/pomodoroStore";
 
 /** Tick a session done, or not done again. */
@@ -25,6 +30,32 @@ function isSessionDone(key: string): boolean {
   return review
     ? !!useExamsStore.getState().exams.find((e) => e.id === review.examId)?.studied?.[review.date]
     : isKeyDone(usePlanStore.getState().completed, key);
+}
+
+/**
+ * Give a session another hour. A review keeps its day and its hour is saved
+ * with the exam; a weekly session gets a dated copy for this week only, so
+ * next week it is back at its own time. Returns the way back.
+ */
+export function placeSession({ task, key }: Due, { date, start }: Place): () => void {
+  const time = `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
+  const day = dayKey(date);
+  const review = parseReviewKey(key);
+  if (review) {
+    const exams = useExamsStore.getState;
+    const before = exams().exams.find((e) => e.id === review.examId)?.placed ?? {};
+    exams().updateExam(review.examId, { placed: { ...before, [review.date]: time } });
+    return () => exams().updateExam(review.examId, { placed: before });
+  }
+  const plan = usePlanStore.getState;
+  const moved: MovedTask = { ...task, suggestedDay: AR_WEEKDAYS[date.getDay()], suggestedTime: time, targetDate: day, taskType: "study", movedFrom: (task as MovedTask).movedFrom ?? key };
+  const now = taskKey(moved);
+  if (isDatedEvent(task) && !isAppointment(task)) {
+    plan().updateTask(taskKey(task), moved);
+    return () => plan().updateTask(now, task);
+  }
+  plan().addTask(moved);
+  return () => plan().removeTask(now);
 }
 
 /** Finished by the timer or from the lesson: done stays done. */

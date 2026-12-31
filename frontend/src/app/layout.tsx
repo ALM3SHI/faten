@@ -67,6 +67,7 @@ import { BottomNav } from "@/components/bottom-nav";
 import { AppSidebarHost } from "@/components/app-sidebar-host";
 import { CommandPaletteHost } from "@/components/command-palette-host";
 import { CompanionHost } from "@/components/companion/companion-host";
+import { FocusKeeperHost } from "@/components/focus-keeper-host";
 
 export default function RootLayout({
   children,
@@ -116,6 +117,7 @@ export default function RootLayout({
             <BottomNav />
             <CommandPaletteHost />
             <CompanionHost />
+            <FocusKeeperHost />
           </ToastProvider>
         </AuthProvider>
       </body>

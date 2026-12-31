@@ -12,7 +12,6 @@ export function Scene({
   sun,
   land,
   band = false,
-  mirror = false,
   className,
   children,
 }: {
@@ -22,8 +21,6 @@ export function Scene({
   land?: ReactNode;
   /** The desert look's Sadu band along the bottom. */
   band?: boolean;
-  /** The land seen from the other side: its peak on the left. */
-  mirror?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
@@ -33,7 +30,7 @@ export function Scene({
   const moon = minute >= 18 * 60 + 30 || minute < 5 * 60 + 40;
   const at = sun === undefined ? {} : { "--sun-x": `${94 - 88 * sun}%`, "--sun-y": `${62 - 46 * 4 * sun * (1 - sun)}%` };
   return (
-    <div className={cn(css.scene, className)} data-band={band ? "" : undefined} data-mirror={mirror ? "" : undefined} style={{ ...skyAt(minute, look), ...at } as CSSProperties}>
+    <div className={cn(css.scene, className)} data-band={band ? "" : undefined} style={{ ...skyAt(minute, look), ...at } as CSSProperties}>
       <svg className={css.stars} viewBox="0 0 1000 300" preserveAspectRatio="xMidYMin slice" aria-hidden>
         {STARS.map((s, i) => (
           <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#fff" opacity={s.o} />

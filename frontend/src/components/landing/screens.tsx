@@ -12,6 +12,7 @@ import { Check, FileText, MapPin, Minus, Plus, RotateCcw } from "lucide-react";
 import { Button, IconButton, buttonClass } from "@/components/ds/button";
 import { Pill } from "@/components/ds/surface";
 import { StepsSim } from "@/components/tutor/steps-sim";
+import { formatMinutes } from "@/lib/agenda";
 import { absenceStatus } from "@/lib/attendance";
 import { ARTICLE, WAYS } from "@/lib/landing-demo";
 import { GRADE_POINTS, SELECTABLE_GRADES } from "@/lib/grade-scale";
@@ -199,46 +200,53 @@ export function ChatScreen() {
 
 // ── «وقتي» ──────────────────────────────────────────────────────────────
 
-const DAYS = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+const DAYS = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
 const LONG = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-const IN_CLASS = [200, 200, 200, 200, 100, 0, 0];
+/** Lectures by day, in minutes after midnight. */
+const IN_CLASS = [[[480, 580], [600, 700]], [[540, 640], [780, 880]], [[600, 700], [780, 880]], [[480, 580], [600, 700]], [[540, 640]], [], []];
 const SESSIONS = [
-  { id: "ai", name: "الذكاء الاصطناعي", min: 50, day: 0, tone: "var(--chart-1)" },
-  { id: "db", name: "قواعد البيانات", min: 45, day: 1, tone: "var(--chart-2)" },
-  { id: "net", name: "شبكات الحاسب", min: 50, day: 2, tone: "var(--chart-4)" },
-  { id: "sec", name: "أمن المعلومات", min: 60, day: 3, tone: "var(--chart-5)" },
-  { id: "db2", name: "قواعد البيانات", min: 50, day: 4, tone: "var(--chart-2)" },
-  { id: "ai2", name: "الذكاء الاصطناعي", min: 60, day: 6, tone: "var(--chart-1)" },
+  { id: "ai", name: "الذكاء الاصطناعي", min: 50, day: 0, at: 960 },
+  { id: "db", name: "قواعد البيانات", min: 45, day: 1, at: 1020 },
+  { id: "net", name: "شبكات الحاسب", min: 50, day: 2, at: 1020 },
+  { id: "sec", name: "أمن المعلومات", min: 60, day: 3, at: 960 },
+  { id: "db2", name: "قواعد البيانات", min: 50, day: 4, at: 990 },
+  { id: "ai2", name: "الذكاء الاصطناعي", min: 60, day: 6, at: 660 },
 ];
+/** The strip of «وقتي»: seven days side by side on one clock, 8 to 6. */
+const HOURS = [480, 720, 960];
+const down = (m: number) => `${((m - 480) / 600) * 100}%`;
 
 export function WeekScreen() {
   const [missed, setMissed] = useState(false);
   const [day, setDay] = useState(1);
-  // Monday's session goes to the lightest day still ahead that is not the day off
-  const plan = SESSIONS.map((s) => (missed && s.id === "db" ? { ...s, day: 4 } : s));
-  const here = plan.filter((s) => s.day === day);
+  // Monday's session goes to the lightest day still ahead that is not the day off, in its free time
+  const plan = SESSIONS.map((s) => (missed && s.id === "db" ? { ...s, day: 4, at: 720 } : s));
+  const here = plan.filter((s) => s.day === day).sort((a, b) => a.at - b.at);
   return (
     <Screen title="وقتي">
       <div className="grid grid-cols-7 gap-1" role="group" aria-label="أيام الأسبوع">
         {DAYS.map((d, i) => {
           const mine = plan.filter((s) => s.day === i);
           return (
-            <Button key={d} variant="bare" aria-pressed={i === day} onClick={() => setDay(i)} className={cn("flex flex-col gap-1.5 rounded-card p-1.5 transition-colors", i === day ? "bg-surface-sunken" : "hover:bg-surface-sunken")}>
+            <Button key={d} variant="bare" aria-pressed={i === day} onClick={() => setDay(i)} className={cn("flex min-w-0 flex-col gap-1.5 rounded-control px-0.5 py-1.5 transition-colors", i === day ? "bg-info-soft" : "hover:bg-surface-sunken")}>
               <span className="sr-only">{`${LONG[i]}: ${mine.length ? mine.map((s) => `${s.name} ${s.min} دقيقة`).join("، ") : i === 5 ? "راحتك" : "بدون مذاكرة"}`}</span>
-              <span aria-hidden className={cn("flex h-28 flex-col-reverse overflow-hidden rounded-control", i === day ? "bg-line" : "bg-surface-sunken")}>
-                {IN_CLASS[i] > 0 && <span className="block bg-info-line" style={{ height: `${IN_CLASS[i] / 3.4}%` }} />}
-                {mine.map((s) => (
-                  <span key={s.id} className="road-session block border-t border-surface" style={{ height: `${s.min / 3.4}%`, background: s.tone }} />
-                ))}
+              <span aria-hidden className={cn("text-center text-caption", i === day ? "font-bold text-info-ink" : "text-ink-muted")}>{d}</span>
+              <span aria-hidden className="relative block h-32">
+                {HOURS.map((m) => <span key={m} className="absolute inset-x-0 border-t border-line" style={{ top: down(m) }} />)}
+                {IN_CLASS[i].map(([from, to]) => <span key={from} className="absolute inset-x-0.5 rounded-sm bg-ink-muted/45" style={{ top: down(from), height: `calc(${down(480 + to - from)} - 1px)` }} />)}
+                {mine.map((s) => <span key={s.id} className="road-session absolute inset-x-0.5 rounded-sm border-2 border-info-ink bg-info-soft" style={{ top: down(s.at), height: down(480 + s.min) }} />)}
               </span>
-              <span aria-hidden className={cn("text-center text-caption", i === day ? "font-bold" : "text-ink-muted")}>{d}</span>
             </Button>
           );
         })}
       </div>
+      <p className="mt-2 flex gap-4 text-caption text-ink-muted" aria-hidden>
+        <span className="flex items-center gap-1.5"><i className="size-3 rounded-sm bg-ink-muted/45" /> محاضرة</span>
+        <span className="flex items-center gap-1.5"><i className="size-3 rounded-sm border-2 border-info-ink bg-info-soft" /> مذاكرة</span>
+      </p>
       <div className="mt-3 min-h-14 border-t border-line pt-3 text-small" role="status">
         <p className="font-semibold">{LONG[day]}</p>
-        <p className="text-ink-muted">{here.length ? here.map((s) => `${s.name}، ${s.min} دقيقة`).join(" · ") : day === 5 ? "يوم راحتك، ما ينحط فيه شي." : missed && day === 1 ? "فاتك، وانتقلت جلسته إلى الخميس." : "ما فيه مذاكرة."}</p>
+        <p className="text-ink-muted">{here.length ? here.map((s) => `${s.name} ${formatMinutes(s.at)}، ${s.min} دقيقة`).join(". ") : day === 5 ? "يوم راحتك، ما ينحط فيه شي." : missed && day === 1 ? "فاتك، وانتقلت جلسته إلى الخميس." : "ما فيه مذاكرة."}</p>
       </div>
       <Button
         className="mt-3 w-full"

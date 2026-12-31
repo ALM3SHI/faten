@@ -1,11 +1,13 @@
 /** Minimal Server-Sent Events parser for `data: {json}\n\n` streams. */
 
 export interface ChatStreamEvent {
-  type: "token" | "status" | "done" | "error";
+  type: "token" | "status" | "step" | "done" | "error";
   text?: string;
   tool?: string;
   /** What the tool is asked about. */
   about?: string;
+  /** On a step: whether the tool worked. */
+  ok?: boolean;
   message?: string;
   response?: unknown;
 }

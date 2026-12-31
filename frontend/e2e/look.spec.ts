@@ -3,7 +3,7 @@ import { signIn } from "./helpers";
 
 // The day's sky, فطن in it, and the site's two looks.
 
-test("the sun moves over the day and says what each hour holds", async ({ page }) => {
+test("the sky says what this moment is, and the page keeps the time by itself", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-15T07:30:00+03:00") }); // half past seven in Riyadh, wherever the tests run
   await page.route("**/api/workspace", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
@@ -27,22 +27,19 @@ test("the sun moves over the day and says what each hour holds", async ({ page }
   });
   await signIn(page);
   await page.goto("/dashboard/");
-  const sky = page.getByRole("region", { name: /^(التالي|الحين)/ });
-  await expect(sky.getByText("الذكاء الاصطناعي")).toBeVisible();
+  const sky = page.locator("section[data-stage]");
+  await expect(sky.getByRole("heading", { name: "التالي: محاضرة" })).toBeVisible();
+  await expect(sky.getByText("بعد 30 دقيقة")).toBeVisible();
+  // the sky is a picture of the hour: nothing in it moves the time, and scrolling over it only scrolls
+  await expect(page.getByRole("slider")).toHaveCount(0);
 
-  const sun = page.getByRole("slider", { name: "حرّك الشمس على يومك" });
-  await sun.fill("630"); // 10:30
+  // the page was left open and slept through the first lecture
+  await page.clock.fastForward("02:45:00");
+  await expect(sky.getByRole("heading", { name: "الحين: محاضرة" })).toBeVisible();
   await expect(sky.getByText("شبكات الحاسب")).toBeVisible();
-  await expect(sun).toHaveAttribute("aria-valuetext", "10:30 ص، الحين شبكات الحاسب");
-  await sun.fill("1200"); // 8 in the evening: nothing left
-  await expect(sky.getByText("ما بقى شي بعد هالوقت")).toBeVisible();
-
-  await sky.getByRole("button", { name: "ارجع للحين" }).click();
-  await expect(sky.getByText("الذكاء الاصطناعي")).toBeVisible();
-
-  // an hour in the list below moves the sun to it
-  await page.getByRole("button", { name: /^10:00 ص، شوفها في سماء يومك/ }).click();
-  await expect(sky.getByText("شبكات الحاسب")).toBeVisible();
+  await page.clock.fastForward("02:00:00"); // 12:15, nothing after it
+  await expect(sky.getByText("خلص يومك")).toBeVisible();
+  await expect(sky.getByRole("button", { name: /ابدأ/ })).toHaveCount(0);
 });
 
 test("the look is chosen in the profile, changes the whole site, and is remembered", async ({ page }) => {

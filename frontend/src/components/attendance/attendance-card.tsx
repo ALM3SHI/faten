@@ -70,7 +70,7 @@ export function AttendanceCard({ course, estimated, titled = true }: { course: T
             </p>
           )}
         </div>
-        <Lanterns allowed={st.maxUnexcused} used={st.unexcused} />
+        <Lanterns allowed={st.maxUnexcused} left={st.remaining} />
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <DsButton data-fennec="absence-add" size="sm" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
             سجّل غياب
@@ -197,15 +197,15 @@ export function AttendanceCard({ course, estimated, titled = true }: { course: T
   );
 }
 
-/** What is left, at a glance: a lantern for every absence allowed, out once it is used. */
-function Lanterns({ allowed, used }: { allowed: number; used: number }) {
+/** What is left, at a glance: a lantern for every absence allowed, lit for each one that is still left (excused ones count to their own limit, so they can put them out too). */
+function Lanterns({ allowed, left }: { allowed: number; left: number }) {
   if (allowed < 1 || allowed > 12) return null;
   return (
     <div className="flex flex-wrap gap-1.5" aria-hidden>
       {Array.from({ length: allowed }, (_, i) => {
-        const lit = i < allowed - used;
+        const lit = i < left;
         return (
-          <svg key={i} viewBox="0 0 20 28" className={cn("h-6 w-4 transition-colors sm:h-7 sm:w-5", lit ? "text-lamp" : "text-line-strong")}>
+          <svg key={i} viewBox="0 0 20 28" className={cn("h-9 w-6 transition-colors", lit ? "text-lamp" : "text-line-strong")}>
             <path d="M6 7c0-5 8-5 8 0" fill="none" stroke="currentColor" strokeWidth="1.6" />
             <path d="M5 7h10l1.5 3h-13z" fill="currentColor" />
             <path d="M4.500 10h11l-1 12h-9z" fill="currentColor" opacity={lit ? 0.28 : 0.12} />

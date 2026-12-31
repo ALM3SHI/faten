@@ -143,8 +143,8 @@ export function drawFox(g: G, from: Pose, coat: Coat, t = 0) {
     const [mx, my] = spine[4];
     const l = g.createLinearGradient(spine[0][0], spine[0][1], tx, ty);
     l.addColorStop(0, coat.deep);
-    l.addColorStop(0.62, coat.fur);
-    l.addColorStop(0.7, coat.tip);
+    l.addColorStop(0.5, coat.fur);
+    l.addColorStop(0.84, coat.tip);
     l.addColorStop(1, coat.tip);
     g.fillStyle = Math.hypot(tx - spine[0][0], ty - spine[0][1]) > 14 ? l : coat.fur;
     g.fill(tail);
@@ -272,8 +272,8 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
     // laid back, an ear goes out and down behind him
     // facing us they fall to the sides; turned, both go back along his neck
     const w = Math.min(1, Math.abs(sin) / 0.45);
-    g.rotate(side * (back * 0.95 * (1 - w) + p.spread * 0.4 - 0.1) - sin * 0.2 - Math.sign(sin) * back * w * (far ? 0.86 : 1.02));
-    g.scale(side * (far ? 0.72 + 0.28 * cos : 0.9 + 0.1 * cos) * 0.94, 1 - back * 0.14);
+    g.rotate(side * (back * 0.95 * (1 - w) + p.spread * 0.4 + 0.06) - sin * 0.2 - Math.sign(sin) * back * w * (far ? 0.86 : 1.02));
+    g.scale(side * (far ? 0.72 + 0.28 * cos : 0.9 + 0.1 * cos) * 1.14, 1 - back * 0.14);
     g.beginPath();
     g.moveTo(31, 22);
     g.bezierCurveTo(68, -22, 74, -78, 55, -119);
@@ -316,10 +316,10 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
   const skull = new Path2D();
   skull.moveTo(0, -63);
   skull.bezierCurveTo(50 * w, -63, 80 * w, -37, tuft(1), 0);
-  skull.bezierCurveTo(tuft(1) + 3, 20, 68 * w, 25, 50 * w, 39);
-  skull.bezierCurveTo(32 * w, 53, 16 * w, 62, 6 * sin, 62);
-  skull.bezierCurveTo(-16 * w, 62, -32 * w, 53, -50 * w, 39);
-  skull.bezierCurveTo(-68 * w, 25, tuft(-1) - 3, 20, tuft(-1), 0);
+  skull.bezierCurveTo(tuft(1) + 4, 17, 68 * w, 27, 47 * w, 42);
+  skull.bezierCurveTo(30 * w, 54, 13 * w, 66, 6 * sin, 66);
+  skull.bezierCurveTo(-13 * w, 66, -30 * w, 54, -47 * w, 42);
+  skull.bezierCurveTo(-68 * w, 27, tuft(-1) - 4, 17, tuft(-1), 0);
   skull.bezierCurveTo(-80 * w, -37, -50 * w, -63, 0, -63);
   const gape = Math.max(0, p.open);
   const muzzle = tube([out(0, 27, 40), out(0, 27, 62), out(0, 27, 82), out(0, 25, 97)], [25, 24, 19.5, 12.5], 8);
@@ -370,7 +370,9 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
     g.fill(tube([out(0, -8, 66), out(0, 3, 80), out(0, 11, 92), out(0, 16, 101)], [15 * show, 11.5 * show, 7.5 * show, 3.5 * show], 7));
   }
 
-  // ── eyes ──
+  // ── eyes, never past the edge of his face ──
+  g.save();
+  g.clip(skull);
   for (const side of p.yaw >= 0 ? [1, -1] : [-1, 1]) {
     const az = Math.asin(34 / R) * side + p.yaw;
     const squeeze = Math.cos(az);
@@ -449,6 +451,8 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
     g.restore();
   }
 
+  g.restore();
+
   // ── lips: from under the nose back along the snout to the cheeks ──
   const way = sin >= 0 ? 1 : -1;
   const up = p.smile * 7;
@@ -478,7 +482,7 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
     g.restore();
   }
   g.strokeStyle = coat.dark;
-  g.lineWidth = 3.2;
+  g.lineWidth = 3.8;
   g.lineCap = "round";
   g.lineJoin = "round";
   g.beginPath();

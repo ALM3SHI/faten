@@ -3,16 +3,21 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { CornerDownLeft, FileText, MapPin, Search, Sparkles, Zap } from "lucide-react";
-import { GROUP_LABEL, roomCommands, searchCommands, type Command, type CommandGroup } from "@/lib/commands";
+import { BookOpen, CornerDownLeft, FileText, MapPin, Search, Sparkles, Zap } from "lucide-react";
+import { GROUP_LABEL, courseCommands, roomCommands, searchCommands, type Command, type CommandGroup } from "@/lib/commands";
+import { askChat } from "@/lib/ask-chat";
 import { isAdmin } from "@/lib/admin";
+import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
+import { courseKey } from "@/lib/courses";
+import { count } from "@/lib/format-date";
+import { useCurrentCourses } from "@/lib/use-courses";
 import { cn } from "@/lib/utils";
 import { PageIcon, hasPageIcon } from "@/components/look/page-icon";
 
-const GROUP_ICON: Record<CommandGroup, typeof Search> = { pages: FileText, actions: Zap, rooms: MapPin, ask: Sparkles };
+const GROUP_ICON: Record<CommandGroup, typeof Search> = { courses: BookOpen, pages: FileText, actions: Zap, rooms: MapPin, ask: Sparkles };
 
 /**
- * The command palette: type to reach any page, room or quick action, or to
+ * The command palette: type to reach a course, any page, room or quick action, or to
  * hand the text to Faten as a question. A combobox over a listbox, so it is
  * fully usable from the keyboard (↑ ↓ to move, Enter to run, Esc to close).
  *
@@ -32,7 +37,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
     if (!open) return;
     let alive = true;
     import("@/data/mapData")
-      .then((m) => alive && setRooms(roomCommands(m.MAP_DATA.filter(m.isSelectableRoom))))
+      .then((m) => alive && setRooms(roomCommands(m.MAP_DATA.filter((r) => m.isSelectableRoom(r) && m.hasWay(r)))))
       .catch(() => undefined);
     isAdmin()
       .then((ok) => alive && setAdmin(ok))
@@ -42,7 +47,19 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
     };
   }, [open]);
 
-  const results = useMemo(() => searchCommands(query, { rooms, admin }), [query, rooms, admin]);
+  const mine = useCurrentCourses();
+  const absences = useAttendanceRows();
+  const courses = useMemo(
+    () =>
+      courseCommands(mine, (c) => {
+        const st = absences.find((r) => courseKey(r.code) === c.key)?.st;
+        const left = !st || st.total <= 0 ? null : st.level === "deprived" ? "تعدّيت حد الغياب" : st.remaining === 0 ? "ما بقى لك غياب" : `باقي ${st.remaining === 1 ? "غياب واحد" : count(st.remaining, "غياب", "غيابات", "غيابين")}`;
+        const room = c.slots.find((s) => s.room)?.room;
+        return [room && `\u2066${room}\u2069`, left].filter(Boolean).join("، ") || null;
+      }),
+    [mine, absences],
+  );
+  const results = useMemo(() => searchCommands(query, { courses, rooms, admin }), [query, courses, rooms, admin]);
   const current = Math.min(active, results.length - 1);
 
   useEffect(() => {
@@ -67,6 +84,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
       }
       window.dispatchEvent(new Event("uqu-theme-change"));
     } else if (command.href) {
+      if (command.ask) askChat.hand(command.ask);
       router.push(command.href);
     }
     close();
@@ -100,7 +118,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
               aria-activedescendant={results.length ? `${listId}-${current}` : undefined}
               aria-autocomplete="list"
               aria-label="ابحث عن صفحة أو قاعة، أو اكتب سؤالك"
-              placeholder="ابحث عن صفحة أو قاعة، أو اكتب سؤالك…"
+              placeholder="مادة أو صفحة أو قاعة، أو سؤالك…"
               autoFocus
               value={query}
               onChange={(e) => {
@@ -139,7 +157,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                   >
                     {command.href && hasPageIcon(command.href) ? <PageIcon href={command.href} className="size-6" /> : <Icon className="mx-1 size-4 shrink-0 opacity-70" aria-hidden />}
                     <span className="min-w-0 flex-1 truncate font-medium">{command.label}</span>
-                    {command.hint && <span className="shrink-0 text-small opacity-70">{command.hint}</span>}
+                    {command.hint && <span className="max-w-[55%] truncate text-small opacity-80">{command.hint}</span>}
                     {selected && <CornerDownLeft className="size-4 shrink-0 opacity-70" aria-hidden />}
                   </div>
                 </li>

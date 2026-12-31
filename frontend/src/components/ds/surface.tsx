@@ -99,6 +99,7 @@ export function ListRow({
   leading,
   trailing,
   href,
+  onOpen,
   className,
 }: {
   title: React.ReactNode;
@@ -106,6 +107,8 @@ export function ListRow({
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
   href?: string;
+  /** Runs as the link is followed. */
+  onOpen?: () => void;
   className?: string;
 }) {
   const body = (
@@ -123,7 +126,7 @@ export function ListRow({
   return (
     <li className={cn("border-b border-line last:border-b-0", className)}>
       {href ? (
-        <Link href={href} className={cn(row, "motion-fast transition-colors hover:bg-surface-sunken focus-ring rounded-control")}>
+        <Link href={href} onClick={onOpen} className={cn(row, "motion-fast transition-colors hover:bg-surface-sunken focus-ring rounded-control")}>
           {body}
         </Link>
       ) : (

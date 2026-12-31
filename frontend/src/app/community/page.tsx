@@ -5,6 +5,7 @@ import { Button as DsButton } from "@/components/ds/button";
 import { useRouter } from "next/navigation";
 import { Flag, Loader2, MessageSquareQuote, Search, Star, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
+import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -217,6 +218,7 @@ function Shell({ children, search }: { children: React.ReactNode; /** The page's
     <div className="ds-page min-h-screen bg-canvas text-ink pb-20" dir="rtl">
       <Navbar />
       <main className={cn(PAGE, "space-y-8")}>
+        <SectionTabs />
         <Stage art="reviews" title="تقييمات المواد" text="وش قالوا عنها اللي درسوها قبلك.">
           {search && (
             <div className="relative max-w-md">
