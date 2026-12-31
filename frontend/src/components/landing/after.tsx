@@ -2,6 +2,7 @@
  * After the road, the rest of what there is to say, still in its world: what
  * went into it, what else it does, and the books its answers come from.
  */
+import type { CSSProperties } from "react";
 import { FileText, Lock, ShieldCheck } from "lucide-react";
 import { FennecFigure } from "@/components/fennec/figure";
 import { LogoMark } from "@/components/logo";
@@ -86,36 +87,50 @@ export function More() {
   );
 }
 
-const SOURCES = [
-  "نظام الجامعات",
-  "لائحة صناديق الطلبة",
-  "دليل التدريب التعاوني",
-  "لائحة الدراسات العليا",
-  "الدليل الإجرائي لسير الاختبارات",
-  "قواعد السلوك والانضباط الطلابي",
-  "قواعد حقوق الطلبة",
-  "لائحة الدراسة والاختبارات",
+/** Two piles of the books behind the answers: `h` is how thick one is, `w` how long and `x` how far in, in hundredths. */
+const NEAR = [
+  { title: "قواعد حقوق الطلبة", book: 2, h: 3, w: 82, x: 7 },
+  { title: "لائحة الدراسات العليا", book: 4, h: 3.4, w: 90, x: 5 },
+  { title: "لائحة الدراسة والاختبارات", book: 1, h: 3.7, w: 98, x: 1 },
 ];
+const FAR = [
+  { title: "نظام الجامعات", book: 3, h: 2.9, w: 74, x: 14 },
+  { title: "لائحة صناديق الطلبة", book: 1, h: 3.2, w: 86, x: 5 },
+  { title: "دليل التدريب التعاوني", book: 4, h: 3, w: 80, x: 12 },
+  { title: "الدليل الإجرائي لسير الاختبارات", book: 2, h: 3.5, w: 93, x: 3 },
+  { title: "قواعد السلوك والانضباط الطلابي", book: 3, h: 3.6, w: 98, x: 1 },
+];
+
+function Pile({ books }: { books: typeof NEAR }) {
+  return (
+    <ul className={css.pile}>
+      {books.map(({ title, book, h, w, x }) => (
+        <li key={title} className={css.book} data-book={book} style={{ "--h": `${h}rem`, "--w": `${w}%`, "--x": `${x}%` } as CSSProperties}>
+          {title}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Sources() {
   return (
     <section className="border-t border-line">
-      <div className="container mx-auto grid max-w-6xl items-end gap-12 px-5 pt-20 md:pt-24 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
-        <div className="lg:self-center lg:pb-16">
+      <div className={css.library}>
+        <div className={css.told}>
           <h2 className="text-scene font-extrabold">ما نجاوبك من راسنا</h2>
           <p className="mt-4 max-w-md text-body text-ink-muted lg:text-lead">
             كل حكم نظامي مأخوذ من لوائح جامعة أم القرى وقواعدها التنفيذية وأدلتها المنشورة، ومعه رقم المادة. افتحها واقرأها بنفسك.
           </p>
+          <FennecFigure pose="sit" size={108} className={css.reader} />
+          <Pile books={NEAR} />
         </div>
-        <div className={css.stack}>
-          <FennecFigure pose="sit" size={112} className={css.reader} />
-          <ul>
-            {SOURCES.map((s) => (
-              <li key={s} className={css.book}>
-                <span>{s}</span>
-              </li>
-            ))}
-          </ul>
+        <div className={css.tall}>
+          <div className={css.things} aria-hidden>
+            <span className={css.plant} />
+            <span className={css.lit} />
+          </div>
+          <Pile books={FAR} />
         </div>
       </div>
       <div className={css.shelf} aria-hidden />

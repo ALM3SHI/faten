@@ -94,7 +94,10 @@ export default function RoadGuide({ state }: { state: RefObject<RoadState> }) {
       const moved = Math.abs(window.scrollY - y) > 2 || Math.abs(state.current.drift) > 20;
       y = window.scrollY;
       still = moved ? 0 : still + 1;
-      if (moved && busy) quiet();
+      // past his road, his words stay behind with him
+      const past = (w.within?.getBoundingClientRect().bottom ?? 0) < window.innerHeight * 0.4;
+      if (busy && (moved || past)) quiet();
+      if (past) return;
       if (still < 5 || busy || !w.here || w.flying) return;
       // the opening is his «hello»: the first hour's screen is in it, but its turn is next
       if (state.current.walking && state.current.at < 0.6) return;
