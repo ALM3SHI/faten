@@ -14,7 +14,7 @@ import { Check, MapPin, RotateCcw, X } from "lucide-react";
 import { Button, buttonClass } from "@/components/ds/button";
 import { PageIcon } from "@/components/look/page-icon";
 import { formatClock } from "@/lib/agenda";
-import { shownAt } from "@/lib/companion";
+import { shownAt } from "@/lib/shown-at";
 import { EXAM_TYPE_LABELS, dayKey, daysBetween, parseDay, weekdayAr, whenLabel, type Exam } from "@/lib/exams";
 import { count, formatDayShort } from "@/lib/format-date";
 import type { AbsenceRow, ResultCard as Card } from "@/lib/result-cards";

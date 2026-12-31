@@ -20,7 +20,7 @@ import { SourceCards } from "@/components/chat/source-cards";
 import { askChat } from "@/lib/ask-chat";
 import { CARD_PATHS, cardsOf } from "@/lib/result-cards";
 import { followUps, isWork, stepsOf, type Step } from "@/lib/work";
-import { shownAt } from "@/lib/companion";
+import { shownAt } from "@/lib/shown-at";
 import { useCompanion } from "@/store/companionStore";
 import { usePlanStore } from "@/store/planStore";
 import { useBackendStatus } from "@/lib/backend-status";

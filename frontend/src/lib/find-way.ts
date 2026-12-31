@@ -4,7 +4,7 @@
  * a question it is not sure of goes to the chat, which can answer anything.
  */
 import { normalize } from "@/lib/commands";
-import { shownAt } from "@/lib/companion";
+import { shownAt } from "@/lib/shown-at";
 
 export interface Way {
   path: string;
