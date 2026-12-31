@@ -4,7 +4,7 @@ import { signIn } from "./helpers";
 // The day's sky, فطن in it, and the site's two looks.
 
 test("the sun moves over the day and says what each hour holds", async ({ page }) => {
-  await page.clock.install({ time: new Date("2026-11-15T07:30:00") }); // local: the sky reads the device clock
+  await page.clock.install({ time: new Date("2026-11-15T07:30:00+03:00") }); // half past seven in Riyadh, wherever the tests run
   await page.route("**/api/workspace", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
