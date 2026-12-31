@@ -199,6 +199,80 @@ export function thoughts(s: Situation): Hint[] {
   return out;
 }
 
+/** What he says about a thing he was sent to show: the student asked, and this is where it is. */
+export const SHOWN: Record<string, string> = {
+  "absence-add": "هنا تسجّل غيابك. اضغط، واختر اليوم.",
+  "add-exam": "هنا تضيف اختبارك، وأوزّع لك مراجعته.",
+  "build-week": "اضغط هنا، وأبني لك أسبوعك.",
+  rebuild: "من هنا أعيد ترتيب أسبوعك على وقتك.",
+  grades: "غيّر أي درجة هنا، ومعدلك يتغير قدامك.",
+  "map-search": "اكتب رقم القاعة هنا، وأمشي قدامك لها.",
+  "advisor-run": "اضغط هنا، وأحسب لك وش تسجّل ومتى تتخرج.",
+  "study-drop": "حط ملف المحاضرة هنا، وأشرحها لك.",
+  "focus-start": "اضغط وابدأ. أقعد جنبك ساكت لين تخلص.",
+  "upload-record": "ارفع سجلك هنا مرة وحدة.",
+  "upload-schedule": "ارفع جدولك هنا، وأعرف محاضراتك.",
+};
+/** What there is to show first on the page a path opens. */
+const FIRST: Record<string, string[]> = {
+  "/attendance": ["absence-add"],
+  "/exams": ["add-exam"],
+  "/time": ["build-week", "rebuild"],
+  "/plan": ["build-week", "rebuild"],
+  "/gpa": ["grades"],
+  "/locations": ["map-search"],
+  "/advisor": ["advisor-run"],
+  "/study": ["study-drop"],
+  "/pomodoro": ["focus-start"],
+  "/transcript": ["upload-record"],
+  "/schedule": ["upload-schedule"],
+};
+export const shownAt = (path: string, hasPlan: boolean): string | null => {
+  const names = FIRST[path.split(/[?#]/)[0].replace(/\/$/, "")] ?? [];
+  return (hasPlan ? names.at(-1) : names[0]) ?? null;
+};
+
+/** A page explained, thing by thing, in the order one uses it. Only what is on it now. */
+const PAGES: Record<string, { at: string; text: string }[]> = {
+  "/dashboard": [
+    { at: "room", text: "محاضرتك الجاية هنا. اضغط وأوديك لقاعتها." },
+    { at: "exam-next", text: "أقرب اختبار عندك، وكم باقي عليه." },
+    { at: "day-list", text: "هذا يومك بالترتيب: محاضراتك وجلسات مذاكرتك." },
+  ],
+  "/time": [
+    { at: "exam-next", text: "أقرب اختبار، وعليه أرتّب مذاكرتك." },
+    { at: "week-days", text: "كل عمود يوم. اضغط اليوم وشوف وش فيه." },
+    { at: "build-week", text: "أول مرة؟ اضغط هنا وأبني لك أسبوعك على وقت فراغك." },
+    { at: "rebuild", text: "تغيّر شي أو فاتك يوم؟ من هنا أعيد ترتيبه." },
+  ],
+  "/attendance": [
+    { at: "absence", text: "انتبه لهذي المادة، قربت من الحد." },
+    { at: "absence-add", text: "غبت؟ سجّلها هنا، وأقول لك كم باقي." },
+  ],
+  "/exams": [{ at: "add-exam", text: "أضف اختبارك هنا، وأوزّع لك مراجعته على الأيام قبله." }],
+  "/gpa": [{ at: "grades", text: "جرّب درجاتك هنا قبل ما تطلع. كل تغيير يحسب لك المعدل على طول." }],
+  "/locations": [{ at: "map-search", text: "اكتب رقم القاعة أو اسم الدكتور، وأرسم لك الطريق." }],
+  "/advisor": [
+    { at: "advisor-run", text: "ابدأ من هنا: أقرأ سجلك وخطتك وأحسب لك كل شي." },
+    { at: "advisor-courses", text: "هذي المواد اللي أنصحك تسجّلها، مرتبة بالأهم. اضغط المادة وتشوف ليش." },
+    { at: "advisor-road", text: "وهذا طريقك للتخرج فصل فصل. بدّل بين المسارات وشوف كيف يتغير." },
+    { at: "advisor-more", text: "وهنا تفحص جدولك قبل التسجيل، وتقارن التخصصات والمحاضرين." },
+  ],
+  "/study": [
+    { at: "study-today", text: "هذي جلستك اليوم: اخترتها من اختباراتك واللي ما أتقنته." },
+    { at: "study-drop", text: "محاضرة جديدة؟ حط ملفها هنا وأسوي منها درس كامل." },
+    { at: "study-files", text: "كل محاضراتك هنا، وكم أتقنت من كل وحدة." },
+  ],
+  "/chat": [
+    { at: "chat-box", text: "اسألني هنا بلهجتك: غيابك، جدولك، اللوائح، أو خطة لأسبوعك." },
+    { at: "chat-attach", text: "وترسل لي سجلك أو جدولك أو محاضرة من هنا، وأقرأها لك." },
+  ],
+  "/pomodoro": [{ at: "focus-start", text: "اضغط وابدأ جلستك. أسكت وأقعد جنبك لين تخلص." }],
+  "/transcript": [{ at: "upload-record", text: "ارفع سجلك هنا مرة وحدة، وأعبّي لك الموقع كله." }],
+  "/schedule": [{ at: "upload-schedule", text: "ارفع جدولك هنا، وأعرف محاضراتك وقاعاتها." }],
+};
+export const guide = (s: Pick<Situation, "path" | "here">) => (PAGES[s.path] ?? []).filter((x) => s.here.has(x.at));
+
 export interface Memory {
   /** When each hint was last said or waved away, in ms. */
   said: Record<string, number>;

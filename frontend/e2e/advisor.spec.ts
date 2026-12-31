@@ -8,27 +8,31 @@ test("advisor: set goals, get a grounded plan, compare paths, check a schedule",
 
   // Saved settings exist but no run yet → the student starts the analysis.
   await page.getByRole("button", { name: "حلّل وضعي" }).click();
-  await expect(page.getByText("المسار المقترح: التعافي")).toBeVisible();
+  // the decision comes first: the failed gatekeeper course on top, one reason on its row, the rest behind it
+  await expect(page.getByRole("heading", { name: /سجّل في الفصل الثاني 1448/ })).toBeVisible();
+  const first = page.getByRole("listitem").filter({ hasText: "CS1701" }).first();
+  await expect(first).toContainText("تعيده أول");
+  await expect(first.getByText("إعادة مقرر لم تجتزه بعد")).toBeHidden();
+  await first.locator("summary").click();
+  await expect(first.getByText("إعادة مقرر لم تجتزه بعد")).toBeVisible();
+  // the exact GPA what-if answers a press
+  await page.getByRole("radio", { name: "A+", exact: true }).click();
+  await expect(page.getByText("2.29")).toBeVisible();
+
+  await page.getByRole("tab", { name: "وضعك" }).click();
   // GPA 1.62 with no published program threshold → warning status is not claimed either way.
   await expect(page.getByText("الإنذار الأكاديمي: غير محسوم")).toBeVisible();
   await expect(page.getByText("شرط التخرج")).toBeVisible();
   await expect(page.getByText("علوم الحاسب الآلي").first()).toBeVisible();
 
-  await page.getByRole("tab", { name: "الفصل القادم" }).click();
-  // Next term: the failed gatekeeper course comes first, with its reasons.
-  await expect(page.getByRole("heading", { name: /سجّل في الفصل الثاني 1448/ })).toBeVisible();
-  const first = page.getByRole("listitem").filter({ hasText: "CS1701" }).first();
-  await expect(first).toContainText("إعادة مقرر لم تجتزه بعد");
-  await expect(page.getByRole("table")).toBeVisible(); // exact GPA what-if
-
   // Graduation paths and the impossible target.
-  await page.getByRole("tab", { name: "مسارات التخرج" }).click();
+  await expect(page.getByRole("radio", { name: /التعافي.*المقترح لك/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /الأسرع تخرجاً/ })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "مستحيل رياضياً" })).toBeVisible();
 
   // Risks are labelled fact vs estimate; sources are linked.
-  await page.getByRole("tab", { name: "المخاطر والبيانات" }).click();
-  await expect(page.getByText("حقيقة من سجلك").first()).toBeVisible();
+  await expect(page.getByText(/حقيقة من سجلك/).first()).toBeVisible();
+  await page.getByRole("tab", { name: "الأدلة واللي ما نعرفه" }).click();
   await expect(page.getByRole("link", { name: "صفحة الخطة الرسمية" })).toHaveAttribute("href", "https://uqu.edu.sa/App/Degrees/478");
   await expect(page.getByRole("heading", { name: "ما لا نعرفه وأثره على التوصية" })).toBeVisible();
   await page.getByText(/الوثائق الرسمية المستخدمة/).click();
@@ -36,9 +40,9 @@ test("advisor: set goals, get a grounded plan, compare paths, check a schedule",
   await expect(page.getByText(/لا تنطبق على الخطة الحالية/).first()).toBeVisible();
 
   // Schedule check rejects a same-term prerequisite.
-  await page.getByRole("tab", { name: "فحص جدول" }).click();
+  await page.getByRole("button", { name: /افحصه قبل ما تسجّل/ }).click();
   await page.getByLabel("رموز المقررات").fill("cs1704, cs2105");
-  await page.getByRole("button", { name: /افحص/ }).click();
+  await page.getByRole("button", { name: /^افحص \(/ }).click();
   await expect(page.getByText("الجدول يخالف قواعد التسجيل")).toBeVisible();
 
   // Instructors: no verified ratings → no pick; the team's analysed profiles are shown separately.

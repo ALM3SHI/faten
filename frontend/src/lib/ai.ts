@@ -180,7 +180,7 @@ async function postProcessChatResponse(data: ChatResponse): Promise<void> {
 
 export interface ChatStreamHandlers {
   onToken?: (text: string) => void;
-  onStatus?: (tool: string) => void;
+  onStatus?: (tool: string, about?: string) => void;
 }
 
 export const AIService = {
@@ -260,7 +260,7 @@ export const AIService = {
       buffer = rest;
       for (const ev of events) {
         if (ev.type === 'token' && ev.text) opts.onToken?.(ev.text);
-        else if (ev.type === 'status' && ev.tool) opts.onStatus?.(ev.tool);
+        else if (ev.type === 'status' && ev.tool) opts.onStatus?.(ev.tool, ev.about);
         else if (ev.type === 'done') final = ev.response as ChatResponse;
         else if (ev.type === 'error') throw new Error(ev.message || 'حدث خطأ أثناء الرد');
       }

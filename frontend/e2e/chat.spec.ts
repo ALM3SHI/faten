@@ -27,6 +27,23 @@ test("a regulation answer shows its source, and tapping it shows the article tex
   await expect(dialog.getByRole("link", { name: "المصدر الرسمي في موقع الجامعة" })).toHaveAttribute("href", "https://uqu.edu.sa/dadregis/151795");
 });
 
+test("فطن does the work in sight, step by step, and the answer keeps what it was made of", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/chat/");
+  await page.getByRole("textbox", { name: "اسأل فطن" }).fill("كم باقي لي غياب في الشبكات؟");
+  await page.keyboard.press("Enter");
+  const work = page.getByRole("status", { name: "فطن يشتغل" });
+  await expect(work).toContainText("أراجع جدولك");
+  await expect(work).toContainText("أحسب غيابك «شبكات الحاسب»");
+  await expect(page.getByText("باقي لك غيابين")).toBeVisible({ timeout: 15_000 });
+  await expect(work).toHaveCount(0);
+  const trace = page.getByText(/فطن راجع:/);
+  await expect(trace).toContainText("جدولك، غيابك، اللوائح");
+  await trace.click();
+  await expect(page.getByText("«الغياب»")).toBeVisible();
+  await expect(page.getByRole("group", { name: "أسئلة تكمّل" }).getByRole("button")).toHaveCount(3);
+});
+
 test("a date answer cites the academic calendar", async ({ page }) => {
   await signIn(page);
   await page.goto("/chat/");

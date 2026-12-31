@@ -9,7 +9,7 @@
  * their goals, and keeps every uncertainty visible.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GraduationCap, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Navbar } from "@/components/navbar";
@@ -17,15 +17,13 @@ import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { PanelTabs } from "@/components/ui/panel-tabs";
 import { SetupForm } from "@/components/advisor/setup-form";
-import { NextTermPanel } from "@/components/advisor/next-term";
-import { ScenariosPanel } from "@/components/advisor/scenarios";
-import { RisksPanel } from "@/components/advisor/risks";
+import { Decision, Road, Watch, WhatIf } from "@/components/advisor/decision";
+import { EvidencePanel } from "@/components/advisor/risks";
 import { AskAdvisor, InstructorsPanel, MajorsCompare, ScheduleChecker } from "@/components/advisor/tools";
 import { EquivalenceList, FitAlert, StandingCard } from "@/components/advisor/evidence";
 import { ApiError } from "@/lib/api";
 import {
   CONFIDENCE_LABEL,
-  STRATEGY_LABEL,
   VERIFICATION_LABEL,
   advisorApi,
   type AdvisorRun,
@@ -49,6 +47,8 @@ export default function AdvisorPage() {
   const [run, setRun] = useState<AdvisorRun | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState("check");
+  const more = useRef<HTMLDivElement>(null);
   const hasTranscript = useTranscriptStore((s) => s.completedCourses.length > 0);
 
   const analyze = useCallback(async () => {
@@ -171,22 +171,56 @@ export default function AdvisorPage() {
                 </Button>
               </p>
             )}
+            {planOk ? (
+              <>
+                <FitAlert run={run} />
+                <Decision
+                  run={run}
+                  onCheck={() => {
+                    setTab("check");
+                    more.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+                  }}
+                />
+                <div className={cn("grid items-start gap-6", run.gpa_what_if.available && "lg:grid-cols-2")}>
+                  <Watch run={run} />
+                  <WhatIf run={run} />
+                </div>
+                <Road run={run} />
+              </>
+            ) : (
+              <>
+                {graduated ? (
+                  <div role="status" className="flex gap-3 rounded-card border border-success-line bg-success-soft p-4 text-small leading-7">
+                    <GraduationCap className="mt-1 size-5 shrink-0 text-success-ink" aria-hidden />
+                    <div>
+                      <p className="font-bold">{run.withheld_reason}</p>
+                      {run.record_status?.reasons.map((r) => (
+                        <p key={r} className="text-caption text-ink-muted">{r}</p>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p role="alert" className="rounded-card border border-danger-line bg-danger-soft p-4 text-small font-bold leading-7">
+                    {run.withheld_reason ?? "لا نستطيع اقتراح خطة لسجلك."}
+                  </p>
+                )}
+                <FitAlert run={run} />
+                <Watch run={run} />
+              </>
+            )}
+            <div ref={more} data-fennec="advisor-more" className="scroll-mt-24">
             <PanelTabs
               label="المرشد الأكاديمي"
-              defaultValue="status"
+              value={tab}
+              onChange={setTab}
               tabs={[
+                { value: "check", label: "فحص جدول", content: <ScheduleChecker /> },
+                { value: "ask", label: "اسأل المرشد", content: <AskAdvisor runId={run.run_id} /> },
                 {
                   value: "status",
                   label: "وضعك",
                   content: (
             <div className="space-y-6">
-              {run.summary && (
-                <div className="space-y-2">
-                  <h2 className="text-heading font-bold">وش أسوي؟</h2>
-                  <p className="text-body">{run.summary.what}</p>
-                  {run.summary.next_steps.length > 0 && <p className="text-small text-ink-muted">{run.summary.next_steps.join(" ")}</p>}
-                </div>
-              )}
               <div className="grid gap-4 sm:grid-cols-4 text-center">
                 <Stat label="التخصص" value={run.program.name} hint={`خطة ${VERIFICATION_LABEL[run.curriculum.verification]}`} />
                 <Stat
@@ -213,39 +247,12 @@ export default function AdvisorPage() {
                 )}
                 <Stat label="درجة الثقة" value={CONFIDENCE_LABEL[run.confidence.level]} hint="حسب اكتمال البيانات" />
               </div>
-              {planOk ? (
-                <div className="rounded-card bg-info-soft border border-info-line p-4 text-small leading-7">
-                  <p className="font-bold">
-                    المسار المقترح: {STRATEGY_LABEL[run.recommended_strategy]} — تخرج محسوب{" "}
-                    {run.scenarios[run.recommended_strategy].graduation_label ?? "غير محدد"}
-                  </p>
-                  <p className="text-ink-muted">{run.strategy_reason}</p>
-                  <p className="text-caption text-ink-muted mt-1">
-                    {run.load.basis}. الموعد ممكن رياضياً وفق الخطة المنشورة وليس مؤكداً للتسجيل.
-                  </p>
-                </div>
-              ) : graduated ? (
-                <div role="status" className="rounded-card border border-success-line bg-success-soft p-4 text-small leading-7 flex gap-3">
-                  <GraduationCap className="w-5 h-5 mt-1 shrink-0 text-success-ink" aria-hidden />
-                  <div>
-                    <p className="font-bold">{run.withheld_reason}</p>
-                    {run.record_status?.reasons.map((r) => (
-                      <p key={r} className="text-caption text-ink-muted">{r}</p>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <p role="alert" className="rounded-card border border-danger-line bg-danger-soft p-4 text-small leading-7 font-bold">
-                  {run.withheld_reason}
-                </p>
-              )}
               {run.record_status?.status === "between_terms" && (
                 <p className="text-caption text-ink-muted leading-6">
                   سجلك مرصود بالكامل ولا توجد مقررات مسجلة حالياً، فنخطط لك من الفصل القادم.
                   {run.record_status.reasons.length > 0 && ` ${run.record_status.reasons.join(" ")}`}
                 </p>
               )}
-              <FitAlert run={run} />
               <EquivalenceList run={run} />
               <StandingCard run={run} />
               {run.summary && (
@@ -266,10 +273,6 @@ export default function AdvisorPage() {
             </div>
                   ),
                 },
-                { value: "next", label: "الفصل القادم", content: planOk ? <NextTermPanel run={run} /> : <Withheld text={run.withheld_reason} /> },
-                { value: "paths", label: "مسارات التخرج", content: planOk ? <ScenariosPanel run={run} /> : <Withheld text={run.withheld_reason} /> },
-                { value: "risks", label: "المخاطر والبيانات", content: <RisksPanel run={run} /> },
-                { value: "check", label: "فحص جدول", content: <ScheduleChecker /> },
                 { value: "majors", label: "مقارنة التخصصات", content: <MajorsCompare interests={settings.interests ?? []} /> },
                 {
                   value: "instructors",
@@ -281,9 +284,10 @@ export default function AdvisorPage() {
                     />
                   ),
                 },
-                { value: "ask", label: "اسأل المرشد", content: <AskAdvisor runId={run.run_id} /> },
+                { value: "evidence", label: "الأدلة واللي ما نعرفه", content: <EvidencePanel run={run} /> },
               ]}
             />
+            </div>
             <p className="text-caption text-ink-muted leading-6">
               فطن يساعدك على القرار ولا يسجّل عنك ولا يعدّل سجلك الرسمي. اعتمد التسجيل النهائي من نظام الجامعة وبعد مراجعة مرشدك الأكاديمي.
             </p>
@@ -292,10 +296,6 @@ export default function AdvisorPage() {
       </main>
     </div>
   );
-}
-
-function Withheld({ text }: { text?: string | null }) {
-  return <p className="text-small leading-7 text-ink-muted">{text ?? "لا نستطيع اقتراح خطة لسجلك."}</p>;
 }
 
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {

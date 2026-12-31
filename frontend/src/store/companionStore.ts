@@ -16,6 +16,10 @@ interface CompanionState {
   visiting: boolean;
   /** A place on his ground to run to, as a part of its width (the day's sun); none, and he does as he likes. */
   follow: number | null;
+  /** There is work on the page he is doing (components/chat/work-card.tsx). */
+  working: boolean;
+  /** What to show on the page the student is on the way to (data-fennec): a way was opened for them. */
+  pointTo: string | null;
   setMode: (mode: CompanionMode) => void;
   sendAway: (day: string | null) => void;
   heard: (id: string) => void;
@@ -31,6 +35,8 @@ export const useCompanion = create<CompanionState>()(
       busy: 0,
       visiting: false,
       follow: null,
+      working: false,
+      pointTo: null,
       setMode: (mode) => set({ mode, awayDay: null }),
       sendAway: (awayDay) => set({ awayDay }),
       heard: (id) => set((s) => ({ said: { ...s.said, [id]: Date.now() } })),

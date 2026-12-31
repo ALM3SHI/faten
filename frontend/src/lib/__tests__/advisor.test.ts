@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { delayLabel, parseCodes, tagLabel, termOptions } from "@/lib/advisor";
+import { delayLabel, oneReason, parseCodes, tagLabel, termOptions } from "@/lib/advisor";
 import { isProtectedPath } from "@/lib/routes";
 import { sectionFor } from "@/lib/nav";
 import { shortName } from "@/components/advisor/instructor-profiles";
@@ -31,5 +31,16 @@ describe("advisor helpers", () => {
   it("shortens instructor names to first and last name", () => {
     expect(shortName("محمد علي عيد الغامدي")).toBe("محمد الغامدي");
     expect(shortName(" حاتم السواط ")).toBe("حاتم السواط");
+  });
+});
+
+describe("one reason for a course", () => {
+  const c = { tags: [] as string[], unlocks: [] as string[], delay_cost_terms: 0 as number | null, reasons: ["سبب من الخادم"] };
+  it("says what weighs most", () => {
+    expect(oneReason({ ...c, tags: ["repeat", "critical", "unlocks:9"] })).toBe("تعيده أول، وراه 9 مقررات ما تنفتح إلا بعده");
+    expect(oneReason({ ...c, delay_cost_terms: 1, tags: ["unlocks:3"] })).toBe("تأجيله يأخّر تخرجك فصل");
+    expect(oneReason({ ...c, tags: ["unlocks:1"] })).toBe("وراه مقرر ما ينفتح إلا بعده. مرنة");
+    expect(oneReason(c)).toBe("مرنة");
+    expect(oneReason({ ...c, delay_cost_terms: null })).toBe("سبب من الخادم");
   });
 });

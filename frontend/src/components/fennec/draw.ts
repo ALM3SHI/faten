@@ -258,6 +258,9 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
   // a point of the face, carried round the ball
   const wrapX = (x: number) => R * Math.sin(Math.max(-1.5, Math.min(1.5, Math.asin(Math.max(-1, Math.min(1, x / R))) + p.yaw)));
   const turn = (x: number, y: number): P => [wrapX(x), y + nodY];
+  // and a point off it, `z` out in front of his face: the snout is a real cone,
+  // so the nose, the lips and the chin turn together and never leave the cheek
+  const out = (x: number, y: number, z: number): P => [x * cos + z * sin, y + nodY * (0.6 + z * 0.006)];
 
   // ── ears: rooted behind the skull, so a turned head shows them at its back ──
   const ear = (side: -1 | 1) => {
@@ -318,9 +321,9 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
   skull.bezierCurveTo(-16 * w, 62, -32 * w, 53, -50 * w, 39);
   skull.bezierCurveTo(-68 * w, 25, tuft(-1) - 3, 20, tuft(-1), 0);
   skull.bezierCurveTo(-80 * w, -37, -50 * w, -63, 0, -63);
-  const snout: P = [(R + 6) * sin, 29 + nodY];
-  const muzzle = new Path2D();
-  muzzle.ellipse(snout[0], snout[1], 29 - 3 * Math.abs(sin), 24, 0, 0, Math.PI * 2);
+  const gape = Math.max(0, p.open);
+  const muzzle = tube([out(0, 27, 40), out(0, 27, 62), out(0, 27, 82), out(0, 25, 97)], [25, 24, 19.5, 12.5], 8);
+  const jaw = tube([out(0, 36, 40), out(0, 39 + gape * 7, 62), out(0, 41 + gape * 14, 82)], [25, 19, 10], 8);
   g.fillStyle = gradient(g, -64, 60, coat.light, coat.fur);
   g.fill(skull);
   // the mask
@@ -339,6 +342,16 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
   g.lineTo(-140, 5);
   g.fillStyle = coat.muzzle;
   g.fill();
+  g.restore();
+  // its white goes to the very edge, or the fur under it shows as a hair of blue
+  g.save();
+  g.beginPath();
+  g.rect(-140, 26, 280, 80);
+  g.clip();
+  g.strokeStyle = coat.muzzle;
+  g.lineWidth = 2;
+  g.stroke(skull);
+  g.clip(skull);
   // the cheek turned away from the light
   g.globalAlpha = 0.16;
   g.fillStyle = coat.shade;
@@ -346,8 +359,16 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
   g.ellipse(0, 78, 96, 30, 0, 0, Math.PI * 2);
   g.fill();
   g.restore();
+  // what of the snout stands out past his cheek
   g.fillStyle = coat.muzzle;
+  g.fill(jaw);
   g.fill(muzzle);
+  // the bridge: his own fur, running down from between the eyes to the nose
+  const show = Math.min(1, Math.abs(sin) * 1.7);
+  if (show > 0.05) {
+    g.fillStyle = gradient(g, -64, 60, coat.light, coat.fur);
+    g.fill(tube([out(0, -8, 66), out(0, 3, 80), out(0, 11, 92), out(0, 16, 101)], [15 * show, 11.5 * show, 7.5 * show, 3.5 * show], 7));
+  }
 
   // ── eyes ──
   for (const side of p.yaw >= 0 ? [1, -1] : [-1, 1]) {
@@ -428,10 +449,49 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
     g.restore();
   }
 
-  // ── nose and mouth, at the end of the snout ──
-  const nx = (R + 26) * sin;
-  const ny = 21 + nodY * 1.2;
-  const nw = 0.72 + 0.28 * cos;
+  // ── lips: from under the nose back along the snout to the cheeks ──
+  const way = sin >= 0 ? 1 : -1;
+  const up = p.smile * 7;
+  const mid = out(0, 38, 96);
+  const near = out(-way * 21, 41 - up, 74);
+  const far = out(way * 21, 41 - up, 74);
+  // the far corner goes out of sight behind the snout as he turns
+  if ((far[0] - mid[0]) * way < 0) far[0] = mid[0];
+  const reach = Math.abs(far[0] - mid[0]) / 21;
+  far[1] = mid[1] + (far[1] - mid[1]) * reach;
+  const chin = out(0, 41 + 19 * gape, 86);
+  if (gape > 0.1) {
+    const inside = new Path2D();
+    inside.moveTo(...near);
+    inside.quadraticCurveTo((near[0] + mid[0]) / 2, mid[1] + 3, ...mid);
+    inside.quadraticCurveTo((far[0] + mid[0]) / 2, mid[1] + 3 * reach, ...far);
+    inside.quadraticCurveTo(far[0] + (chin[0] - far[0]) * 0.25, chin[1] - 1, chin[0], chin[1]);
+    inside.quadraticCurveTo(near[0] + (chin[0] - near[0]) * 0.2, chin[1] - 1, ...near);
+    g.save();
+    g.fillStyle = coat.dark;
+    g.fill(inside);
+    g.clip(inside);
+    g.fillStyle = "#ff7f93";
+    g.beginPath();
+    g.ellipse(chin[0] - way * 3 * Math.abs(sin), chin[1] + 1, 11 * (0.7 + 0.3 * cos), 4 + 8 * gape, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  g.strokeStyle = coat.dark;
+  g.lineWidth = 3.2;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  g.beginPath();
+  g.moveTo(...near);
+  g.quadraticCurveTo((near[0] + mid[0]) / 2, mid[1] + 4 + up * 0.25, ...mid);
+  if (reach > 0.06) g.quadraticCurveTo((far[0] + mid[0]) / 2, mid[1] + (4 + up * 0.25) * reach, ...far);
+  g.moveTo(...mid);
+  g.lineTo(...out(0, 27, 103));
+  g.stroke();
+
+  // ── nose, on the very tip ──
+  const [nx, ny] = out(0, 20, 106);
+  const nw = 0.7 + 0.3 * cos;
   g.fillStyle = coat.dark;
   g.beginPath();
   g.moveTo(nx - 10 * nw, ny - 2);
@@ -445,35 +505,5 @@ export function drawHead(g: G, p: Pose, coat: Coat, at: P) {
   g.ellipse(nx + 2 * nw, ny - 3, 3.4 * nw, 1.5, 0, 0, Math.PI * 2);
   g.fill();
   g.globalAlpha = 1;
-  const mx = (R + 13) * sin;
-  const my = 39 + nodY * 1.1;
-  const mw = (15 + 3 * p.open) * (0.62 + 0.38 * cos);
-  const up = p.smile * 6;
-  if (p.open > 0.12) {
-    g.fillStyle = coat.dark;
-    g.beginPath();
-    g.moveTo(mx - mw, my - up);
-    g.quadraticCurveTo(mx, my + 3, mx + mw, my - up);
-    g.quadraticCurveTo(mx + mw * 0.7, my + 6 + 15 * p.open, mx, my + 6 + 15 * p.open);
-    g.quadraticCurveTo(mx - mw * 0.7, my + 6 + 15 * p.open, mx - mw, my - up);
-    g.fill();
-    g.save();
-    g.clip();
-    g.fillStyle = "#ff7f93";
-    g.beginPath();
-    g.ellipse(mx, my + 10 + 15 * p.open, mw * 0.62, 8 * p.open + 2, 0, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-  } else {
-    g.strokeStyle = coat.dark;
-    g.lineWidth = 3.4;
-    g.lineCap = "round";
-    g.lineJoin = "round";
-    g.beginPath();
-    g.moveTo(mx - mw * 0.8, my - up * 0.8);
-    g.quadraticCurveTo(mx - mw * 0.4, my + 3 + up * 0.3, mx, my - 1);
-    g.quadraticCurveTo(mx + mw * 0.4, my + 3 + up * 0.3, mx + mw * 0.8, my - up * 0.8);
-    g.stroke();
-  }
   g.restore();
 }

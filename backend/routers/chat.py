@@ -54,7 +54,7 @@ async def chat(
 
 # ── Streaming variant (Server-Sent Events) ──────────────────────────
 # Same logic as /api/chat; events:
-#   {"type":"status","tool":"search_regulations"}   a tool is running
+#   {"type":"status","tool":"search_regulations","about":"الغياب"}   a tool is running, and on what
 #   {"type":"status","tool":"__reset__"}            drop text streamed so far
 #   {"type":"token","text":"…"}                     answer text delta
 #   {"type":"done","response":{…ChatResponse…}}     final, authoritative
@@ -69,8 +69,8 @@ async def chat_stream(
     async def on_token(text: str) -> None:
         await queue.put({"type": "token", "text": text})
 
-    async def on_status(tool: str) -> None:
-        await queue.put({"type": "status", "tool": tool})
+    async def on_status(tool: str, about: str = "") -> None:
+        await queue.put({"type": "status", "tool": tool, **({"about": about} if about else {})})
 
     async def run() -> None:
         try:

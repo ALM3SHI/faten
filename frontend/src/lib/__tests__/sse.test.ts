@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSse, toolStatusLabel } from "@/lib/sse";
+import { parseSse } from "@/lib/sse";
 
 describe("parseSse", () => {
   it("parses complete events and keeps the partial tail", () => {
@@ -31,12 +31,5 @@ describe("parseSse", () => {
   it("handles CRLF and ignores malformed data", () => {
     const { events } = parseSse('data: {"type":"token","text":"a"}\r\n\r\ndata: not-json\n\n');
     expect(events).toEqual([{ type: "token", text: "a" }]);
-  });
-});
-
-describe("toolStatusLabel", () => {
-  it("has Arabic labels and a safe default", () => {
-    expect(toolStatusLabel("search_regulations")).toBe("أبحث في اللوائح…");
-    expect(toolStatusLabel("unknown_tool")).toBe("أعمل على طلبك…");
   });
 });

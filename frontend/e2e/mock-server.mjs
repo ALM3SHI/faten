@@ -107,6 +107,19 @@ const SOURCED_REPLIES = [
 // An answer that also changes the app: the agent sets the student's target GPA.
 SOURCED_REPLIES.push(["هدفي", "تم. جعلت معدلك المستهدف 3.90.", [], [{ type: "UPDATE_TARGET_GPA", payload: { target: 3.9 } }]]);
 
+// Work one can watch: three tools at the pace of the real agent, and a page to go to.
+SOURCED_REPLIES.push([
+  "كم باقي لي غياب",
+  "باقي لك **غيابين** في شبكات الحاسب، و4 في قواعد البيانات. الحد 15% من محاضرات المادة بدون عذر.\n\nلو غبت اليوم سجّلها، وأحسبها لك على طول.",
+  [
+    { tool: "get_day_schedule", args: { day: "today" }, result: { success: true, lectures: [] } },
+    { tool: "get_attendance_status", args: { course: "شبكات الحاسب" }, result: { success: true, courses: [] } },
+    { tool: "search_regulations", args: { query: "الغياب" }, result: { success: true, found: false, results: [] } },
+  ],
+  [{ type: "NAVIGATE", payload: { path: "/attendance" } }],
+  Number(process.env.MOCK_PACE ?? 250),
+]);
+
 const ADMIN_OVERVIEW = {
   users: { total: 128, new_7d: 9, new_30d: 31 },
   usage: { active_today: 17, active_7d: 54, requests_today: 96 },
@@ -123,7 +136,7 @@ function chatReply(body) {
   const msgs = Array.isArray(body?.messages) ? body.messages : [];
   const q = String(body?.message ?? msgs.filter((m) => m?.role === "user").at(-1)?.content ?? "");
   const hit = SOURCED_REPLIES.find(([m]) => q.includes(m));
-  return hit ? { message: hit[1], actions: hit[2], client_actions: hit[3] ?? [] } : { message: CHAT_REPLY, actions: [], client_actions: [] };
+  return hit ? { message: hit[1], actions: hit[2], client_actions: hit[3] ?? [], pace: hit[4] } : { message: CHAT_REPLY, actions: [], client_actions: [] };
 }
 
 // ── Course reviews (in memory; /__reset clears them) ──
@@ -262,8 +275,15 @@ const server = http.createServer(async (req, res) => {
   if (p === "/api/chat/stream") {
     res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache" });
     const reply = chatReply(body);
-    res.write(`data: ${JSON.stringify({ type: "status", tool: reply.actions[0]?.tool ?? "get_upcoming_exams" })}\n\n`);
-    for (const word of reply.message.split(" ")) res.write(`data: ${JSON.stringify({ type: "token", text: word + " " })}\n\n`);
+    const steps = reply.actions.length ? reply.actions.map((a) => ({ tool: a.tool, about: a.args?.query ?? a.args?.course })) : [{ tool: "get_upcoming_exams" }];
+    for (const s of steps) {
+      res.write(`data: ${JSON.stringify({ type: "status", ...s })}\n\n`);
+      if (reply.pace) await new Promise((r) => setTimeout(r, reply.pace));
+    }
+    for (const word of reply.message.split(" ")) {
+      res.write(`data: ${JSON.stringify({ type: "token", text: word + " " })}\n\n`);
+      if (reply.pace) await new Promise((r) => setTimeout(r, reply.pace / 15));
+    }
     res.write(`data: ${JSON.stringify({ type: "done", response: { success: true, message: reply.message, conversationId: "conv-e2e", actions: reply.actions, client_actions: reply.client_actions } })}\n\n`);
     return res.end();
   }

@@ -34,6 +34,10 @@ export class Actor {
   /** How he is being flung about, units a second: his ears and tail feel it. */
   wind = { x: 0, y: 0 };
   wag = 0;
+  /** His paws go exactly where the shape puts them: at work, on a key. */
+  tight = false;
+  /** Seconds he is still talking: his mouth goes with the words beside him. */
+  talk = 0;
   /** Face the new way at once, the next time he turns. */
   turnNow = false;
   private t = Math.random() * 10;
@@ -110,7 +114,19 @@ export class Actor {
       goal.curl += Math.sin(this.t * 15 - 1) * 0.12 * this.wag;
     }
 
+    if (this.talk > 0 && !asleep) {
+      this.talk -= dt;
+      goal.open = Math.max(0.05, Math.abs(Math.sin(this.t * 9.5)) * (0.35 + 0.3 * Math.sin(this.t * 3.1)));
+      goal.smile = Math.max(goal.smile, 0.4);
+      goal.nod += Math.sin(this.t * 4.7) * 0.025;
+    }
+
     for (const j of JOINTS) {
+      if (this.tight && this.shape && PAWS.has(j)) {
+        this.now[j] += (goal[j] - this.now[j]) * Math.min(1, dt * 34);
+        this.speedOf[j] = 0;
+        continue;
+      }
       if (PAWS.has(j) && this.walking > 0.25 && g) {
         // feet on the ground are where the walk says, not near it
         this.now[j] += (goal[j] - this.now[j]) * Math.min(1, this.walking * dt * 60);

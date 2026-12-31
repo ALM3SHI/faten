@@ -104,13 +104,14 @@ def schedule_db(fake_db, monkeypatch):
 
 
 def test_agent_loop_streams_and_echoes_signature(schedule_db):
-    model, tokens, statuses = StreamingModel(), [], []
+    model, tokens, statuses, abouts = StreamingModel(), [], [], []
 
     async def on_token(t):
         tokens.append(t)
 
-    async def on_status(s):
+    async def on_status(s, about=""):
         statuses.append(s)
+        abouts.append(about)
 
     out = asyncio.run(loop.run_agent_loop(
         [{"role": "system", "content": "s"}, {"role": "user", "content": "وش عندي بكرة"}],
@@ -123,6 +124,13 @@ def test_agent_loop_streams_and_echoes_signature(schedule_db):
     echoed = next(m for m in model.requests[1]["messages"] if m.get("tool_calls"))
     assert echoed["tool_calls"][0]["extra_content"]["google"]["thought_signature"] == SIG
     assert out["actions_log"][0]["tool"] == "get_day_schedule"
+
+
+def test_a_step_says_what_it_is_about_and_nothing_more():
+    assert loop.step_about({"query": "  الغياب   بعذر "}) == "الغياب بعذر"
+    assert loop.step_about({"course": "شبكات", "note": "كلام خاص"}) == "شبكات"
+    assert loop.step_about({"grade": 95, "text": "سر"}) == ""
+    assert len(loop.step_about({"query": "س" * 300})) <= 60
 
 
 def test_sse_endpoint(schedule_db, monkeypatch):

@@ -77,6 +77,26 @@ test("thrown off the page he is gone, on the next page too", async ({ page }) =>
   await expect(fox(page)).toBeHidden();
 });
 
+test("asked where something is, he goes there and points at its button; a question goes to the chat", async ({ page }) => {
+  test.slow();
+  await signIn(page, undefined, { fennec: true });
+  await page.goto("/profile/");
+  const layer = page.locator("[data-companion]");
+  const box = layer.getByRole("textbox", { name: "اسأل فطن أو اطلب مكان شي" });
+  await expect(fox(page)).toBeVisible();
+  await fox(page).press("Enter");
+  await box.fill("وين أضيف اختبار؟");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/exams/, { timeout: 15_000 });
+  await expect(layer.getByRole("status")).toContainText("هنا تضيف اختبارك", { timeout: 20_000 });
+  await layer.getByRole("button", { name: "فهمت" }).click();
+  await fox(page).press("Enter");
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/chat/, { timeout: 15_000 });
+  await expect(page.getByText(/27 ديسمبر 2026/).first()).toBeVisible({ timeout: 15_000 });
+});
+
 test("the profile decides how much of him there is", async ({ page }) => {
   await signIn(page);
   await page.goto("/profile/#notifications");
@@ -97,7 +117,7 @@ test("with reduced motion he does not walk, and still speaks", async ({ page }) 
   await page.waitForTimeout(1200);
   expect((await fox(page).boundingBox())!.x).toBe(first!.x);
   await fox(page).click();
-  await expect(page.locator("[data-companion]").getByRole("button", { name: "أبي أسألك" })).toBeVisible();
+  await expect(page.locator("[data-companion]").getByRole("textbox", { name: "اسأل فطن أو اطلب مكان شي" })).toBeVisible();
 });
 
 test("he is never on thin air: whenever he is not mid-hop, his feet are on a box of the page", async ({ page }) => {

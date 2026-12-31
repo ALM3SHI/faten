@@ -14,14 +14,16 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { Send, X } from "lucide-react";
 import { Walker } from "@/components/companion/walker";
 import { situation } from "@/components/companion/situation";
-import { Button } from "@/components/ds/button";
+import { Button, IconButton } from "@/components/ds/button";
 import { LogoMark } from "@/components/logo";
 import { FACE_OF } from "@/components/fennec/actor";
-import { brief, pick, thoughts, type Hint, type Weight } from "@/lib/companion";
+import { SHOWN, brief, guide, pick, thoughts, type Hint, type Weight } from "@/lib/companion";
 import { dayKey } from "@/lib/day";
+import { wayFor } from "@/lib/find-way";
+import { normalizePath } from "@/lib/routes";
 import { useLook } from "@/lib/look";
 import { useToastStore } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -32,8 +34,10 @@ import css from "./companion.module.css";
 /** Seconds on a page before he brings anything up, and between two things. */
 const SETTLE = 3.5;
 const BETWEEN = 75;
+/** Seconds on a page with nothing pressed, after which he offers to show it. */
+const LOST = 28;
 
-type Speech = { kind: "hint"; hint: Hint } | { kind: "menu"; text: string } | { kind: "words"; text: string };
+type Speech = { kind: "hint"; hint: Hint } | { kind: "guide"; step: number; of: number; text: string } | { kind: "menu"; text: string } | { kind: "words"; text: string };
 
 const find = (name?: string) => (name ? ([...document.querySelectorAll(`[data-fennec="${name}"]`)].find((el) => el.getClientRects().length > 0) ?? null) : null);
 const busyElsewhere = () => Boolean(document.querySelector("[role=dialog],[role=alertdialog],[role=menu],[role=listbox]")) || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName ?? "");
@@ -52,10 +56,14 @@ export default function Companion({ ready }: { ready: boolean }) {
   /** On his way to say something. */
   const going = useRef(false);
   const arrived = useRef(0);
+  /** They have pressed something on this page: they know their way. */
+  const pressed = useRef(false);
+  const [ask, setAsk] = useState("");
   const lastHint = useRef(0);
   const look = useLook((s) => s.look);
   const { mode, awayDay, heard, sendAway } = useCompanion();
   const busy = useCompanion((s) => s.busy > 0);
+  const working = useCompanion((s) => s.working);
 
   const today = () => dayKey(new Date());
   const gone = awayDay !== null && awayDay === dayKey(new Date());
@@ -67,6 +75,8 @@ export default function Companion({ ready }: { ready: boolean }) {
   const say = useCallback((next: Speech | null) => {
     speaking.current = next;
     setSpeech(next);
+    const said = next && (next.kind === "hint" ? next.hint.text : next.text);
+    if (walker.current) walker.current.actor.talk = said ? Math.min(3, 0.4 + said.length * 0.045) : 0;
   }, []);
 
   const hush = useCallback(
@@ -161,6 +171,7 @@ export default function Companion({ ready }: { ready: boolean }) {
     const w = walker.current;
     if (!w) return;
     arrived.current = performance.now();
+    pressed.current = false;
     going.current = false;
     useCompanion.setState({ visiting: false });
     say(null);
@@ -176,22 +187,65 @@ export default function Companion({ ready }: { ready: boolean }) {
     return () => clearTimeout(t);
   }, [pathname, busy, gone, mode, say]);
 
+  // an answer is ready (chat/work-card.tsx) and there is somewhere to go next: he comes back and shows it
+  useEffect(() => {
+    if (!working) return;
+    return () => {
+      let tries = 0;
+      const t = setInterval(() => {
+        const w = walker.current;
+        const next = find("chat-next");
+        if (++tries > 16 || useCompanion.getState().working || (tries > 3 && !next)) return clearInterval(t);
+        if (!w?.here || !w.settled || !next || speaking.current) return;
+        clearInterval(t);
+        w.show(next, () => setTimeout(() => !speaking.current && w.relax(), 4200), "[data-fennec-home]");
+      }, 500);
+    };
+  }, [working]);
+
+  // a way opened for the student: on the page it leads to, he shows what they came for
+  useEffect(() => {
+    const name = useCompanion.getState().pointTo;
+    if (!name || gone || mode === "off") return;
+    let tries = 0;
+    const t = setInterval(() => {
+      const w = walker.current;
+      if (++tries > 14) return clearInterval(t);
+      if (!w?.here || !w.settled || !find(name)) return;
+      clearInterval(t);
+      useCompanion.setState({ pointTo: null });
+      present({ id: `shown:${name}`, weight: "useful", face: "happy", text: SHOWN[name] ?? "هذا اللي تبيه. اضغطه.", at: name, again: 0 });
+    }, 500);
+    return () => clearInterval(t);
+  }, [pathname, gone, mode, present]);
+
   // thinking, every few seconds
   useEffect(() => {
     const tick = setInterval(() => {
       const w = walker.current;
       const now = performance.now();
-      if (!w || document.hidden || speaking.current || going.current || (w.here && !w.settled) || busyElsewhere()) return;
+      if (!w || document.hidden || speaking.current || going.current || useCompanion.getState().working || (w.here && !w.settled) || busyElsewhere()) return;
       const s = situation(pathname, ready);
       w.napping = s.focusing;
       const night = s.hour >= 23 || s.hour < 5;
       w.resting = night ? "sleepy" : "calm";
       if (now - arrived.current < SETTLE * 1000 || s.focusing || (lastHint.current && now - lastHint.current < BETWEEN * 1000)) return;
-      const hint = pick(thoughts(s), useCompanion.getState(), Date.now(), only());
+      const all = thoughts(s);
+      // still, and nothing pressed: perhaps they do not know where to start
+      if (!pressed.current && now - arrived.current > LOST * 1000 && guide(s).length > 1) all.push({ id: `guide:${s.path}`, weight: "tip", face: "listen", text: "أول مرة هنا؟ أقدر أوريك كل شي في الصفحة، واحد واحد.", label: "ورّني", again: 24 * 90 });
+      const hint = pick(all, useCompanion.getState(), Date.now(), only());
       if (hint && (!useCompanion.getState().busy || hint.weight === "must")) present(hint);
     }, 1500);
     return () => clearInterval(tick);
   }, [pathname, ready, only, present]);
+
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      if (!(e.target as Element).closest?.("[data-companion]")) pressed.current = true;
+    };
+    window.addEventListener("pointerdown", down, { passive: true });
+    return () => window.removeEventListener("pointerdown", down);
+  }, []);
 
   // what happens on the page shows on him
   useEffect(() => {
@@ -208,7 +262,10 @@ export default function Companion({ ready }: { ready: boolean }) {
     const offToast = useToastStore.subscribe((s, before) => {
       const t = s.toasts.at(-1);
       if (!t || s.toasts.length <= before.toasts.length) return;
-      if (t.variant === "success") walker.current?.feel("proud", 1.8);
+      if (t.variant === "success") {
+        walker.current?.feel("proud", 1.8);
+        if (!speaking.current) walker.current?.perform("cheer");
+      }
       if (t.variant === "error") walker.current?.feel("worried", 2.4);
     });
     return () => {
@@ -223,7 +280,40 @@ export default function Companion({ ready }: { ready: boolean }) {
     return () => clearTimeout(t);
   }, [speech, say]);
 
+  /** «اشرح لي الصفحة»: he goes to each thing on it in turn. */
+  const explain = (step = 0) => {
+    const w = walker.current;
+    const steps = guide(situation(pathname, ready));
+    if (!w || step >= steps.length) {
+      hush();
+      w?.feel("happy", 1.6);
+      return;
+    }
+    const el = find(steps[step].at);
+    if (!el) return explain(step + 1);
+    say(null);
+    el.scrollIntoView({ block: "center", behavior: w.motion ? "smooth" : "auto" });
+    setTimeout(() => w.show(el, () => say({ kind: "guide", step, of: steps.length, text: steps[step].text })), w.motion ? 450 : 0);
+  };
+
+  /** What they typed to him: a thing to do, and he takes them to its button; a question, and the chat has it. */
+  const sendAsk = () => {
+    const q = ask.trim();
+    if (!q) return;
+    setAsk("");
+    const way = wayFor(q, situation(pathname, ready).hasPlan);
+    hush();
+    if (!way) return router.push(`/chat?query=${encodeURIComponent(q)}`);
+    if (way.path !== normalizePath(pathname)) {
+      useCompanion.setState({ pointTo: way.at });
+      return router.push(way.path);
+    }
+    if (way.at && find(way.at)) return present({ id: `shown:${way.at}`, weight: "useful", face: "happy", text: SHOWN[way.at] ?? "هذا اللي تبيه. اضغطه.", at: way.at, again: 0 });
+    say({ kind: "words", text: "أنت فيها! كل شي عنها في هالصفحة." });
+  };
+
   const act = (hint: Hint) => {
+    if (hint.id.startsWith("guide:")) return explain();
     const el = find(hint.at);
     hush();
     walker.current?.feel("happy", 1.6);
@@ -284,19 +374,46 @@ export default function Companion({ ready }: { ready: boolean }) {
             </Button>
           </div>
         )}
+        {speech?.kind === "guide" && (
+          <div className="mt-2.5 flex items-center gap-2">
+            <Button variant="primary" size="sm" onClick={() => explain(speech.step + 1)}>
+              {speech.step + 1 < speech.of ? "التالي" : "وصلت، شكرًا"}
+            </Button>
+            {speech.step + 1 < speech.of && (
+              <Button variant="quiet" size="sm" onClick={() => hush()}>
+                يكفي
+              </Button>
+            )}
+            <span className="nums ms-auto text-caption text-ink-muted">{speech.step + 1} من {speech.of}</span>
+          </div>
+        )}
         {speech?.kind === "menu" && (
           <>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <Button variant="primary" size="sm" onClick={advise}>
                 وش أسوي الحين؟
               </Button>
-              <Button size="sm" onClick={() => { hush(); router.push("/chat"); }}>
-                أبي أسألك
-              </Button>
+              {guide(situation(pathname, ready)).length > 0 && (
+                <Button size="sm" onClick={() => explain()}>
+                  اشرح لي الصفحة
+                </Button>
+              )}
               <Button variant="quiet" size="sm" onClick={() => { sendAway(today()); hush(true); }}>
                 روح ارتاح
               </Button>
             </div>
+            <form
+              className="mt-2.5 flex items-center gap-1 rounded-full border border-line-strong bg-surface p-1 focus-within:border-brand"
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendAsk();
+              }}
+            >
+              <input value={ask} onChange={(e) => setAsk(e.target.value)} aria-label="اسأل فطن أو اطلب مكان شي" placeholder="وين أسجّل غيابي؟" enterKeyHint="send" className="min-w-0 flex-1 bg-transparent px-3 text-small text-ink outline-none placeholder:text-ink-muted" />
+              <IconButton type="submit" variant="primary" label="أرسل لفطن" disabled={!ask.trim()} className="size-8 shrink-0 rounded-full">
+                <Send className="rotate-180" aria-hidden />
+              </IconButton>
+            </form>
             <Button variant="bare" className={css.close} aria-label="إغلاق" onClick={() => hush()}>
               <X className="size-4" aria-hidden />
             </Button>

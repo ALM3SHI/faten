@@ -7,7 +7,7 @@
  */
 import { Actor } from "@/components/fennec/actor";
 import { coatOf, type Coat } from "@/components/fennec/draw";
-import { surge, through, type Face, type GaitName, type PoseName } from "@/lib/fennec-pose";
+import { ACTS, surge, through, type Face, type GaitName, type PoseName, type ActName } from "@/lib/fennec-pose";
 import { INSET, route, under, type Box, type Side, type Step } from "@/lib/terrain";
 
 const GRAVITY = 2600;
@@ -22,6 +22,9 @@ interface Place {
 }
 /** Boxes solid enough to stand on. */
 const SOLID = "main .rounded-card, main .rounded-dialog, main [data-slot=card], main [data-ledge], main .key, main [data-fennec], [data-fennec-home], [data-bottom-nav], main .border.rounded-control";
+/** A page that is read, like the conversation, marks itself: there he keeps to the places made for him. */
+const KEPT = "[data-fennec-kept]";
+const PLACES = "main [data-fennec-home], [data-bottom-nav]";
 const isLine = (el: Element) => el.hasAttribute("data-fennec-home") || el.hasAttribute("data-bottom-nav");
 
 export interface WalkerEvents {
@@ -85,6 +88,8 @@ export class Walker {
   private moods: { face: Face; until: number } | null = null;
   private pose: PoseName | null = null;
   private target: Element | null = null;
+  /** A small thing he does for himself, and how far into it he is. */
+  private act: { name: ActName; t: number; now: number } | null = null;
   private off: (() => void)[] = [];
   resting: Face = "calm";
   napping = false;
@@ -185,7 +190,7 @@ export class Walker {
     const H = window.innerHeight;
     const out: Box[] = [];
     this.known.clear();
-    const all = new Set<Element>(document.querySelectorAll(this.solids));
+    const all = new Set<Element>(document.querySelectorAll(document.querySelector(KEPT) ? PLACES : this.solids));
     if (this.on) all.add(this.on.el);
     if (extra) all.add(extra);
     for (const el of all) {
@@ -661,6 +666,11 @@ export class Walker {
     this.dropTo(place, to, done);
   }
 
+  /** Do a small thing, where he is, unless he is on his way. */
+  perform(name: ActName, now = performance.now() / 1000) {
+    if (this.motion && this.state === "ground" && !this.on?.side && !this.walk && !this.wait) this.act = { name, t: 0, now };
+  }
+
   /** Done showing: back to his own business. */
   relax() {
     this.target = null;
@@ -1023,6 +1033,20 @@ export class Walker {
     actor.gaze = at && !this.walk ? { x: (at.x - head.x) / this.scale, y: (at.y - head.y) / this.scale } : null;
 
     if (this.walk || this.wait) return;
+    if (this.act) {
+      // left in the middle (picked up, called, sent somewhere), it is over
+      const act = this.act;
+      if (this.hold || this.pose || now - act.now > 0.25 || (act.t += dt) > ACTS[act.name].last) {
+        this.act = null;
+        actor.shape = null;
+        actor.posture = "sit";
+      } else {
+        act.now = now;
+        actor.shape = ACTS[act.name].at(act.t);
+        actor.gaze = null;
+        return;
+      }
+    }
     if (this.pose) {
       actor.posture = this.pose;
       if (this.target && !this.target.isConnected) this.relax();
@@ -1083,10 +1107,10 @@ export class Walker {
       const near = boxes.filter((b) => this.inView(b) && b.id !== this.idOf(el) && b.right - b.left > this.size).map((box) => ({ box, x: box.left + this.spot(this.known.get(box.id)!, Math.random()) })).filter(({ box, x }) => this.clear(x, box.top - 2));
       const pick = home && home.id !== this.idOf(el) && Math.random() < 0.6 ? { box: home, x: home.left + this.spot(this.known.get(home.id)!, Math.random()) } : near[Math.floor(Math.random() * near.length)];
       if (pick) this.travel(pick.box, pick.x, boxes);
-    } else if (roll < 0.62) {
-      actor.posture = "bow";
-      this.pause(1.1, () => (actor.posture = "sit"));
-    } else if (roll < 0.78) actor.posture = actor.posture === "lie" ? "sit" : "lie";
+    } else if (roll < 0.74) {
+      const own: ActName[] = this.resting === "sleepy" ? ["yawn", "yawn", "stretch"] : ["scratch", "stretch", "groom", "sniff", "yawn"];
+      this.perform(own[Math.floor(Math.random() * own.length)], now);
+    } else if (roll < 0.82) actor.posture = actor.posture === "lie" ? "sit" : "lie";
     else if (roll < 0.9) {
       this.look = { x: this.x + (Math.random() - 0.5) * 900, y: this.y - Math.random() * 420, until: now + 1.8 };
       if (Math.sign(this.look.x - this.x) !== actor.dir) actor.dir = actor.dir === 1 ? -1 : 1;

@@ -34,7 +34,7 @@ const pose = (p: Partial<Pose>): Pose => ({ ...REST, ...p });
 
 export const POSES = {
   stand: pose({}),
-  sit: pose({ hx: -9, hy: -12.5, cx: 5, cy: -34, nx: 5, ny: -28, yaw: 0.35, nfx: 11, ffx: 15, nhx: 1, fhx: 5, tail: -0.55, curl: -0.42 }),
+  sit: pose({ hx: -9, hy: -12.5, cx: 5, cy: -34, nx: 5, ny: -28, yaw: 0.35, nfx: 11, ffx: 15, nhx: 1, fhx: 5, tail: -0.5, curl: 0.15 }),
   /** Curled up, his tail over his paws. */
   sleep: pose({ hx: -13, hy: -11.5, cx: 9, cy: -12, nx: 8, ny: -5.5, yaw: 0.45, nod: 0.1, tilt: 0.12, nfx: 20, ffx: 24, nhx: -3, fhx: 1, tail: -0.9, curl: -0.5, earN: 0.85, earF: 0.7, lid: 0, smile: 0.4 }),
   /** Down on his chest, head up: watching something for a while. */
@@ -68,6 +68,8 @@ export const POSES = {
   point: pose({ hx: -9, hy: -12.5, cx: 5, cy: -34.5, nx: 6, ny: -28, yaw: 0.5, nfx: 33, nfy: -33, ffx: 13, nhx: 1, fhx: 5, tail: 0.12, curl: 0.06, earN: -0.08, earF: -0.08, smile: 0.7 }),
   /** The same, at something under him. */
   pointDown: pose({ hx: -18, hy: -30, cx: 10, cy: -25, nx: 15, ny: -20, yaw: 0.45, nod: 0.3, nfx: 25, nfy: 3, ffx: 13, tail: 0.75, curl: 0.15, earN: -0.05, earF: -0.05, smile: 0.7 }),
+  /** Seated at his desk, both paws on it (components/fennec/desk.ts moves them). */
+  desk: pose({ hx: -7, hy: -13, cx: 8, cy: -34, nx: 6, ny: -26, yaw: 0.52, nod: 0.12, nfx: 32, nfy: -23, ffx: 39, ffy: -23.6, nhx: 2, fhx: 7, tail: 0.18, curl: 0.12, earN: -0.06, earF: -0.06, smile: 0.55 }),
   wave: pose({ hx: -9, hy: -12.5, cx: 5, cy: -34.5, nx: 4, ny: -28, yaw: 0.05, tilt: 0.1, nfx: 28, nfy: -50, ffx: 13, nhx: 1, fhx: 5, tail: 0.25, curl: 0.12, smile: 1, open: 0.45 }),
   /** Held up by the scruff. */
   held: pose({ hx: -7, hy: -14, cx: 0, cy: -40, nx: 6, ny: -24, yaw: 0.2, nod: 0.05, nfx: 14, nfy: -20, ffx: 19, ffy: -23, nhx: -2, nhy: 8, fhx: 6, fhy: 6, tail: -1.1, curl: -0.05, earN: 0.75, earF: 0.7, pupil: 0.7, smile: -0.5, brow: -0.5 }),
@@ -201,6 +203,51 @@ export function stride(phase: number, name: GaitName): Pose {
   if (run) p.earN = p.earF = 0.55;
   return p;
 }
+
+/** 0 at both ends of a span, 1 between, softly. */
+const hump = (t: number, from: number, to: number, edge = 0.25) => {
+  const k = Math.max(0, Math.min(1, Math.min(t - from, to - t) / edge));
+  return k * k * (3 - 2 * k);
+};
+/** Small things he does for himself, each as long as `last` seconds. */
+export const ACTS = {
+  /** A back foot up to the ear, quickly, eyes shut. */
+  scratch: { last: 2.1, at: (t: number) => {
+    const k = hump(t, 0.05, 2, 0.3);
+    const beat = Math.sin(t * 46) * 4 * k;
+    return mixPose(POSES.sit, pose({ hx: -8, hy: -12.5, cx: 6, cy: -32, nx: 2, ny: -26, yaw: 0.5, nod: 0.14, tilt: 0.34, nfx: 13, ffx: 18, nhx: 1 + beat * 0.5, nhy: -36 + beat, fhx: 4, tail: -0.45, curl: 0.15, earN: 0.7, lid: 0.05, smile: 0.9 }), k);
+  } },
+  yawn: { last: 2.4, at: (t: number) => {
+    const k = hump(t, 0.1, 1.7, 0.45);
+    const p = mixPose(POSES.sit, pose({ hx: -9, hy: -12.5, cx: 4, cy: -35.5, nx: 6, ny: -28, yaw: 0.6, nod: -0.4, nfx: 11, ffx: 15, nhx: 1, fhx: 5, tail: -0.5, curl: 0.15, earN: 0.6, earF: 0.55, open: 1, smile: -0.2, lid: 0.05, stretch: 0.03 }), k);
+    if (t > 1.8) p.tilt = Math.sin(t * 34) * 0.12 * hump(t, 1.8, 2.35, 0.15);
+    return p;
+  } },
+  /** Down in front, then long behind, like anyone who sat too long. */
+  stretch: { last: 2.6, at: (t: number) => {
+    const p = mixPose(POSES.stand, POSES.bow, hump(t, 0.05, 1.4, 0.4));
+    const k = hump(t, 1.35, 2.5, 0.35);
+    const long = pose({ hx: -16, hy: -29, cx: 15, cy: -33, nx: 14, ny: -26, nod: -0.25, nfx: 15, ffx: 21, nhx: -35, nhy: -2, fhx: -17, tail: 0.5, curl: 0.1, lid: 0.05, smile: 0.7, stretch: 0.02 });
+    return mixPose(p, long, k);
+  } },
+  /** A paw to the mouth, and a few licks. */
+  groom: { last: 2.7, at: (t: number) => {
+    const k = hump(t, 0.05, 2.6, 0.35);
+    const lick = Math.max(0, Math.sin(t * 13)) * k;
+    return mixPose(POSES.sit, pose({ hx: -9, hy: -12.5, cx: 6, cy: -33, nx: 6, ny: -25, yaw: 0.55, nod: 0.24 - lick * 0.12, nfx: 25, nfy: -45 + lick * 2, ffx: 14, nhx: 1, fhx: 5, tail: -0.5, curl: 0.15, lid: 0.3, smile: 0.7, open: 0.15 + lick * 0.35, earN: 0.2, earF: 0.2 }), k);
+  } },
+  /** Nose to the ground, following something. */
+  sniff: { last: 2.3, at: (t: number) => {
+    const k = hump(t, 0.05, 2.2, 0.35);
+    return mixPose(POSES.stand, pose({ hx: -19, hy: -29, cx: 11, cy: -23, nx: 19 + Math.sin(t * 2.6) * 3, ny: -10 + Math.sin(t * 15) * 0.8, yaw: 0.75, nod: 0.5, nfx: 14, ffx: 19, tail: 0.6, curl: 0.12, earN: -0.1, earF: -0.1, gy: 0.8, gx: 0.4 }), k);
+  } },
+  /** Up on his back feet, twice: something went well. */
+  cheer: { last: 1.7, at: (t: number) => {
+    const k = Math.abs(Math.sin((t / 1.7) * Math.PI * 2));
+    return mixPose(POSES.crouch, pose({ hx: -6, hy: -27, cx: 3, cy: -52, nx: 3, ny: -27, yaw: 0.12, nfx: 22, nfy: -70, ffx: -14, ffy: -70, nhx: -3, fhx: 5, tail: 0.3, curl: 0.18, smile: 1, open: 0.8, low: 0.7, stretch: 0.04 }), k);
+  } },
+} satisfies Record<string, { last: number; at: (t: number) => Pose }>;
+export type ActName = keyof typeof ACTS;
 
 /** How fast he goes at this moment of a climb, about 1: slow while he reaches, quick on the pull. */
 export const surge = (phase: number) => 0.45 + 1.1 * Math.max(0, Math.sin(phase * TAU * 2 - 1.2)) ** 0.8;
