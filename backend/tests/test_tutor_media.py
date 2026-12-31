@@ -97,6 +97,17 @@ def test_without_a_youtube_key_nothing_is_looked_up(settings):
     assert visuals.schedule_video(None, "h", "t1", {"video": {"queries": ["x"]}}, "المكدس") is False
 
 
+def test_a_failed_lookup_cannot_forge_a_log_entry(caplog):
+    async def fails(*args, **kw):
+        raise RuntimeError("no reply\nERROR forged entry")
+
+    lesson = {"title": "x", "segments": [{"title": "x", "visual": {"kind": "photo"}}]}
+    assert asyncio.run(visuals.resolve_video(None, "ab\ncd", "t1\nERROR forged", lesson, "x", finder=fails)) == {}
+    assert asyncio.run(visuals.resolve_photos(None, "ab\ncd", "t1\nERROR forged", lesson, finder=fails)) == {}
+    logged = [r.getMessage() for r in caplog.records if "lookup failed" in r.getMessage()]
+    assert len(logged) == 2 and all(len(m.splitlines()) == 1 for m in logged)
+
+
 def test_a_found_video_comes_with_the_last_part_of_the_lesson(api):
     http, db, fake, _ = api
     s = Session(http, db, upload(http).json())

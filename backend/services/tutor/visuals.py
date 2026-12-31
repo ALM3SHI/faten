@@ -247,7 +247,7 @@ async def find_photo(heading: str, visual: dict, *, ask: Callable[..., Awaitable
             verdict = await ask(CHECK.format(heading=heading, caption=visual.get("caption", "")), "Check the image.", image=img, kind="visual_check", temperature=0.0, max_tokens=512, timeout=60.0)
             if isinstance(verdict, dict) and verdict.get("fits") is True:
                 return cands[i]
-            logger.info("[visuals] rejected %r: %s", cands[i]["title"], (verdict or {}).get("reason") if isinstance(verdict, dict) else verdict)
+            logger.info("[visuals] rejected %r: %s", cands[i]["title"], one_line((verdict or {}).get("reason") if isinstance(verdict, dict) else verdict))
         return None
     finally:
         if own:
@@ -271,7 +271,7 @@ def _spawn(key: str, coro: Awaitable[None]) -> bool:
         try:
             await coro
         except Exception as exc:  # background work must never surface to a student
-            logger.warning("[visuals] background %s failed: %s", one_line(key), exc)
+            logger.warning("[visuals] background %s failed: %s", one_line(key), one_line(exc))
         finally:
             _inflight.discard(key)
 
@@ -317,7 +317,7 @@ async def resolve_photos(db, file_hash: str, tid: str, lesson: dict, *, finder=f
         try:
             photo = await finder(seg.get("title", ""), seg["visual"])
         except Exception as exc:  # a failed lookup is retried another day, not recorded
-            logger.warning("[visuals] photo lookup failed (%s/%s #%d): %s", file_hash[:8], tid, i, exc)
+            logger.warning("[visuals] photo lookup failed (%s/%s #%d): %s", one_line(file_hash[:8]), one_line(tid), i, one_line(exc))
             continue
         found[str(i)] = {"status": "ready", "photo": photo} if photo else {"status": "none"}
     if found:
@@ -433,7 +433,7 @@ async def resolve_video(db, file_hash: str, tid: str, lesson: dict, heading: str
     try:
         video = await finder(heading, (lesson.get("video") or {}).get("queries") or [])
     except Exception as exc:  # a failed lookup is retried another day, not recorded
-        logger.warning("[visuals] video lookup failed (%s/%s): %s", file_hash[:8], tid, exc)
+        logger.warning("[visuals] video lookup failed (%s/%s): %s", one_line(file_hash[:8]), one_line(tid), one_line(exc))
         return {}
     result = {"status": "ready", "video": video} if video else {"status": "none"}
     store.cache_ref(db, file_hash).collection("lessons").document(tid).set({"videoResult": result}, merge=True)
