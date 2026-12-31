@@ -6,6 +6,7 @@
  * him. He never goes back: hours passed are not lost. A picture only.
  */
 import { useEffect, useRef } from "react";
+import { CALM, LIVELY, pace } from "@/lib/pace";
 import { Actor } from "@/components/fennec/actor";
 import { coatOf } from "@/components/fennec/draw";
 import { useLook } from "@/lib/look";
@@ -49,7 +50,6 @@ export default function GpaReachFox({ hours, x, ground, proud, onMove }: { hours
     const actor = new Actor();
     actor.dir = -1;
     actor.settle("sit", "happy");
-    let alive = true;
     let frame = 0;
     let last = 0;
     let seen = true;
@@ -58,11 +58,11 @@ export default function GpaReachFox({ hours, x, ground, proud, onMove }: { hours
       const { hours: want, x: px, proud: high, onMove: tell } = place.current;
       if (still) at = want;
       const walking = at < want - 0.01;
-      let pace = 0;
+      let speed = 0;
       if (walking) {
-        pace = 70;
+        speed = 70;
         const perHour = Math.max(0.2, Math.abs(px(at) - px(at + 1)));
-        at = Math.min(want, at + (pace * (SIZE / 100) * dt) / perHour);
+        at = Math.min(want, at + (speed * (SIZE / 100) * dt) / perHour);
         if (at >= want - 0.01) at = want;
       } else at = want;
       tell(px(at));
@@ -78,16 +78,19 @@ export default function GpaReachFox({ hours, x, ground, proud, onMove }: { hours
       actor.posture = "sit";
       actor.face = walking ? "listen" : high ? "proud" : "happy";
       if (still) actor.settle();
-      else actor.step(dt, pace);
+      else actor.step(dt, speed);
       if (!useCompanion.getState().visiting) actor.draw(g, px(at), HEIGHT - 3, SIZE / 100, coat);
     };
-    const tick = (now: number) => {
-      if (!alive) return;
-      frame = requestAnimationFrame(tick);
-      if (!seen || document.hidden || now - last < 30) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
+    let loop: ReturnType<typeof pace> | undefined;
+    let rested = false;
+    const step = (now: number) => {
+      if (!seen) return 600;
+      if (now - last < LIVELY - 4) return 0;
+      const dt = Math.min(rested ? 0.2 : 0.05, (now - last) / 1000);
       last = now;
       paint(dt);
+      rested = actor.calm && at >= place.current.hours;
+      return rested ? CALM : LIVELY;
     };
     // his look's colours are on <html> by the first frame, not before
     frame = requestAnimationFrame((now) => {
@@ -96,7 +99,7 @@ export default function GpaReachFox({ hours, x, ground, proud, onMove }: { hours
       if (still) again.current = () => paint(0);
       else {
         last = now;
-        tick(now);
+        loop = pace(step);
       }
     });
     try {
@@ -107,9 +110,9 @@ export default function GpaReachFox({ hours, x, ground, proud, onMove }: { hours
     const watch = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
     watch.observe(canvas);
     return () => {
-      alive = false;
       again.current = undefined;
       cancelAnimationFrame(frame);
+      loop?.stop();
       watch.disconnect();
     };
   }, [look]);

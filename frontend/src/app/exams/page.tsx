@@ -26,12 +26,17 @@ import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 import { cn } from "@/lib/utils";
 import { Button as DsButton } from "@/components/ds/button";
+import { useSoon } from "@/lib/use-soon";
 
 const ExamStudyPlanCard = dynamic(() => import("@/components/exams/study-plan").then((m) => m.ExamStudyPlanCard), { ssr: false });
 const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
 const ExamFormDialog = dynamic(() => import("@/components/exams/exam-form").then((m) => m.ExamFormDialog), { ssr: false });
 
+/** What the first presses here open. */
+const SOON = [() => import("@/components/exams/exam-form"), () => import("@/components/confirm-dialog"), () => import("@/components/exams/exam-menu")];
+
 export default function ExamsPage() {
+  useSoon(SOON);
   const mounted = useHydrated();
   const exams = useExamsStore((s) => s.exams);
   const addExam = useExamsStore((s) => s.addExam);

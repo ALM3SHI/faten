@@ -49,6 +49,7 @@ import { useChatHistoryStore } from "@/store/chatHistoryStore";
 import { toast } from "@/lib/toast";
 import { handoffFor } from "@/lib/faten-handoff";
 import { FennecHome } from "@/components/fennec/home";
+import { useSoon } from "@/lib/use-soon";
 
 // the opening is only for a new chat, and a card comes with the first answer that did or found something
 const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
@@ -189,7 +190,11 @@ function NavigationCTA({ actions, latest }: { actions: SuggestedNavigation[]; /*
   );
 }
 
+/** What the first presses here open. */
+const SOON = [() => import("@/components/chat/work-card"), () => import("@/components/bot-markdown"), () => import("@/components/chat/result-card"), () => import("@/components/chat-history-drawer")];
+
 function ChatPageContent() {
+  useSoon(SOON);
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("query");
   const [hasInitialized, setHasInitialized] = useState(false);

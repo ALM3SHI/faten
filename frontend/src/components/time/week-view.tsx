@@ -68,6 +68,7 @@ import { useProfileStore } from "@/store/profileStore";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { termCourses } from "@/lib/courses";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { useSoon } from "@/lib/use-soon";
 
 const PEAK_LABEL: Record<string, string> = { morning: "الصباح", afternoon: "العصر والمساء", night: "الليل" };
 const TYPE_LABEL: Record<string, string> = { study: "مذاكرة", exam: "اختبار", quiz: "كويز", assignment: "واجب", project: "مشروع", other: "موعد" };
@@ -98,7 +99,11 @@ function WithDay() {
   return <PlanReady key={initialDay ?? "today"} initialDay={initialDay} />;
 }
 
+/** What the first presses here open. */
+const SOON = [() => import("@/components/plan/StudySessionDialog"), () => import("@/components/time/missed-dialog"), () => import("@/components/confirm-dialog"), () => import("@/components/profile/SmartPreferencesModal"), () => import("@/components/time/place-dialog")];
+
 function PlanReady({ initialDay }: { initialDay: number | null }) {
+  useSoon(SOON);
   const router = useRouter();
   const clock = useNow();
   const now = useMemo(() => clock ?? new Date(), [clock]);

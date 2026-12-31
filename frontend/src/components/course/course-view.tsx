@@ -36,6 +36,7 @@ import { taskKey, usePlanStore } from "@/store/planStore";
 import { SubjectCover } from "@/components/course/subject-cover";
 import { roomName } from "@/lib/rooms";
 import { TeacherLine } from "@/components/course/teacher-line";
+import { useSoon } from "@/lib/use-soon";
 
 const CourseSessions = dynamic(() => import("@/components/course/course-sessions").then((m) => m.CourseSessions), { ssr: false });
 const CourseGpa = dynamic(() => import("@/components/course/course-gpa").then((m) => m.CourseGpa), { ssr: false });
@@ -43,7 +44,11 @@ const ExamFormDialog = dynamic(() => import("@/components/exams/exam-form").then
 
 const DATED_LABEL: Record<string, string> = { exam: "اختبار", quiz: "كويز", assignment: "تسليم", project: "مشروع" };
 
+/** What the first presses here open. */
+const SOON = [() => import("@/components/exams/exam-form")];
+
 export function CourseView({ code }: { code: string }) {
+  useSoon(SOON);
   const course = findCourse(useCourses(), code);
   const now = useClock();
 

@@ -4,17 +4,20 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BarChart3 } from "lucide-react";
 import { isAdmin } from "@/lib/admin";
+import { useAuth } from "@/components/auth-provider";
 
 /** Shortcut to /admin, shown only when the server says this account is an admin. */
 export function AdminLink() {
   const [admin, setAdmin] = useState(false);
+  const uid = useAuth().user?.uid;
   useEffect(() => {
+    if (!uid) return;
     let alive = true;
-    isAdmin().then((ok) => alive && setAdmin(ok));
+    isAdmin(uid).then((ok) => alive && setAdmin(ok));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [uid]);
   if (!admin) return null;
   return (
     <div className="flex justify-center mt-3">

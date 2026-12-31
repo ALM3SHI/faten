@@ -14,6 +14,7 @@ import { ACCOUNT_LINKS } from "@/lib/nav";
 import { isAdmin } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 import { PageIcon, hasPageIcon } from "@/components/look/page-icon";
+import { useAuth } from "@/components/auth-provider";
 
 const ICONS: Record<string, typeof User> = {
   "/profile": UserCog,
@@ -29,16 +30,18 @@ const ICONS: Record<string, typeof User> = {
 export function AccountMenu({ name, active }: { name: string; active: boolean }) {
   const router = useRouter();
   const [admin, setAdmin] = useState(false);
+  const uid = useAuth().user?.uid;
 
   useEffect(() => {
+    if (!uid) return;
     let alive = true;
-    isAdmin()
+    isAdmin(uid)
       .then((ok) => alive && setAdmin(ok))
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, []);
+  }, [uid]);
 
   const links = ACCOUNT_LINKS.filter((l) => !l.adminOnly || admin);
 

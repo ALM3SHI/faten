@@ -68,7 +68,7 @@ export default function DeskCanvas({ tool, done, size }: { tool: Tool; done: num
     };
     const tick = (at: number) => {
       frame = requestAnimationFrame(tick);
-      if (document.hidden || at - last < 15) return;
+      if (document.hidden || at - last < 30) return;
       const dt = Math.min(0.05, (at - last) / 1000);
       last = at;
       t += dt;

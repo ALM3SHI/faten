@@ -54,7 +54,7 @@ export function Navbar() {
         className={cn(
           "app-topbar fixed top-0 left-0 right-0 z-50 transition-all duration-300 h-16 border-b",
           scrolled
-            ? "bg-background/80 backdrop-blur-xl border-border shadow-lg"
+            ? "bg-background/95 border-border shadow-lg"
             : "bg-transparent border-transparent"
         )}
       >
@@ -141,8 +141,8 @@ export function Navbar() {
       {/* Mobile Menu Overlay */}
       {mobileOpen && showMenuButton && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <nav aria-label="الأقسام" className="absolute top-16 left-0 right-0 bg-background/95 backdrop-blur-xl border-b border-foreground/10 shadow-2xl animate-in slide-in-from-top-2 duration-200">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setMobileOpen(false)} />
+          <nav aria-label="الأقسام" className="absolute top-16 left-0 right-0 bg-background border-b border-foreground/10 shadow-2xl animate-in slide-in-from-top-2 duration-200">
             <ul className="container mx-auto px-4 py-4 space-y-1">
               {sections.map((item) => (
                 <li key={item.id}>

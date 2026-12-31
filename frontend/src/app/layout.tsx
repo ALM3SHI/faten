@@ -64,6 +64,7 @@ import { ErrorReporterHost } from "@/components/error-reporter-host";
 import { ArabicValidation } from "@/components/arabic-validation";
 import { ServiceWorkerHost } from "@/components/service-worker-host";
 import { BottomNav } from "@/components/bottom-nav";
+import { PrepareSpaces, RouteProgress } from "@/components/route-progress";
 import { AppSidebarHost } from "@/components/app-sidebar-host";
 import { CommandPaletteHost } from "@/components/command-palette-host";
 import { CompanionHost } from "@/components/companion/companion-host";
@@ -114,6 +115,8 @@ export default function RootLayout({
             <div id="content" tabIndex={-1} className="outline-none">
               <RouteGuard>{children}</RouteGuard>
             </div>
+            <RouteProgress />
+            <PrepareSpaces />
             <BottomNav />
             <CommandPaletteHost />
             <CompanionHost />

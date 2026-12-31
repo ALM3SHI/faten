@@ -58,6 +58,11 @@ export class Actor {
     return Math.min(1, Math.abs(this.dir - this.facing));
   }
 
+  /** Nothing in him moves but his breath: few drawings are enough. */
+  get calm() {
+    return !this.gait && !this.shape && !this.flick && this.talk <= 0 && this.wag <= 0.01 && this.blinkAt > 0.35 && this.flickAt > 0.35 && this.turning === 0 && JOINTS.every((j) => Math.abs(this.speedOf[j]) < 0.12);
+  }
+
   blink() {
     this.blinkAt = 0.14;
   }

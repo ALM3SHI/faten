@@ -53,6 +53,7 @@ import { AgenticInterventionBanner, InterventionDialogContent } from "@/componen
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
 import { PAGE } from "@/components/ds/page";
 import { cn } from "@/lib/utils";
+import { useSoon } from "@/lib/use-soon";
 
 const MissedDialog = dynamic(() => import("@/components/time/missed-dialog").then((m) => m.MissedDialog), { ssr: false });
 
@@ -64,7 +65,11 @@ const CARD_TRIGGER = (
   <div role="button" tabIndex={0} className="block w-full text-right cursor-pointer focus:outline-none h-full" />
 );
 
+/** What the first presses here open. */
+const SOON = [() => import("@/components/time/missed-dialog"), () => import("@/components/time/place-dialog")];
+
 export default function DashboardPage() {
+  useSoon(SOON);
   const basic = useProfileStore((s) => s.basic);
   const goals = useProfileStore((s) => s.goals);
   const completedCourses = useTranscriptStore((s) => s.completedCourses);
