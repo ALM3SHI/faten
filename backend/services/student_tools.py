@@ -45,6 +45,8 @@ class TermWindow:
     start: dt.date
     last_teaching_day: dt.date
     holidays: list[tuple[dt.date, dt.date, str]]
+    #: the last day of its final exams: until then it is the student's term (frontend: lib/academic-term.ts)
+    end: dt.date | None = None
 
     def is_holiday(self, d: dt.date) -> str | None:
         for s, e, title in self.holidays:
@@ -68,7 +70,7 @@ def term_windows() -> list[TermWindow]:
             (_iso(e["start"]), _iso(e["end"] or e["start"]), e["title"])
             for e in t["events"] if e["type"] == "holiday"
         ]
-        out.append(TermWindow(t["term"], _iso(start["start"]), _iso(finals["start"]) - dt.timedelta(days=1), holidays))
+        out.append(TermWindow(t["term"], _iso(start["start"]), _iso(finals["start"]) - dt.timedelta(days=1), holidays, _iso(finals["end"] or finals["start"])))
     return out
 
 
@@ -76,7 +78,7 @@ def current_term(on: dt.date | None = None) -> TermWindow | None:
     on = on or today_riyadh()
     terms = term_windows()
     for t in terms:
-        if t.start <= on <= t.last_teaching_day:
+        if t.start <= on <= (t.end or t.last_teaching_day):
             return t
     for t in terms:
         if on < t.start:
@@ -111,6 +113,12 @@ def teaches_on(d: dt.date) -> bool:
         return any_holiday(d) is None
     last_day = max((_iso(e["end"] or e["start"]) for t in UQU_CALENDAR for e in t["events"] if e["title"] == "الاختبارات النهائية"), default=None)
     return last_day is None or d > last_day + dt.timedelta(days=45)
+
+
+def lectures_ahead(d: dt.date) -> bool:
+    """Whether the term still has a lecture on or after a day."""
+    term = current_term(d)
+    return term is not None and term.start <= d <= term.last_teaching_day
 
 
 def teaching_dates(term: TermWindow, weekdays: set[int]) -> list[dt.date]:

@@ -241,7 +241,8 @@ def daily_items(db, uid: str, today: dt.date) -> list[dict]:
     items: list[dict] = []
     if prefs["exams"]:
         items += exam_reminders(load_exams(_user_ref(db, uid)), today)
-    if prefs["attendance"]:
+    # with no lecture left to miss there is nothing to warn of
+    if prefs["attendance"] and st.lectures_ahead(today):
         courses = st.courses_from_schedule(_load_schedule(db, uid))
         if courses:
             rows = _status_rows(courses, _load_attendance(db, uid), st.current_term(today))

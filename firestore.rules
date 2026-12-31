@@ -50,8 +50,9 @@ service cloud.firestore {
         // server-computed for the same reason.
         // verified_record holds the course codes the server read in the
         // student's transcript PDF; course reviews rest on it, so the browser
-        // may not write it.
-        allow create, update: if isOwner(uid) && coll != 'agent_memory' && coll != 'tutor_lectures' && coll != 'advisor_runs' && coll != 'verified_record';
+        // may not write it. tutor_jobs says whether a lecture's preparation
+        // was paid for.
+        allow create, update: if isOwner(uid) && coll != 'agent_memory' && coll != 'tutor_lectures' && coll != 'advisor_runs' && coll != 'verified_record' && coll != 'tutor_jobs';
       }
     }
 

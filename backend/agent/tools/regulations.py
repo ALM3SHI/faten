@@ -5,6 +5,7 @@ from datetime import datetime
 
 
 from agent.tools.context import ToolContext
+from services.student_tools import today_riyadh
 from agent.tools._common import (
     to_int,
 )
@@ -54,7 +55,7 @@ async def _get_calendar_info(ctx: ToolContext, args: dict) -> dict:
             elif "الاعتذار" in nq:
                 nq_target = _norm_cal("الاعتذار عن الدراسة")
 
-            today = datetime.now().date()
+            today = today_riyadh()
             def parse_start_date(date_str):
                 try:
                     year_match = re.search(r'\d{4}', date_str)
@@ -86,7 +87,7 @@ async def _get_calendar_info(ctx: ToolContext, args: dict) -> dict:
             for ev, ev_date, term_name in matched_events:
                 ev_copy = dict(ev)
                 ev_copy["term_name"] = term_name
-                if ev_date and ev_date >= today:
+                if (ev_date and ev_date >= today) or (ev.get("start") and ev["start"] <= today.isoformat() <= (ev.get("end") or ev["start"])):
                     upcoming_results.append(ev_copy)
                 else:
                     past_results.append(ev_copy)
@@ -115,7 +116,7 @@ async def _get_calendar_info(ctx: ToolContext, args: dict) -> dict:
 
         elif query_type == "next_event":
             # استخراج وتجهيز دالة مساعدة لفك التواريخ المركبة مثل "24 Aug - 30 Aug 2025"
-            today = datetime.now().date()
+            today = today_riyadh()
             next_event = None
             next_event_date = None
 

@@ -183,7 +183,6 @@ MARKET_DEMAND_VISION2030: dict[str, float] = {
 # Gap thresholds (positive = student below market).
 # Used by _maybe_emit_agentic_action and the radar tooltip styling.
 _SKILL_GAP_SEVERE = 1.00     # any single category this far below = high severity
-_SKILL_GAP_MODERATE = 0.50
 _LOW_GPA_THRESHOLD = 2.5     # current_gpa below this triggers recovery loop
 
 # Reliability threshold for the Skills DNA radar. A category with fewer
@@ -267,7 +266,7 @@ UQU_GPA_SCALE = 4.0
 
 
 @router.post("/dashboard", response_model=AnalyticsResponse)
-async def dashboard_analytics(
+def dashboard_analytics(
     body: AnalyticsRequest,
     user_id: str = Depends(verify_firebase_token),
 ) -> AnalyticsResponse:

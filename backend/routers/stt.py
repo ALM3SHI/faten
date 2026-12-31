@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from common.log_text import one_line
 from auth.bearer import verify_firebase_token
-from services.quota import COST_STT, require_ai_credits
+from services.quota import COST_STT, paid, require_ai_credits
 from config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -60,50 +60,50 @@ async def transcribe(
             detail=f"الملف أكبر من الحد المسموح ({MAX_AUDIO_BYTES // (1024 * 1024)} ميجابايت).",
         )
 
-    require_ai_credits(user_id, COST_STT)
 
-    filename = audio.filename or "speech.webm"
-    content_type = audio.content_type or "application/octet-stream"
+    async with paid(user_id, COST_STT, take=require_ai_credits):
+        filename = audio.filename or "speech.webm"
+        content_type = audio.content_type or "application/octet-stream"
 
-    files = {"file": (filename, raw, content_type)}
-    data = {
-        "model": settings.GROQ_STT_MODEL,
-        "language": language or "ar",
-        "response_format": "json",
-        "temperature": "0",
-    }
-    headers = {"Authorization": f"Bearer {settings.GROQ_API_KEY}"}
+        files = {"file": (filename, raw, content_type)}
+        data = {
+            "model": settings.GROQ_STT_MODEL,
+            "language": language or "ar",
+            "response_format": "json",
+            "temperature": "0",
+        }
+        headers = {"Authorization": f"Bearer {settings.GROQ_API_KEY}"}
 
-    try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(
-                GROQ_TRANSCRIPTIONS_URL,
-                headers=headers,
-                files=files,
-                data=data,
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                resp = await client.post(
+                    GROQ_TRANSCRIPTIONS_URL,
+                    headers=headers,
+                    files=files,
+                    data=data,
+                )
+        except httpx.TimeoutException:
+            raise HTTPException(status_code=504, detail="انتهت مهلة التحويل الصوتي — حاول مرة أخرى بمقطع أقصر.")
+        except httpx.HTTPError as exc:
+            logger.exception("[stt] network error: %s", exc)
+            raise HTTPException(status_code=502, detail="تعذّر الاتصال بمزود التحويل الصوتي.")
+
+        if resp.status_code >= 400:
+            # the provider's own words are for the log
+            snippet = resp.text[:240]
+            logger.warning("[stt] upstream %s: %s", resp.status_code, snippet)
+            raise HTTPException(
+                status_code=502,
+                detail="ما قدرنا نحوّل الصوت لنص الحين. جرّب مرة ثانية أو اكتب سؤالك.",
             )
-    except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="انتهت مهلة التحويل الصوتي — حاول مرة أخرى بمقطع أقصر.")
-    except httpx.HTTPError as exc:
-        logger.exception("[stt] network error: %s", exc)
-        raise HTTPException(status_code=502, detail="تعذّر الاتصال بمزود التحويل الصوتي.")
 
-    if resp.status_code >= 400:
-        # Pass the upstream message through (trimmed) so devs can debug.
-        snippet = resp.text[:240]
-        logger.warning("[stt] upstream %s: %s", resp.status_code, snippet)
-        raise HTTPException(
-            status_code=502,
-            detail=f"رفض مزود التحويل الصوتي الطلب ({resp.status_code}): {snippet}",
-        )
+        try:
+            payload = resp.json()
+        except ValueError:
+            raise HTTPException(status_code=502, detail="استجابة غير صالحة من مزود التحويل الصوتي.")
 
-    try:
-        payload = resp.json()
-    except ValueError:
-        raise HTTPException(status_code=502, detail="استجابة غير صالحة من مزود التحويل الصوتي.")
-
-    text = (payload.get("text") or "").strip()
-    logger.info("[stt] uid=%s bytes=%d → %d chars", one_line(user_id), len(raw), len(text))
+        text = (payload.get("text") or "").strip()
+        logger.info("[stt] uid=%s bytes=%d → %d chars", one_line(user_id), len(raw), len(text))
 
     return {
         "success": True,

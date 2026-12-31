@@ -204,6 +204,3 @@ def load_catalog(university: str = "uqu") -> Catalog:
     path = CATALOG_ROOT / university / "catalog.json"
     return Catalog.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
-
-def available_universities() -> list[str]:
-    return sorted(p.name for p in CATALOG_ROOT.iterdir() if (p / "catalog.json").is_file())

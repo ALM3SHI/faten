@@ -11,7 +11,7 @@ import datetime
 
 # دالة مساعدة لتوليد أداة التقويم الديناميكية
 def get_dynamic_calendar_tool():
-    today = datetime.datetime.now()
+    today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3)))  # Riyadh
     current_date_str = today.strftime("%Y-%m-%d")
     
   

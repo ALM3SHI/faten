@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from common.log_text import one_line
 from auth.bearer import verify_firebase_token
-from services.quota import COST_PLAN_GENERATION, require_ai_credits
+from services.quota import COST_PLAN_GENERATION, paid, require_ai_credits
 from schemas.plan_ai import GeneratePlanRequest, GeneratePlanResponse
 from services.plan_ai import generate_ai_study_plan
 
@@ -55,7 +55,6 @@ async def generate_ai_plan_endpoint(
 
     Returns the structured plan + the model id + an ISO timestamp.
     """
-    require_ai_credits(user_id, COST_PLAN_GENERATION)
     logger.info(
         "AI plan request: user=%s courses=%d slots=%d",
         one_line(user_id),
@@ -64,7 +63,8 @@ async def generate_ai_plan_endpoint(
     )
 
     try:
-        result = await generate_ai_study_plan(body)
+        async with paid(user_id, COST_PLAN_GENERATION, take=require_ai_credits):
+            result = await generate_ai_study_plan(body)
     except HTTPException:
         # Already a structured FastAPI error (400/502/503) — pass through.
         raise

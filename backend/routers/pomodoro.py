@@ -8,7 +8,6 @@ client-side stat computation from assets/pomodoro.js.
 
 Endpoints:
   POST   /api/pomodoro/log              — Log a completed session
-  POST   /api/pomodoro/log-session      — Alias (legacy)
   GET    /api/pomodoro/stats            — Aggregated stats (Phase 2F)
 """
 
@@ -28,7 +27,6 @@ router = APIRouter(prefix="/api/pomodoro", tags=["Pomodoro"])
 
 
 @router.post("/log", response_model=PomodoroLogResponse)
-@router.post("/log-session", response_model=PomodoroLogResponse, include_in_schema=False)
 async def log_completed_session(
     body: PomodoroSessionLog,
     user_id: str = Depends(get_current_user),

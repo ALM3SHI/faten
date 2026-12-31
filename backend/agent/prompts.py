@@ -13,10 +13,6 @@ from services.student_tools import AR_WEEKDAYS, today_riyadh
 from agent.prompt_texts import prompt_text
 
 
-# Grade-point mapping — official UQU 4.00 scale (common/grade_scale.py).
-GP_MAP = GRADE_POINTS
-
-
 def today_name_ar(day: date) -> str:
     return AR_WEEKDAYS[(day.weekday() + 1) % 7]  # Python counts from Monday, the list from Sunday
 

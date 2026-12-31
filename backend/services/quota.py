@@ -15,6 +15,8 @@ The day rolls over at midnight Riyadh time.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -59,6 +61,11 @@ class QuotaExceeded(Exception):
 
 def _today() -> str:
     return datetime.now(_RIYADH).date().isoformat()
+
+
+def today_of_credits() -> str:
+    """The day a credit taken now belongs to."""
+    return _today()
 
 
 def consume_ai_credits(user_id: str, cost: int = 1) -> int:
@@ -146,6 +153,21 @@ def refund_ai_credits(user_id: str, cost: int, day: str | None) -> bool:
     if done:
         logger.info("[quota] refunded %d credit(s) to user=%s", cost, one_line(user_id))
     return done
+
+
+@contextlib.asynccontextmanager
+async def paid(user_id: str, cost: int, *, take=None):
+    """Credits for one AI request, given back when nothing came of it.
+
+        async with paid(user_id, COST_X):
+            return await the_work()
+    """
+    day = await asyncio.to_thread(take or require_ai_credits, user_id, cost)
+    try:
+        yield
+    except Exception:
+        await asyncio.to_thread(refund_ai_credits, user_id, cost, day)
+        raise
 
 
 class CreditLedger:

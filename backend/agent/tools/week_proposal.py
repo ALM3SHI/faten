@@ -193,6 +193,6 @@ def build_week(workspace: dict, exams: list[dict], raw_tasks=None) -> dict:
 
 async def propose_week(ctx: ToolContext, args: dict) -> dict:
     loop = asyncio.get_running_loop()
-    workspace = await loop.run_in_executor(None, load_workspace_sync, ctx.user_id, ctx.db)
+    workspace = await loop.run_in_executor(None, lambda: load_workspace_sync(ctx.user_id, ctx.db, with_chats=False))
     exams = await loop.run_in_executor(None, lambda: upcoming(load_exams(ctx.user_ref)))
     return build_week(workspace, exams, args.get("tasks"))

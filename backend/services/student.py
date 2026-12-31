@@ -77,7 +77,7 @@ async def load_student_context(user_id: str, db, required_blocks: list[str] | No
     loop = asyncio.get_running_loop()
     user_ref = db.collection("users").document(user_id)
     # Shared workspace loader (canonical paths + legacy fallbacks).
-    ws = await load_workspace(user_id, db)
+    ws = await load_workspace(user_id, db, with_chats=False)
 
     def _fetch_user():
         snap = user_ref.get()

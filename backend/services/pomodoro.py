@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any
 
 
@@ -43,11 +43,16 @@ async def get_pomodoro_stats(user_id: str, db) -> dict:
     return await loop.run_in_executor(None, get_pomodoro_stats_sync, user_id, db)
 
 
+def _now() -> datetime:
+    """The student's clock: the server's is three hours behind it."""
+    return datetime.now(timezone(timedelta(hours=3)))
+
+
 def calculate_pomodoro_stats(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     # Filter focus sessions only
     focus_sessions = [s for s in sessions if s.get("type") == "focus"]
     
-    today_str = datetime.now().strftime("%Y-%m-%d")
+    today_str = _now().strftime("%Y-%m-%d")
     
     # 1. Today's stats
     today_sessions = [s for s in focus_sessions if s.get("date") == today_str]
@@ -71,7 +76,7 @@ def calculate_pomodoro_stats(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     dates_set = sorted(set(s["date"] for s in focus_sessions if s.get("date")), reverse=True)
     current_streak = 0
     if dates_set:
-        check_date = datetime.now().date()
+        check_date = _now().date()
         # If the latest session is not today or yesterday, streak is 0
         latest_date = datetime.strptime(dates_set[0], "%Y-%m-%d").date()
         if (check_date - latest_date).days <= 1:
@@ -108,7 +113,7 @@ def calculate_pomodoro_stats(sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     # JS getDay(): 0=Sunday, 1=Monday...
     # Python weekday(): 0=Monday, 6=Sunday
     for i in range(6, -1, -1):
-        d = datetime.now() - timedelta(days=i)
+        d = _now() - timedelta(days=i)
         d_str = d.strftime("%Y-%m-%d")
         count = len([s for s in focus_sessions if s.get("date") == d_str])
         # Adjusting to match JS day names

@@ -96,18 +96,6 @@ def transcript_has_data(transcript: dict | None) -> bool:
     return False
 
 
-def plan_has_data(plan_section: dict | None) -> bool:
-    if not plan_section:
-        return False
-    if plan_section.get("plan"):
-        return True
-    if plan_section.get("generatedAt"):
-        return True
-    if plan_section.get("completed"):
-        return True
-    return False
-
-
 def _plan_task_completion_key(task: dict) -> str:
     """Match frontend planStore.taskKey when canonical fields are present."""
     day = task.get("suggestedDay") or task.get("date") or ""
@@ -190,25 +178,6 @@ def load_active_plan_docs_sync(user_ref) -> tuple[dict | None, dict | None]:
     return plan_current_doc, study_plan_doc
 
 
-def plan_section_metrics(plan_section: dict | None) -> tuple[bool, int]:
-    """Return (has_plan, completed_task_count) from a normalized workspace plan slice."""
-    if not plan_section or not plan_section.get("plan"):
-        return False, 0
-    plan_obj = plan_section["plan"]
-    if not isinstance(plan_obj, dict):
-        return False, 0
-    raw_tasks = plan_obj.get("tasks")
-    tasks = raw_tasks if isinstance(raw_tasks, list) else []
-    if not tasks:
-        return False, 0
-    hydrated = _tasks_with_completion_flags(
-        tasks,
-        plan_section.get("completed") or [],
-    )
-    done_count = sum(1 for t in hydrated if t.get("done"))
-    return True, done_count
-
-
 def workspace_plan_to_active_plan(plan_section: dict | None, now: datetime | None = None) -> dict | None:
     """Map workspace `plan` slice → legacy active_plan shape for agent context."""
     if not plan_section or not plan_section.get("plan"):
@@ -279,99 +248,6 @@ _AR_WEEKDAYS = [
 ]
 
 
-def _enrich_agent_task(task: dict) -> dict:
-    """Add canonical plan task fields while keeping legacy agent keys."""
-    t = dict(task)
-    duration = t.get("durationMinutes")
-    if duration is None:
-        duration = t.get("duration", 60)
-    try:
-        t["durationMinutes"] = int(duration)
-    except (TypeError, ValueError):
-        t["durationMinutes"] = 60
-    if t.get("duration") is None:
-        t["duration"] = t["durationMinutes"]
-
-    time_slot = t.get("suggestedTime") or t.get("time") or ""
-    if time_slot:
-        t["suggestedTime"] = str(time_slot)
-        if not t.get("time"):
-            t["time"] = t["suggestedTime"]
-
-    subject = t.get("subject") or t.get("courseName") or ""
-    if subject and not t.get("courseName"):
-        t["courseName"] = subject
-    code = t.get("courseCode") or t.get("code") or ""
-    if code:
-        t["courseCode"] = str(code)
-
-    date_str = t.get("date")
-    if date_str and not t.get("suggestedDay"):
-        try:
-            d = datetime.fromisoformat(str(date_str)[:10])
-            t["suggestedDay"] = _AR_WEEKDAYS[d.weekday()]
-        except (ValueError, TypeError):
-            pass
-
-    return t
-
-
-def agent_legacy_plan_to_canonical(
-    legacy_plan: dict,
-    *,
-    model: str | None = None,
-) -> dict:
-    """Map agent legacy plan dict → plan/current Firestore payload (Phase 4C.3.2)."""
-    title = (legacy_plan.get("title") or "خطة دراسية").strip()
-    raw_tasks = legacy_plan.get("tasks") or []
-    tasks = [_enrich_agent_task(t) for t in raw_tasks if isinstance(t, dict)]
-
-    plan_obj = legacy_plan.get("plan")
-    if isinstance(plan_obj, dict):
-        plan_obj = dict(plan_obj)
-        if not (plan_obj.get("overview") or "").strip():
-            plan_obj["overview"] = title
-        inner_tasks = plan_obj.get("tasks") or tasks
-        plan_obj["tasks"] = [
-            _enrich_agent_task(t) for t in inner_tasks if isinstance(t, dict)
-        ]
-        if not plan_obj.get("dailySummary"):
-            plan_obj["dailySummary"] = legacy_plan.get("dailySummary") or []
-    else:
-        plan_obj = {
-            "overview": title,
-            "tasks": tasks,
-            "dailySummary": legacy_plan.get("dailySummary") or [],
-        }
-        for key in (
-            "type", "weeks", "focus_mode", "personalization",
-            "subject_weights", "deadline",
-        ):
-            if legacy_plan.get(key) is not None:
-                plan_obj[key] = legacy_plan[key]
-
-    generated = legacy_plan.get("createdAt") or legacy_plan.get("generatedAt")
-    generated_at = to_iso(generated) or datetime.now(timezone.utc).isoformat()
-
-    model_val = model or legacy_plan.get("model")
-    if not model_val:
-        if legacy_plan.get("type") == "semester_master":
-            model_val = "agent-semester"
-        else:
-            model_val = "agent"
-
-    completed = legacy_plan.get("completed") or []
-    if not isinstance(completed, list):
-        completed = []
-
-    return {
-        "plan": plan_obj,
-        "model": model_val,
-        "generatedAt": generated_at,
-        "completed": completed,
-    }
-
-
 def upsert_plan_current_sync(user_ref, payload: dict) -> dict:
     """Merge agent/workspace plan onto users/{uid}/plan/current only (Phase 4C.3.2)."""
     plan_ref = user_ref.collection("plan").document("current")
@@ -416,6 +292,20 @@ def _task_matches_for_tools(
     return False
 
 
+def matching_tasks(tasks: list, task_id: str | None, search_name: str) -> list[dict]:
+    """The sessions a request may mean: the one with that id or that exact title, else all whose title holds the words."""
+    rows = [t for t in tasks if isinstance(t, dict)]
+    exact = [t for t in rows if (task_id and t.get("id") == task_id) or (search_name and (t.get("title") or "").strip() == search_name)]
+    return exact or [t for t in rows if _task_matches_for_tools(t, task_id, search_name)]
+
+
+def pick_task(tasks: list, task_id: str | None, search_name: str) -> dict | None:
+    """The one session meant: not done yet first; None when it could be several different ones."""
+    found = matching_tasks(tasks, task_id, search_name)
+    open_ones = [t for t in found if not t.get("done")] or found
+    return open_ones[0] if len(open_ones) == 1 else None
+
+
 def apply_complete_task(
     plan_section: dict,
     task_id: str | None,
@@ -435,6 +325,7 @@ def apply_complete_task(
     search_name = (task_name or "").strip()
     week = week_start(datetime.fromisoformat(done_at.replace("Z", "+00:00")))
     found = False
+    target = pick_task(tasks, task_id, search_name)
     completed = list(plan_section.get("completed") or [])
     completed_set = set(completed)
     new_tasks: list = []
@@ -444,7 +335,7 @@ def apply_complete_task(
             new_tasks.append(raw)
             continue
         task = dict(raw)
-        if _task_matches_for_tools(task, task_id, search_name):
+        if raw is target:
             found = True
             key = _done_mark(task, week)
             if key and key not in completed_set:
@@ -872,7 +763,7 @@ def _fetch_active_study_plan(user_ref) -> dict | None:
             return None
 
 
-def load_workspace_sync(user_id: str, db) -> dict:
+def load_workspace_sync(user_id: str, db, *, with_chats: bool = True) -> dict:
     """Blocking Firestore reads + normalization. Run inside executor."""
     user_ref = db.collection("users").document(user_id)
 
@@ -900,7 +791,8 @@ def load_workspace_sync(user_id: str, db) -> dict:
 
     plan_current_doc, study_plan_doc = load_active_plan_docs_sync(user_ref)
 
-    chat_snaps = list(user_ref.collection("chats").stream())
+    # every saved conversation, whole: only the page that lists them needs that
+    chat_snaps = list(user_ref.collection("chats").stream()) if with_chats else []
 
     ach_snap = user_ref.collection("achievements").document("state").get()
     ach_doc = ach_snap.to_dict() if ach_snap.exists else None
@@ -911,16 +803,16 @@ def load_workspace_sync(user_id: str, db) -> dict:
         "transcript": normalize_transcript(main_doc, legacy_transcript),
         "schedule": normalize_schedule(schedule_doc, user_doc),
         "plan": normalize_plan(plan_current_doc, study_plan_doc),
-        "chats": normalize_chats(user_ref, chat_snaps, user_doc),
+        "chats": normalize_chats(user_ref, chat_snaps, user_doc) if with_chats else {"threads": []},
         "achievements": normalize_achievements(ach_doc),
-        "notifications": fetch_notifications(user_ref),
+        "notifications": fetch_notifications(user_ref) if with_chats else [],
     }
 
 
-async def load_workspace(user_id: str, db) -> dict:
+async def load_workspace(user_id: str, db, *, with_chats: bool = True) -> dict:
     """Async wrapper — runs blocking Firestore I/O in the default executor."""
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, load_workspace_sync, user_id, db)
+    return await loop.run_in_executor(None, lambda: load_workspace_sync(user_id, db, with_chats=with_chats))
 
 
 def save_profile_sync(user_id: str, db, payload: dict) -> dict:

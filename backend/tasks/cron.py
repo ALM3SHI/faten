@@ -61,7 +61,10 @@ async def daily_notifications_cron():
     settings = get_settings()
     client = get_openai_client()
 
-    users_snap = db.collection("users").get()
+    # First what a student must not miss: it reads and sends, and waits on no model.
+    await push_daily_reminders(db)
+
+    users_snap = await asyncio.to_thread(lambda: db.collection("users").get())
 
     # Only expose the one tool this job needs — smaller prompt, and the
     # model cannot wander off into other tools.
@@ -129,13 +132,16 @@ async def daily_notifications_cron():
             logger.error(f"[cron] Error for user {user_id}: {err}")
 
     logger.info("[cron] Daily notifications complete.")
-    await push_daily_reminders(db)
 
 
 RIYADH = timezone(timedelta(hours=3))
 
 
 async def push_daily_reminders(db=None) -> int:
+    return await asyncio.to_thread(_push_daily, db)
+
+
+def _push_daily(db=None) -> int:
     """Morning push: upcoming exams and absence limits (services/push.py)."""
     from services import push
 
@@ -152,6 +158,10 @@ async def push_daily_reminders(db=None) -> int:
 
 
 async def lecture_reminders_cron(db=None, now: datetime | None = None) -> int:
+    return await asyncio.to_thread(_push_lectures, db, now)
+
+
+def _push_lectures(db=None, now: datetime | None = None) -> int:
     """Every ~30 min in the day: 'محاضرة بعد ساعة' for students with push on."""
     from services import push
 

@@ -8,6 +8,7 @@ from services.workspace import (
     apply_modify_study_session,
     load_plan_for_tool_mutation_sync,
     load_workspace_sync,
+    matching_tasks,
     upsert_plan_current_sync,
 )
 
@@ -53,7 +54,7 @@ async def _emit_client_action(ctx: ToolContext, args: dict) -> dict:
         course_code = str(payload.get("courseCode") or "").strip()
 
         loop = __import__('asyncio').get_running_loop()
-        ws = await loop.run_in_executor(None, load_workspace_sync, user_id, db)
+        ws = await loop.run_in_executor(None, lambda: load_workspace_sync(user_id, db, with_chats=False))
 
         # Course Validation
         if course_code and course_code != "OTHER":
@@ -182,6 +183,9 @@ async def _complete_task(ctx: ToolContext, args: dict) -> dict:
         done_at=now_iso,
     )
     if not updated:
+        several = matching_tasks(before, args.get("task_id"), (search_name or "").strip())
+        if len(several) > 1:
+            return {"success": False, "message": "أكثر من جلسة بهذا الاسم. اسأل الطالب أيها يقصد.", "candidates": [{"title": t.get("title"), "day": t.get("suggestedDay"), "time": t.get("suggestedTime"), "id": t.get("id")} for t in several[:6]]}
         return {"success": False, "message": "لم يتم العثور على المهمة"}
 
     upsert_plan_current_sync(user_ref, updated)

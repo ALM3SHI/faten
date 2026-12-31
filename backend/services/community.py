@@ -214,9 +214,10 @@ def report_review(uid: str, code: str, rid: str) -> dict[str, Any]:
     snap = rev_ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="التقييم غير موجود")
-    reporters = set(snap.to_dict().get("reports", []))
+    review = snap.to_dict() or {}
+    reporters = set(review.get("reports", []))
     reporters.add(hashlib.sha256(uid.encode()).hexdigest()[:16])  # one report per student
-    rev_ref.update({"reports": sorted(reporters), "hidden": len(reporters) >= REPORTS_TO_HIDE})
+    rev_ref.update({"reports": sorted(reporters), "hidden": bool(review.get("hidden")) or len(reporters) >= REPORTS_TO_HIDE})
     return {"success": True}
 
 

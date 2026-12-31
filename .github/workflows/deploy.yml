@@ -77,7 +77,7 @@ jobs:
         run: |
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" \
-            npx --yes firebase-tools deploy --only hosting --non-interactive
+            npx --yes firebase-tools@16.0.1 deploy --only hosting --non-interactive
           rm -f "$RUNNER_TEMP/sa.json"
 
   preview:
@@ -118,7 +118,7 @@ jobs:
         run: |
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" \
-            npx --yes firebase-tools hosting:channel:deploy "$CHANNEL" --expires 7d --non-interactive \
+            npx --yes firebase-tools@16.0.1 hosting:channel:deploy "$CHANNEL" --expires 7d --non-interactive \
             | tee "$RUNNER_TEMP/deploy.log"
           rm -f "$RUNNER_TEMP/sa.json"
           { echo "### Preview"; grep -Eo 'https://[^ ]+\.web\.app' "$RUNNER_TEMP/deploy.log" | tail -1; } >> "$GITHUB_STEP_SUMMARY"
