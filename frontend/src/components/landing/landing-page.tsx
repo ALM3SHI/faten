@@ -1,29 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import {
-  CalendarDays,
-  ChevronDown,
-  FileText,
-  GraduationCap,
-  Library,
-  Lock,
-  ShieldCheck,
-  Smartphone,
-  Timer,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { LogoMark } from "@/components/logo";
 import { buttonClass } from "@/components/ds/button";
 import { useAuth } from "@/components/auth-provider";
+import { Care, More, Sources } from "@/components/landing/after";
 import { Closing } from "@/components/landing/closing";
 import { Road, skyButton, type Hour } from "@/components/landing/road";
 import road from "@/components/landing/road.module.css";
 import { Rooms, TidyButton, useTidy } from "@/components/landing/rooms";
 import { ChatScreen, LessonScreen, MapScreen, RecordScreen, TodayScreen, WeekScreen } from "@/components/landing/screens";
-import { LANDING_FAQ, LANDING_STATS } from "@/lib/landing-content";
+import { LANDING_FAQ } from "@/lib/landing-content";
 
 /** What students ask, and the app's screen that answers it: one for each room of the building. */
 const DAY: Hour[] = [
@@ -83,36 +72,10 @@ const DAY: Hour[] = [
   },
 ];
 
-const MORE: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Library, title: "صفحة لكل مادة", text: "محاضراتها واختباراتها وغيابها وجلساتها، وأثر درجتها على معدلك." },
-  { icon: GraduationCap, title: "المرشد الأكاديمي", text: "مواد الفصل القادم ومخاطر الخطة وسيناريوهات التخرج، محسوبة من خطة تخصصك الرسمية." },
-  { icon: CalendarDays, title: "التقويم الجامعي 1448هـ", text: "الانسحاب والاعتذار والاختبارات، مع عدّ تنازلي للموعد القادم." },
-  { icon: Users, title: "تقييمات المواد", text: "آراء ونصائح من طلاب المادة كما في سجلّاتهم، بدون أسماء." },
-  { icon: Timer, title: "مؤقت التركيز", text: "جلسات بومودورو مرتبطة بخطتك، ويُحسب إنجازك تلقائيًا." },
-  { icon: Smartphone, title: "تطبيق على جوالك", text: "أضف فطن إلى الشاشة الرئيسية وافتحه مثل أي تطبيق." },
-];
-
 const STEPS = [
   { title: "أنشئ حسابك", text: "بالبريد الإلكتروني أو حساب Google، خلال دقيقة." },
   { title: "ارفع سجلك وجدولك", text: "ملفا PDF من بوابة الجامعة، ويقرؤهما فطن تلقائيًا." },
   { title: "اسأل", text: "عن معدلك، أو موعد الانسحاب، أو أي نظام في الجامعة." },
-];
-
-const SOURCES = [
-  "لائحة الدراسة والاختبارات",
-  "قواعد حقوق الطلبة",
-  "قواعد السلوك والانضباط الطلابي",
-  "الدليل الإجرائي لسير الاختبارات",
-  "لائحة الدراسات العليا",
-  "دليل التدريب التعاوني",
-  "لائحة صناديق الطلبة",
-  "نظام الجامعات",
-];
-
-const TRUST = [
-  { icon: ShieldCheck, text: "لا نبيع بياناتك ولا نشاركها للإعلانات" },
-  { icon: Lock, text: "لا نطلب كلمة مرور بوابة الجامعة" },
-  { icon: FileText, text: "كل حكم نظامي معه مصدره" },
 ];
 
 function Hero({ href, signedIn }: { href: string; signedIn: boolean }) {
@@ -154,91 +117,9 @@ export function LandingPage() {
       <main id="main">
         <Road hours={DAY} hero={<Hero href={startHref} signedIn={!!user} />} />
 
-        {/* ── Numbers counted from the product itself ── */}
-        <section aria-label="فطن بالأرقام" className="border-b border-line bg-surface">
-          <div className="container mx-auto max-w-6xl px-5 py-14">
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4">
-              {LANDING_STATS.map((s) => (
-                <div key={s.label}>
-                  <dt className="sr-only">{s.label}</dt>
-                  <dd>
-                    <span className="nums block w-fit text-figure font-extrabold text-info-ink" dir="ltr">{s.value}</span>
-                    <span className="mt-2 block font-bold" aria-hidden>{s.label}</span>
-                    <span className="mt-1 block text-small text-ink-muted">{s.hint}</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <ul className="mt-10 flex flex-wrap gap-x-8 gap-y-3 border-t border-line pt-6 text-small font-semibold text-ink-muted">
-              {TRUST.map(({ icon: Icon, text }) => (
-                <li key={text} className="inline-flex items-center gap-2">
-                  <Icon className="size-4 text-info-ink" aria-hidden />
-                  {text}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* ── And more ── */}
-        <section id="features" className="border-t border-line bg-surface scroll-mt-16">
-          <div className="container mx-auto max-w-6xl px-4 py-16 md:py-20">
-            <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
-              <div id="tour" className="scroll-mt-20">
-                <div className="overflow-hidden rounded-dialog border border-line bg-black shadow-dialog">
-                  <video
-                    className="block aspect-video w-full"
-                    controls
-                    muted
-                    playsInline
-                    preload="none"
-                    poster="/landing/dashboard-dark.webp"
-                    aria-label="جولة مصوّرة قصيرة في فطن، بدون صوت"
-                  >
-                    <source src="/landing/demo.webm" type="video/webm" />
-                    متصفحك لا يشغّل هذا المقطع. الشاشات في الأعلى تعمل وتقدر تجرّبها.
-                  </video>
-                </div>
-                <p className="mt-3 text-small text-ink-muted">جولة سريعة من الموقع نفسه بحساب تجريبي، بدون صوت.</p>
-              </div>
-              <div>
-                <h2 className="mb-6 text-scene font-extrabold">وأكثر</h2>
-                <ul className="grid gap-x-8 gap-y-8 sm:grid-cols-2">
-                  {MORE.map(({ icon: Icon, title, text }) => (
-                    <li key={title} className="flex gap-4">
-                      <Icon className="mt-0.5 size-6 shrink-0 text-info-ink" strokeWidth={1.8} aria-hidden />
-                      <div>
-                        <h3 className="text-subheading font-bold">{title}</h3>
-                        <p className="mt-1 text-small text-ink-muted">{text}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ── Sources ── */}
-        <section className="border-t border-line">
-          <div className="container mx-auto max-w-6xl px-4 py-16 md:py-20 grid gap-10 lg:grid-cols-[1fr_1.4fr] items-center">
-            <div>
-              <h2 className="mb-3 text-scene font-extrabold">مبني على المصادر الرسمية</h2>
-              <p className="text-ink-muted leading-relaxed">
-                إجابات الأنظمة مأخوذة من لوائح جامعة أم القرى وقواعدها التنفيذية وأدلتها المنشورة،
-                ويذكر فطن المادة التي اعتمد عليها حتى تتحقق بنفسك.
-              </p>
-            </div>
-            <ul className="flex flex-wrap gap-2">
-              {SOURCES.map((s) => (
-                <li key={s} className="rounded-control border border-line bg-surface px-3.5 py-2 text-small font-medium">
-                  {s}
-                </li>
-              ))}
-              <li className="px-3.5 py-2 text-small text-ink-muted">وغيرها…</li>
-            </ul>
-          </div>
-        </section>
+        <Care />
+        <More />
+        <Sources />
 
         {/* ── FAQ (mirrored as FAQPage structured data in app/page.tsx) ── */}
         <section id="faq" className="border-t border-line bg-surface scroll-mt-16">

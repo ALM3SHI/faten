@@ -9,7 +9,7 @@
  * Blue or desert, it is the same building (public/landing/campus and road):
  * the look brings its own picture and the places of the rooms in it.
  */
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { CalendarClock, CalendarDays, ChartNoAxesColumn, FileText, MapPin, Scale, Shuffle, Sparkles, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ds/button";
 import { FennecHome } from "@/components/fennec/home";
@@ -27,7 +27,10 @@ const THINGS: { id: string; icon: LucideIcon; text: string; name: string; at: [n
   { id: "record", icon: ChartNoAxesColumn, text: "A ولا B+؟", name: "المعدل", at: [84, -8], turn: -6 },
 ];
 /** How long the mess is looked at before فطن sees to it. */
-const LOOK = 2600;
+const LOOK = 3000;
+/** From one thing to the next, and until the last is in, milliseconds (rooms.module.css, `given`). */
+const EACH = 420;
+export const TIDY = "faten:tidy";
 
 export function useTidy() {
   const [tidy, setTidy] = useState(false);
@@ -35,7 +38,6 @@ export function useTidy() {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const t = setTimeout(() => {
       setTidy(true);
-      if (!still) feel("proud", { ms: 2200 });
     }, still ? 0 : LOOK);
     return () => clearTimeout(t);
   }, []);
@@ -49,7 +51,7 @@ export function TidyButton({ tidy, onChange, className }: { tidy: boolean; onCha
       className={className}
       onClick={() => {
         onChange(!tidy);
-        feel(tidy ? "worried" : "proud", { ms: 1800 });
+        if (tidy) feel("worried", { ms: 1800 });
       }}
     >
       {tidy ? <Shuffle className="size-4" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
@@ -59,8 +61,23 @@ export function TidyButton({ tidy, onChange, className }: { tidy: boolean; onCha
 }
 
 export function Rooms({ tidy }: { tidy: boolean }) {
+  const building = useRef<HTMLElement>(null);
+  // each thing goes by him: he is asked for, wherever he stands
+  useLayoutEffect(() => {
+    const el = building.current;
+    if (!tidy || !el) return;
+    const him = document.querySelector("[data-road] [data-companion] canvas")?.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    if (him?.width) {
+      el.style.setProperty("--fx", (((him.left + him.width / 2 - b.left) / b.width) * 100).toFixed(1));
+      el.style.setProperty("--fy", (((him.top + him.height * 0.42 - b.top) / b.width) * 100).toFixed(1));
+    }
+    window.dispatchEvent(new CustomEvent(TIDY, { detail: { count: THINGS.length, each: EACH } }));
+    const done = setTimeout(() => feel("proud", { ms: 2200 }), THINGS.length * EACH + 700);
+    return () => clearTimeout(done);
+  }, [tidy]);
   return (
-    <nav aria-label="أقسام فطن" className={cn(css.building, tidy && css.tidy)}>
+    <nav ref={building} aria-label="أقسام فطن" className={cn(css.building, tidy && css.tidy)}>
       <div className={css.picture} aria-hidden />
       {/* on a phone there is no ground beside the building: he keeps to its roof */}
       <div className={css.roof}>

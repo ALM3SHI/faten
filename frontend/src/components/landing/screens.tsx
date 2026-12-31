@@ -154,7 +154,7 @@ const STACK = {
 
 export function LessonScreen() {
   return (
-    <Screen title="هياكل البيانات: المكدس" note="من ملفك، صفحة 12">
+    <Screen title="المكدس" note="من ملفك، صفحة 12">
       <p className="mb-3 text-small text-ink-muted">المكدس مثل صحون فوق بعض: آخر صحن تحطه هو أول صحن تشيله.</p>
       <div className="rounded-card border border-line bg-surface-sunken p-3 [&_.min-h-24]:min-h-44" data-fennec="road-lesson">
         <StepsSim visual={STACK} />

@@ -19,6 +19,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button, buttonClass } from "@/components/ds/button";
 import { FennecHome } from "@/components/fennec/home";
+import { RoomFrame } from "@/components/landing/frame";
+import { Life } from "@/components/landing/life";
 import { cn } from "@/lib/utils";
 import css from "./road.module.css";
 
@@ -61,6 +63,7 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
   const world = useRef<HTMLDivElement>(null);
   const skies = useRef<HTMLDivElement>(null);
   const far = useRef<HTMLDivElement>(null);
+  const sky = useRef<HTMLDivElement>(null);
   const state = useRef<RoadState>({ at: 0, drift: 0, walking: false });
   const [here, setHere] = useState(0);
   // the pictures further on are asked for when he sets out
@@ -95,6 +98,8 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
       skies.current!.style.transform = at;
       far.current!.style.transform = `translate3d(${(px * 0.3).toFixed(1)}px, 0, 0)`;
       far.current!.style.setProperty("--night", Math.max(0, Math.min(1, (p - 3.6) / 1.2)).toFixed(3));
+      sky.current!.style.transform = `translate3d(${(px * 0.018).toFixed(1)}px, 0, 0)`;
+      sky.current!.style.opacity = (1 - 0.72 * Math.max(0, Math.min(1, (p - 3) / 1.4))).toFixed(3);
       return px;
     };
     /** The hour to be at, given how far the page is scrolled and where he is now. */
@@ -134,7 +139,7 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
         speed = 0;
         place(x);
         setHere(stop);
-      } else for (const l of [world, skies, far]) l.current!.style.transform = "";
+      } else for (const l of [world, skies, far, sky]) l.current!.removeAttribute("style");
       wake();
     };
     fit();
@@ -175,6 +180,9 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
             <div key={id} data-sky={id} />
           ))}
         </div>
+        <div ref={sky} className={css.sky}>
+          <Life />
+        </div>
         <div ref={far} className={css.far} aria-hidden />
 
         <div ref={world} className={css.world}>
@@ -193,12 +201,9 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
                   </Link>
                 </div>
                 <div className={css.art} aria-hidden />
-                <div className={css.room} data-ledge="roof">
-                  <div className={css.open}>{h.screen}</div>
-                  <div className={css.line}>
-                    <FennecHome from={0.06} to={0.5} className="top-0" />
-                  </div>
-                </div>
+                <RoomFrame className={css.room} home>
+                  {h.screen}
+                </RoomFrame>
                 <div className={css.sand} aria-hidden />
               </article>
             ))}
@@ -207,7 +212,7 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
 
         {/* his road: it stays while the world goes by under it */}
         <div className={css.ground}>
-          <FennecHome from={0.61} to={0.66} className="top-0" />
+          <FennecHome from={here ? 0.53 : 0.69} to={here ? 0.6 : 0.73} className="top-0" />
         </div>
         <nav aria-label="أقسام الصفحة" className={css.clock}>
           {hours.map((h, i) => (

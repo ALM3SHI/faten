@@ -13,6 +13,7 @@ import { FACE_OF } from "@/components/fennec/actor";
 import { useLook } from "@/lib/look";
 import { useFennec } from "@/store/fennecStore";
 import type { RoadState } from "./road";
+import { TIDY } from "./rooms";
 
 /** Where he may stand: roofs and the ground, never in front of what a screen shows. */
 const ON = "[data-ledge=roof], [data-fennec-home]";
@@ -105,6 +106,23 @@ export default function RoadGuide({ state }: { state: RefObject<RoadState> }) {
       const room = state.current.walking;
       w.show(hour.el, () => (room ? say(LINES[hour.id], 6500) : (hush = setTimeout(quiet, 4500))), ON);
     }, 150);
+    // the things of the opening: he takes each as it comes and throws it into its room
+    const throws: ReturnType<typeof setTimeout>[] = [];
+    const tidy = (e: Event) => {
+      const { count, each } = (e as CustomEvent<{ count: number; each: number }>).detail;
+      if (busy) quiet();
+      for (let i = 0; i < count; i++) {
+        throws.push(
+          setTimeout(() => {
+            if (!w.here || w.flying) return;
+            w.actor.dir = -1;
+            w.actor.face = "happy";
+            w.hop();
+          }, i * each + 260),
+        );
+      }
+    };
+    window.addEventListener(TIDY, tidy);
     // what the reader does on a screen shows on him
     const off = useFennec.subscribe((s, before) => {
       if (s.mood === before.mood || s.mood === "neutral") return;
@@ -116,6 +134,8 @@ export default function RoadGuide({ state }: { state: RefObject<RoadState> }) {
       clearTimeout(enter);
       clearTimeout(hush);
       off();
+      throws.forEach(clearTimeout);
+      window.removeEventListener(TIDY, tidy);
       w.stop();
       walker.current = null;
     };

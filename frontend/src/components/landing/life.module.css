@@ -1,0 +1,24 @@
+.life { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+.cloud { position: absolute; fill: var(--cloud, #fff); opacity: var(--cloudy, 0.7); mask: linear-gradient(#000 45%, rgb(0 0 0 / 0.25)); }
+/* over the building, never behind the words */
+.cloud:nth-child(1) { width: 14rem; top: 14%; left: 5%; }
+.cloud:nth-child(2) { width: 8rem; top: 25%; left: 24%; opacity: calc(var(--cloudy, 0.7) * 0.75); }
+.cloud:nth-child(3) { width: 10rem; top: 11%; left: 36%; opacity: calc(var(--cloudy, 0.7) * 0.6); }
+.birds { position: absolute; top: 21%; left: 26%; width: 6rem; }
+.bird { fill: none; stroke: var(--bird, #3a3a7c); stroke-width: 1.7; stroke-linecap: round; transform-box: fill-box; transform-origin: 50% 100%; }
+@media (max-width: 1023px) {
+  .cloud:nth-child(1) { width: 7rem; top: 46%; left: 4%; }
+  .cloud:nth-child(2) { display: none; }
+  .cloud:nth-child(3) { width: 6rem; top: 52%; left: 66%; }
+  .birds { top: 51%; left: 44%; width: 4rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cloud { animation: drift 95s linear infinite; }
+  .cloud:nth-child(2) { animation-duration: 130s; animation-delay: -40s; }
+  .cloud:nth-child(3) { animation-duration: 115s; animation-delay: -70s; }
+  .birds { animation: pass 46s linear infinite; }
+  .bird { animation: flap 0.85s ease-in-out infinite alternate; }
+}
+@keyframes drift { 0% { transform: translateX(0); } 50% { transform: translateX(5vw); } 100% { transform: translateX(0); } }
+@keyframes pass { 0% { transform: translate(-40vw, 4vh); } 100% { transform: translate(85vw, -9vh); } }
+@keyframes flap { from { transform: scaleY(1); } to { transform: scaleY(0.25); } }

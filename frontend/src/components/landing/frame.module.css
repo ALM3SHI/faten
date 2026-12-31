@@ -1,0 +1,32 @@
+/* The front is one picture cut in nine: the corners keep their plant and lamp,
+   the sides grow. --t --s --b: how thick it is drawn; --air: how much of the
+   top is above the roof. */
+.room {
+  --k: 0.31; --front: url(/landing/campus/frame.webp); --cut: 269 226 32 227; --t: 269; --s: 226; --b: 32; --over: 167; --repeat: stretch;
+  --inside: linear-gradient(#2f3166, #494c84); --lamp-x: calc(100% - 126px * var(--k)); --lamp-y: calc(110px * var(--k)); --light: 255 226 170;
+  position: relative; padding: calc(var(--t) * var(--k) * 1px) calc(var(--s) * var(--k) * 1px) calc(var(--b) * var(--k) * 1px);
+}
+:global([data-look="desert"]) .room {
+  --k: 0.34; --front: url(/landing/road/frame.webp); --cut: 194 199 33 199; --t: 194; --s: 199; --b: 33; --over: 69; --repeat: round stretch;
+  --inside: linear-gradient(#5d3c2a, #85593d); --lamp-x: calc(100% - 98px * var(--k)); --lamp-y: calc(42px * var(--k)); --light: 255 200 110;
+}
+.front { position: absolute; inset: 0; border: solid transparent; border-width: calc(var(--t) * var(--k) * 1px) calc(var(--s) * var(--k) * 1px) calc(var(--b) * var(--k) * 1px); border-image: var(--front) var(--cut) / 1 / 0 var(--repeat); filter: brightness(var(--dim, 1)); pointer-events: none; }
+.lamp { position: absolute; left: var(--lamp-x); top: var(--lamp-y); width: 9rem; height: 9rem; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, rgb(var(--light) / 0.75), rgb(var(--light) / 0.24) 30%, transparent 66%); opacity: var(--lamp, 0.5); pointer-events: none; }
+.roof { position: absolute; inset: calc(var(--over) * var(--k) * 1px) 0 0; pointer-events: none; }
+.home { position: absolute; inset: 0 0 auto; height: 0; }
+/* over the painted inner edge by a hair, so nothing shows between them */
+.open { position: relative; margin: -2px -2px 0; padding: 10px 10px 0; background: var(--inside); box-shadow: inset 0 14px 18px -10px rgb(10 8 40 / 0.5); }
+.open > * { border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: none; }
+
+@media (max-width: 640px) {
+  .room { --k: 0.17; }
+  :global([data-look="desert"]) .room { --k: 0.2; }
+  .open { padding: 7px 7px 0; }
+}
+@media (min-width: 1024px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+  .home { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lamp { will-change: transform; animation: burn 5.2s ease-in-out infinite; }
+}
+@keyframes burn { 0%, 100% { transform: scale(1); } 38% { transform: scale(1.08); } 52% { transform: scale(0.96); } 70% { transform: scale(1.05); } }
