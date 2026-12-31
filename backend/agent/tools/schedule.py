@@ -244,7 +244,7 @@ async def _complete_task(ctx: ToolContext, args: dict) -> dict:
         return {"success": False, "message": "لم يتم العثور على المهمة"}
 
     upsert_plan_current_sync(user_ref, updated)
-    return {"success": True, "message": "تم تحديد المهمة كمنجزة ✅"}
+    return {"success": True, "message": "تم تحديد المهمة كمنجزة"}
 
 
 async def _modify_study_session(ctx: ToolContext, args: dict) -> dict:
@@ -294,7 +294,7 @@ async def _modify_study_session(ctx: ToolContext, args: dict) -> dict:
     title = (modified_task or {}).get("title", "")
     return {
         "success": True,
-        "message": f"✏️ تم تعديل \"{title}\": {changes_str}",
+        "message": f"تم تعديل \"{title}\": {changes_str}",
         "modified_task": modified_task,
     }
 
@@ -507,7 +507,7 @@ async def _generate_semester_master_plan(ctx: ToolContext, args: dict) -> dict:
 
                 all_tasks.append({
                     "id": f"task_{timestamp}_{len(all_tasks)}",
-                    "title": f"🚨 مراجعة مكثفة: {pre_exam_subject}",
+                    "title": f"مراجعة مكثفة: {pre_exam_subject}",
                     "subject": pre_exam_subject,
                     "duration": exam_mins,
                     "date": date_str,
@@ -549,18 +549,18 @@ async def _generate_semester_master_plan(ctx: ToolContext, args: dict) -> dict:
                 # Notes with personality
                 notes_parts = []
                 if cw["is_weak"]:
-                    notes_parts.append("⚠️ مادة تحتاج تقوية")
+                    notes_parts.append("مادة تحتاج تقوية")
                 if diff == "hard":
-                    notes_parts.append(f"🎯 تركيز عميق {focus_mins} دقيقة + راحة {break_minutes} دق")
+                    notes_parts.append(f"تركيز عميق {focus_mins} دقيقة + راحة {break_minutes} دق")
                 if study_method:
-                    notes_parts.append(f"📚 أسلوب: {study_method}")
+                    notes_parts.append(f"أسلوب: {study_method}")
 
                 exam_dt_str = exam_dates.get(cw["name"])
                 if exam_dt_str:
                     try:
                         days_to = (datetime.fromisoformat(exam_dt_str) - day_date).days
                         if 0 < days_to <= 7:
-                            notes_parts.append(f"🚨 اختبار بعد {days_to} أيام!")
+                            notes_parts.append(f"اختبار بعد {days_to} أيام!")
                     except (ValueError, TypeError):
                         pass
 
@@ -581,7 +581,7 @@ async def _generate_semester_master_plan(ctx: ToolContext, args: dict) -> dict:
                 day_mins_remaining -= course_mins
 
     # ── 7. Save master plan to canonical plan/current (Phase 4C.3.2) ──
-    plan_title = "🎯 الخطة الفصلية الذكية"
+    plan_title = "الخطة الفصلية الذكية"
     plan = {
         "title": plan_title,
         "tasks": all_tasks,
@@ -611,19 +611,19 @@ async def _generate_semester_master_plan(ctx: ToolContext, args: dict) -> dict:
     weak_courses = [cw["name"] for cw in course_weights if cw["is_weak"]]
     hard_courses = [cw["name"] for cw in course_weights if cw["difficulty"] == "hard"]
 
-    summary = f"🎯 تم إنشاء خطة فصلية ذكية بـ {len(all_tasks)} جلسة عبر {total_weeks} أسبوع.\n"
-    summary += f"⏰ جلساتك في ال{'صباح' if peak_time == 'morning' else 'مساء' if peak_time == 'evening' else 'ليل'} — {daily_study_hours} ساعات/يوم.\n"
+    summary = f"تم إنشاء خطة فصلية ذكية بـ {len(all_tasks)} جلسة عبر {total_weeks} أسبوع.\n"
+    summary += f"جلساتك في ال{'صباح' if peak_time == 'morning' else 'مساء' if peak_time == 'evening' else 'ليل'} — {daily_study_hours} ساعات/يوم.\n"
 
     if weak_courses:
-        summary += f"⚠️ مواد ضعيفة (وقت مضاعف): {', '.join(weak_courses)}.\n"
+        summary += f"مواد ضعيفة (وقت مضاعف): {', '.join(weak_courses)}.\n"
     if hard_courses:
-        summary += f"📕 مواد صعبة (في وقت الذروة): {', '.join(hard_courses)}.\n"
+        summary += f"مواد صعبة (في وقت الذروة): {', '.join(hard_courses)}.\n"
     if stress in ("high", "critical"):
-        summary += "🛡️ تم إضافة أيام تحضيرية مخففة قبل الاختبارات.\n"
+        summary += "تم إضافة أيام تحضيرية مخففة قبل الاختبارات.\n"
     if speed == "slow":
-        summary += "🐢 جلسات أطول + استراحات أكثر لتناسب أسلوبك.\n"
+        summary += "جلسات أطول + استراحات أكثر لتناسب أسلوبك.\n"
     elif speed == "fast":
-        summary += "🏃 جلسات مركزة وسريعة لتناسب أسلوبك.\n"
+        summary += "جلسات مركزة وسريعة لتناسب أسلوبك.\n"
 
     return {
         "success": True,

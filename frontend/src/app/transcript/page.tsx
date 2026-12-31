@@ -15,7 +15,11 @@ import { RecordStatusNote } from "@/components/record-status-note";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { saveRecord } from "@/lib/record";
 import { safeNextPath } from "@/lib/routes";
-import { formatDay } from "@/lib/format-date";
+import { count as countNoun, formatDay } from "@/lib/format-date";
+import { FennecFigure } from "@/components/fennec/figure";
+import { PAGE } from "@/components/ds/page";
+import { Stage } from "@/components/look/stage";
+import { cn } from "@/lib/utils";
 
 // What the UI works with: the parsed transcript + optional AI analysis
 // that arrives moments later. `error` is for the local-parse failure
@@ -37,6 +41,13 @@ type UIState = (RecordView & {
   analysisQuotaHit?: boolean;
   isAnalyzing?: boolean;
 }) | { error: string } | null;
+
+/** The record as the university prints it: term after term, the latest first. */
+function byTerm<C extends { semester?: string }>(courses: C[]): { term: string; courses: C[] }[] {
+  const terms = new Map<string, C[]>();
+  for (const c of courses) terms.set(c.semester || "مكتملة", [...(terms.get(c.semester || "مكتملة") ?? []), c]);
+  return [...terms].map(([term, list]) => ({ term, courses: list })).reverse();
+}
 
 export default function TranscriptParserPage() {
   const [file, setFile] = useState<File | null>(null);
@@ -109,9 +120,9 @@ export default function TranscriptParserPage() {
       const isQuota =
         /429|resource_exhausted|rate.?limit|quota|too many requests/i.test(raw);
       const friendly = isQuota
-        ? "الخدمة تواجه ضغطاً حالياً، يرجى استخدام الإدخال اليدوي مؤقتاً."
+        ? "الخدمة مضغوطة الحين. تقدر تدخل موادك يدوياً لين تهدأ."
         : raw ||
-          "تعذّر الاتصال بمحرّك التحليل. تم استخراج البيانات بنجاح ويمكنك المتابعة.";
+          "قرينا سجلك، بس ما قدرنا نحلله الحين. كمّل عادي.";
       setParsedData((prev) =>
         prev && !("error" in prev)
           ? {
@@ -158,32 +169,25 @@ export default function TranscriptParserPage() {
   return (
     <div className="ds-page min-h-screen bg-canvas text-ink pb-20">
       <Navbar />
-      <div className="aurora">
-        <div className="aurora-blob blob-1 opacity-10" />
-        <div className="aurora-blob blob-2 opacity-10" />
-      </div>
-
-      <main className="container mx-auto pt-24 px-4 max-w-5xl">
-
-        <SectionTabs className="mb-6" />
-        <div className="flex items-center gap-4 mb-8">
-          <div>
-            <h1 className="text-title font-bold flex items-center gap-3">
-              السجل الأكاديمي
-            </h1>
-            <p className="text-ink-muted text-small">{isSaved
-                ? `سجلك محفوظ في حسابك${record.lastUpdated ? `، آخر تحديث ${formatDay(record.lastUpdated)}` : ""}. حدّثه إذا نزلت درجات جديدة.`
-                : "ارفع سجلك من البوابة الأكاديمية (PDF) ونستخرج منه موادك ودرجاتك تلقائياً."}
-            </p>
-          </div>
+      <main className={cn(PAGE, "space-y-6")}>
+        <div className="space-y-4">
+          <SectionTabs />
+          <Stage
+            art="transcript"
+            title="السجل الأكاديمي"
+            text={
+              isSaved
+                ? `سجلك محفوظ في حسابك${record.lastUpdated ? `، آخر تحديث ${formatDay(record.lastUpdated)}` : ""}.`
+                : "ارفع سجلك من البوابة الأكاديمية (PDF)، ونستخرج منه موادك ودرجاتك."
+            }
+          />
         </div>
 
         {!shown && !isParsing ? (
-          <Card className="border border-line bg-surface shadow-card border-dashed rounded-card p-12 text-center flex flex-col items-center gap-6 group hover:border-info-line transition-all cursor-pointer relative overflow-hidden" onClick={() => document.getElementById('file-upload')?.click()}
+          <Card data-fennec="upload-record" className="border border-line bg-surface shadow-card border-dashed rounded-card p-12 text-center flex flex-col items-center gap-6 group hover:border-info-line transition-all cursor-pointer relative overflow-hidden" onClick={() => document.getElementById('file-upload')?.click()}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files?.[0]); }}
           >
-            <div className="aurora-blob blob-1 opacity-5 scale-150 pointer-events-none" />
             <div className="w-24 h-24 rounded-card bg-info-soft flex items-center justify-center group-hover:scale-110 transition-transform">
               <Upload className="w-10 h-10 text-info-ink" />
             </div>
@@ -198,7 +202,7 @@ export default function TranscriptParserPage() {
               <div className="flex items-center gap-2 px-4 py-2 rounded-control bg-surface-sunken border border-line animate-in zoom-in-95">
                 <FileText className="w-4 h-4 text-info-ink" />
                 <span className="text-small font-medium">{file.name}</span>
-                <Button onClick={(e) => { e.stopPropagation(); void parseTranscript(); }} className="mr-4 rounded-control bg-brand hover:bg-brand-hover">تحليل الآن</Button>
+                <Button onClick={(e) => { e.stopPropagation(); void parseTranscript(); }} className="mr-4 rounded-control bg-brand hover:bg-brand-hover">اقرأ السجل</Button>
               </div>
             )}
             {saved && (
@@ -209,13 +213,10 @@ export default function TranscriptParserPage() {
           </Card>
         ) : isParsing ? (
           <div className="border border-line bg-surface shadow-card rounded-card p-20 text-center flex flex-col items-center gap-8">
-            <div className="relative">
-              <div className="w-24 h-24 rounded-full border-4 border-info-line border-t-brand animate-spin" />
-              <Sparkles className="w-8 h-8 text-info-ink absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse" />
-            </div>
+            <FennecFigure mood="think" />
             <div className="space-y-2">
-              <h2 className="text-heading font-bold">جاري التحليل الذكي...</h2>
-              <p className="text-ink-muted">نقوم الآن بقراءة وتدقيق بياناتك الأكاديمية بدقة عالية.</p>
+              <h2 className="text-heading font-bold">نقرأ سجلك…</h2>
+              <p className="text-ink-muted">نطلّع موادك وتقديراتك ومعدلك. لحظات.</p>
             </div>
           </div>
         ) : (
@@ -225,7 +226,7 @@ export default function TranscriptParserPage() {
               <Card className="p-6 border-danger-line bg-danger-soft text-danger-ink rounded-card flex items-center gap-4">
                 <AlertCircle className="w-8 h-8 shrink-0" />
                 <div>
-                  <h4 className="font-bold">فشل التحليل</h4>
+                  <h4 className="font-bold">ما قدرنا نقرأ الملف</h4>
                   <p className="text-small opacity-90">{shown.error}</p>
                 </div>
                 <Button onClick={() => startOver()} variant="outline" className="mr-auto rounded-control border-danger-line text-danger-ink">إعادة المحاولة</Button>
@@ -236,30 +237,30 @@ export default function TranscriptParserPage() {
             {shown && !("error" in shown) && (
               <>
                 <RecordStatusNote assessment={assessRecord(shown)} />
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div className="border border-line bg-surface shadow-card p-6 rounded-card">
-                    <div className="text-caption text-ink-muted uppercase font-bold mb-1">المعدل التراكمي</div>
-                    <div className="text-title font-bold text-info-ink">{shown.gpa?.toFixed(2) || "0.00"}</div>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                  <div className="rounded-card border border-line bg-surface p-4 shadow-card">
+                    <div className="text-small text-ink-muted">المعدل التراكمي</div>
+                    <div className="nums text-title font-extrabold text-ink">{shown.gpa?.toFixed(2) || "0.00"}</div>
                   </div>
-                  <div className="border border-line bg-surface shadow-card p-6 rounded-card">
-                    <div className="text-caption text-ink-muted uppercase font-bold mb-1">الساعات المكتسبة</div>
-                    <div className="text-title font-bold text-info-ink">{shown.earnedHours ?? "0"}</div>
+                  <div className="rounded-card border border-line bg-surface p-4 shadow-card">
+                    <div className="text-small text-ink-muted">الساعات المكتسبة</div>
+                    <div className="nums text-title font-extrabold text-ink">{shown.earnedHours ?? "0"}</div>
                   </div>
-                  <div className="border border-line bg-surface shadow-card p-6 rounded-card">
-                    <div className="text-caption text-ink-muted uppercase font-bold mb-1">{isSaved ? "مواد هذا الفصل" : "الساعات المعتمدة (المسجلة)"}</div>
-                    <div className="text-title font-bold text-ink">{isSaved ? shown.registeredCourses.length : (shown.attemptedHours ?? "---")}</div>
+                  <div className="rounded-card border border-line bg-surface p-4 shadow-card">
+                    <div className="text-small text-ink-muted">{isSaved ? "مواد هذا الفصل" : "الساعات المعتمدة (المسجلة)"}</div>
+                    <div className="nums text-title font-extrabold text-ink">{isSaved ? shown.registeredCourses.length : (shown.attemptedHours ?? "---")}</div>
                   </div>
-                  <div className="border border-line bg-surface shadow-card p-6 rounded-card">
-                    <div className="text-caption text-ink-muted uppercase font-bold mb-1">عدد المواد</div>
-                    <div className="text-title font-bold text-success-ink">{shown.completedCourses?.length || 0}</div>
+                  <div className="rounded-card border border-line bg-surface p-4 shadow-card">
+                    <div className="text-small text-ink-muted">عدد المواد</div>
+                    <div className="nums text-title font-extrabold text-ink">{shown.completedCourses?.length || 0}</div>
                   </div>
                 </div>
 
-                <div className="grid md:grid-cols-2 gap-6">
-                  <Card className="border shadow-card p-8 rounded-card border-info-line bg-info-soft">
+                <div className={cn("grid gap-4", shown.analysis && "md:grid-cols-2")}>
+                  <Card className="rounded-card border border-info-line bg-info-soft p-5 shadow-none sm:p-6">
                     <h3 className="text-heading font-bold mb-4 flex items-center gap-2">
                       <Sparkles className="w-5 h-5 text-info-ink" />
-                      التحليل الذكي للسجل
+                      وش يقول سجلك؟
                       {shown.isAnalyzing && (
                         <Loader2 className="w-4 h-4 text-info-ink animate-spin mr-auto" />
                       )}
@@ -267,7 +268,7 @@ export default function TranscriptParserPage() {
 
                     {shown.isAnalyzing ? (
                       <p className="text-small text-ink-muted leading-relaxed">
-                        جاري إعداد التحليل الأكاديمي... ({shown.completedCourses.length} مادة تم استخراجها بدقة 100%).
+                        نشوف نقاط قوتك واللي يحتاج تركيز…
                       </p>
                     ) : shown.analysisError ? (
                       <div className="space-y-3">
@@ -291,7 +292,7 @@ export default function TranscriptParserPage() {
                             className="rounded-control border border-line bg-surface shadow-card border-warning-line text-warning-ink hover:bg-warning-soft gap-2"
                           >
                             <ArrowLeft className="w-4 h-4" />
-                            متابعة بالإدخال اليدوي
+                            كمّل يدوياً
                           </Button>
                         )}
                       </div>
@@ -303,7 +304,7 @@ export default function TranscriptParserPage() {
                     ) : (
                       <div className="space-y-4">
                         <div className="space-y-2">
-                          <span className="text-caption font-bold text-info-ink">💪 نقاط القوة:</span>
+                          <span className="text-caption font-bold text-info-ink">نقاط قوتك</span>
                           <div className="flex flex-wrap gap-2">
                             {shown.analysis?.strengths?.map((s, i) => (
                               <Badge key={`strength-${i}`} variant="outline" className="bg-success-soft text-success-ink border-success-line">{s}</Badge>
@@ -311,7 +312,7 @@ export default function TranscriptParserPage() {
                           </div>
                         </div>
                         <div className="space-y-2">
-                          <span className="text-caption font-bold text-danger-ink">⚠️ تحتاج تركيز:</span>
+                          <span className="text-caption font-bold text-danger-ink">يحتاج تركيز</span>
                           <div className="flex flex-wrap gap-2">
                             {shown.analysis?.needs_focus?.map((w, i) => (
                               <Badge key={`focus-${i}`} variant="outline" className="bg-danger-soft text-danger-ink border-danger-line">{w}</Badge>
@@ -322,16 +323,17 @@ export default function TranscriptParserPage() {
                     )}
                   </Card>
 
-                  <Card className="border border-line bg-surface shadow-card p-8 rounded-card">
+                  {shown.analysis && (
+                  <Card className="rounded-card border border-line bg-surface p-5 shadow-none sm:p-6">
                     <h3 className="text-heading font-bold mb-4 flex items-center gap-2">
                       <CheckCircle2 className="w-5 h-5 text-success-ink" />
-                      توصيات الأكاديمي
+                      توصيات لك
                       {shown.isAnalyzing && (
                         <Loader2 className="w-4 h-4 text-success-ink animate-spin mr-auto" />
                       )}
                     </h3>
                     {shown.isAnalyzing ? (
-                      <p className="text-small text-ink-muted">جاري إعداد التوصيات...</p>
+                      <p className="text-small text-ink-muted">نجهّز التوصيات…</p>
                     ) : shown.analysisError ? (
                       <p className="text-small text-danger-ink">—</p>
                     ) : !shown.analysis ? (
@@ -347,16 +349,20 @@ export default function TranscriptParserPage() {
                       </ul>
                     )}
                   </Card>
+                  )}
                 </div>
 
                 <Card className="border border-line bg-surface shadow-card rounded-card overflow-hidden">
-                  <div className="p-8 border-b border-line flex items-center justify-between bg-surface-sunken">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 pb-4 sm:px-8">
                     <h3 className="font-bold flex items-center gap-2">
                       <BarChart3 className="w-5 h-5 text-info-ink" />
-                      {isSaved ? "موادك المكتملة" : "المواد المكتشفة"}
-                      <Badge variant="outline" className="bg-success-soft text-success-ink border-success-line mr-2">
-                        دقة {shown.confidence}%
-                      </Badge>
+                      {isSaved ? "موادك المكتملة" : "المواد اللي لقيناها"}
+                      {/* how sure the reading is matters while the student checks it */}
+                      {!isSaved && (
+                        <Badge variant="outline" className="mr-2 border-success-line bg-success-soft text-success-ink">
+                          دقة القراءة {shown.confidence}%
+                        </Badge>
+                      )}
                     </h3>
                     <div className="flex gap-2">
                       {isSaved ? (
@@ -369,35 +375,33 @@ export default function TranscriptParserPage() {
                       )}
                     </div>
                   </div>
-                  <div className="p-8">
-                    <div className="space-y-3">
-                      {/* A retaken course appears once per attempt (same code, other term):
-                          the key needs the position, not only the code. */}
-                      {shown.completedCourses.slice(0, 10).map((c, i) => (
-                        <div key={`${c.code}-${c.semester ?? ""}-${i}`} className="flex items-center justify-between p-4 rounded-card bg-surface-sunken border border-line">
-                          <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 rounded-control bg-surface-sunken flex items-center justify-center font-bold text-caption">
-                              {c.code}
-                            </div>
-                            <div>
-                              <h4 className="text-small font-bold">{c.nameAr || c.nameEn || c.name}</h4>
-                              <p className="text-caption text-ink-muted">{c.semester || "مكتملة"}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-6">
-                            <div className="text-center">
-                              <div className="text-caption text-ink-muted font-bold">الساعات</div>
-                              <div className="text-caption font-bold">{c.creditHours}</div>
-                            </div>
-                            <div className="w-10 h-10 rounded-control bg-info-soft border border-info-line flex items-center justify-center text-info-ink font-bold">
-                              {c.grade || "—"}
-                            </div>
-                          </div>
-                        </div>
+                  <div className="px-5 py-2 sm:px-8">
+                    <div className="space-y-8">
+                      {byTerm(shown.completedCourses).map(({ term, courses }) => (
+                        <section key={term} aria-label={term}>
+                          <h4 className="mb-3 flex items-baseline justify-between gap-3">
+                            <span className="font-bold">{term}</span>
+                            <span className="text-caption text-ink-muted">{countNoun(courses.length, "مادة", "مواد", "مادتان")}</span>
+                          </h4>
+                          <ul className="divide-y divide-line rounded-card border border-line">
+                            {/* A retaken course appears once per attempt (same code, other
+                                term): the key needs the position, not only the code. */}
+                            {courses.map((c, i) => (
+                              <li key={`${c.code}-${i}`} className="flex items-center gap-3 px-4 py-3">
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-small font-bold">{c.nameAr || c.nameEn || c.name}</p>
+                                  <p className="text-caption text-ink-muted">
+                                    <span dir="ltr">{c.code}</span> · {countNoun(c.creditHours, "ساعة", "ساعات", "ساعتان")}
+                                  </p>
+                                </div>
+                                <span dir="ltr" className="flex size-10 shrink-0 items-center justify-center rounded-control bg-info-soft font-bold text-info-ink">
+                                  {c.grade || "—"}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
                       ))}
-                      {shown.completedCourses.length > 10 && (
-                        <p className="text-center text-caption text-ink-muted pt-4">+ {shown.completedCourses.length - 10} مواد أخرى تم تحليلها بنجاح</p>
-                      )}
                     </div>
                   </div>
                 </Card>

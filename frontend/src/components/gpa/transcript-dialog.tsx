@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { extractYearKey } from "@/lib/transcript-utils";
 import { gradeToneClass, MUTED_GRADE_TONE } from "@/lib/grade-scale";
 import type { EnrichedCourse } from "@/store/transcriptStore";
+import { count } from "@/lib/format-date";
 
 function shortSemesterLabel(semester: string): string {
   const yearMatch = semester.match(/\d{4}/);
@@ -45,7 +46,7 @@ function SemesterBentoCard({
         <div className="min-w-0">
           <h4 className="text-small font-bold truncate">{label}</h4>
           <p className="text-caption text-ink-muted font-mono mt-0.5">
-            {items.length} مادة • {termHours} ساعة
+            {count(items.length, "مادة", "مواد", "مادتين")}، {count(termHours, "ساعة", "ساعات", "ساعتين")}
           </p>
         </div>
         <div className="text-left shrink-0">
@@ -151,7 +152,7 @@ export function TranscriptDialog({
                   عرض السجل الأكاديمي التفصيلي
                 </span>
                 <span className="block text-caption text-ink-muted mt-0.5">
-                  {semesters.length} فصل دراسي مكتمل • {historicalHours} ساعة معتمدة
+                  {count(semesters.length, "فصل", "فصول", "فصلين")}، {count(historicalHours, "ساعة", "ساعات", "ساعتين")}
                 </span>
               </span>
             </span>

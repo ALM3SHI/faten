@@ -19,7 +19,7 @@ export function RisksPanel({ run }: { run: AdvisorRun }) {
           المخاطر
         </h3>
         {run.risks.length === 0 ? (
-          <p className="text-small text-ink-muted">لا توجد مؤشرات خطر في بياناتك الحالية.</p>
+          <p className="text-small text-ink-muted">ما فيه شي يقلق في بياناتك الحين.</p>
         ) : (
           <ul className="space-y-2">
             {run.risks.map((r) => (

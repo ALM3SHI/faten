@@ -20,7 +20,7 @@ const WEAK_PASSWORDS = new Set([
 ]);
 
 export const SIGNUP_MESSAGES = {
-  invalidEmail: "يرجى إدخال بريد إلكتروني صالح.",
+  invalidEmail: "اكتب بريد إلكتروني صحيح.",
   passwordMismatch: "كلمات المرور غير متطابقة",
   passwordTooShort: "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.",
   passwordNoUppercase:

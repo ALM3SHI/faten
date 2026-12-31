@@ -116,8 +116,8 @@ async def daily_notifications_cron():
                     if 0 < days <= 3:
                         days_word = "يوم" if days == 1 else "أيام"
                         user_ref.collection("notifications").add({
-                            "title": f"⏰ تنبيه اختبار: {near_exam.get('subject', '')}",
-                            "message": f"بقي {days} {days_word} على اختبار {near_exam.get('subject', '')}. وقت المذاكرة! 📚",
+                            "title": f"تنبيه اختبار: {near_exam.get('subject', '')}",
+                            "message": f"بقي {days} {days_word} على اختبار {near_exam.get('subject', '')}. وقت المذاكرة!",
                             "type": "reminder",
                             "read": False,
                             "createdAt": datetime.now(timezone.utc).isoformat(),

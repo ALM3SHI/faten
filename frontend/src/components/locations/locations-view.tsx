@@ -22,6 +22,8 @@ import {
 import { NavEngine, type PathResult } from "@/lib/navEngine";
 import { GROUP_ORDER, GroupedList, SearchResults } from "@/components/locations/room-list";
 import { SelectedRoomCard, ActiveRoutePanel, PickStart } from "@/components/locations/route-panels";
+import { FennecHome } from "@/components/fennec/home";
+import { cn } from "@/lib/utils";
 
 // ── Page ──────────────────────────────────────────────────────────────
 
@@ -105,6 +107,9 @@ export function LocationsContent() {
     setMode("pickStart");
   };
 
+  /** A timetable room this plan does not hold (another building or floor). */
+  const unknownRoom = searchParams.get("room");
+
   // ── URL ?target= deep-link → auto-select + auto-route ────────────
   useEffect(() => {
     const target = searchParams.get("target");
@@ -144,7 +149,7 @@ export function LocationsContent() {
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
     console.log(
-      `📍 إحداثيات المدخل: X: ${x.toFixed(2)}, Y: ${y.toFixed(2)}`
+      `إحداثيات المدخل: X: ${x.toFixed(2)}, Y: ${y.toFixed(2)}`
     );
   };
 
@@ -214,14 +219,13 @@ export function LocationsContent() {
 
   // Stats now come straight off the engine — distanceMeters /
   // estimatedTime are computed inside _buildResult using the legacy
-  // METERS_PER_UNIT (1.2) and WALK_SPEED_MPS (1.2). steps = number
-  // of nav graph hops in the result.
+  // METERS_PER_UNIT (1.2) and WALK_SPEED_MPS (1.2). A step is about 0.75 m.
   const routeStats = useMemo(() => {
     if (!navRoute) return null;
     return {
       meters: navRoute.distanceMeters,
       time: navRoute.estimatedTime,
-      steps: navRoute.points.length,
+      steps: Math.round(navRoute.distanceMeters / 0.75),
     };
   }, [navRoute]);
 
@@ -230,10 +234,10 @@ export function LocationsContent() {
     <div className="h-[calc(100dvh-var(--bottom-nav-h))] ds-page flex flex-col bg-canvas text-ink overflow-hidden">
       <Navbar />
 
-      <main className="flex-1 flex flex-col md:flex-row pt-16 min-h-0">
+      <main className="flex-1 flex flex-col-reverse md:flex-row pt-16 min-h-0">
         {/* ── Sidebar ─────────────────────────────────────────────── */}
         <aside
-          className="w-full md:w-[380px] bg-surface text-ink border-l border-line flex flex-col gap-4 relative z-30 shadow-card min-h-0"
+          className="relative z-30 flex min-h-0 w-full flex-1 flex-col gap-4 border-line bg-surface text-ink shadow-card max-md:rounded-t-dialog md:w-[380px] md:flex-none md:border-l"
           dir="rtl"
         >
           {/* Header — sticky title */}
@@ -248,7 +252,7 @@ export function LocationsContent() {
               owns the full sidebar width. */}
           {mode === "browse" && !selectedRoom && !navRoute && (
             <div className="px-6 sticky top-0 shrink-0 z-10 bg-transparent">
-              <div className="relative">
+              <div data-fennec="map-search" className="relative">
                 <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
                 <Input
                   value={searchQuery}
@@ -274,6 +278,11 @@ export function LocationsContent() {
               sidebar always presents ONE focused view, never a stack
               of cards on top of a long list. */}
           <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-6 space-y-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-surface-sunken [&::-webkit-scrollbar-thumb]:rounded-full">
+            {unknownRoom && !selectedRoom && mode !== "pickStart" && (
+              <p role="status" className="rounded-card border border-info-line bg-info-soft p-4 text-small text-ink">
+                قاعة <b dir="ltr">{unknownRoom}</b> مو على خريطتنا للحين. اللي عندنا الدور الأرضي لمبنى واحد.
+              </p>
+            )}
             {mode === "pickStart" ? (
               // 1. Start-picker takes over the whole body.
               <PickStart
@@ -366,12 +375,8 @@ export function LocationsContent() {
         </aside>
 
         {/* ── Map ────────────────────────────────────────────────── */}
-        <div className="flex-1 relative bg-surface-sunken min-h-0">
-          <div className="absolute inset-0 pointer-events-none opacity-30">
-            <div className="aurora-blob w-[1000px] h-[1000px] -top-96 -right-96 bg-info-soft blur-[180px]" />
-            <div className="aurora-blob w-[800px] h-[800px] -bottom-64 -left-64 bg-info-soft blur-[180px]" />
-          </div>
-
+        {/* on a phone the plan is on top, and most of the screen while a route is on it */}
+        <div className={cn("relative min-h-0 bg-surface-sunken md:h-auto md:flex-1", navRoute ? "h-[56%]" : "h-[42%]")}>
           <IndoorMap
             ref={mapRef}
             selectedRoomId={selectedRoom?.id ?? null}
@@ -381,10 +386,12 @@ export function LocationsContent() {
             onRoomClick={selectRoom}
             onMapClick={handleMapClick}
           />
+          {/* he waits on the edge of the panel, then leads the way himself */}
+          {!navRoute && <FennecHome from={0.4} to={0.86} />}
 
 
           {/* Zoom controls */}
-          <div className="absolute bottom-6 right-6 z-10 flex flex-col gap-2">
+          <div className="absolute bottom-4 left-4 z-10 flex flex-col gap-2 md:bottom-6 md:left-6">
             <Button
               size="icon"
               variant="outline"

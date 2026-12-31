@@ -84,5 +84,5 @@ def assess(profile: StudentProfile, catalog: Catalog, cur: Curriculum, aud: Degr
             "earned_hours": earned, "plan_hours": plan, "reasons": reasons}
 
 
-GRADUATE_MESSAGE = ("يبدو أنك أكملت متطلبات التخرج — مبروك 🎓. لذلك لا يقترح المرشد مقررات ولا مسار تخرج. "
+GRADUATE_MESSAGE = ("يبدو أنك أكملت متطلبات التخرج — مبروك. لذلك لا يقترح المرشد مقررات ولا مسار تخرج. "
                     "إن لم تكن تخرجت فعلاً (مثلاً باقٍ مقرر أو تحويل لم يُحتسب) راجع القسم أو نظام التسجيل.")

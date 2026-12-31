@@ -22,7 +22,7 @@ export function BrowserReports({ errors = [], csp = [] }: { errors?: AdminOvervi
           أخطاء في متصفحات الطلاب
         </h2>
         {errors.length === 0 ? (
-          <p className="text-small text-ink-muted">ما وصلنا أي خطأ من المتصفحات. 🎉</p>
+          <p className="text-small text-ink-muted">ما وصلنا أي خطأ من المتصفحات.</p>
         ) : (
           <ul className="space-y-3">
             {errors.map((e) => (

@@ -4,19 +4,23 @@ import { cn } from "@/lib/utils";
 
 /**
  * Design system v2 button. One primary action per screen; everything else is
- * secondary or quiet. The default size is a 44px touch target.
+ * secondary or quiet. The default size is a 44px touch target. Primary and
+ * secondary ones are keys: they stand on an edge and go down when pressed.
  */
-export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "bare";
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "picture" | "pictureQuiet" | "bare";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-control border font-semibold whitespace-nowrap select-none motion-fast transition-colors focus-ring disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: "border-transparent bg-brand text-on-brand hover:bg-brand-hover",
-  secondary: "border-line-strong bg-surface text-ink hover:bg-surface-sunken",
+  primary: "key border-transparent bg-brand text-on-brand hover:bg-brand-hover",
+  secondary: "key border-line-strong bg-surface text-ink hover:bg-surface-sunken",
   quiet: "border-transparent bg-transparent text-ink hover:bg-surface-sunken",
   danger: "border-danger-line bg-danger-soft text-danger-ink hover:border-danger-ink",
+  // over a painting, which is the same by day and by night: so are they
+  picture: "key border-transparent bg-white text-[#2a2466] hover:bg-white/90",
+  pictureQuiet: "border-white/40 bg-transparent text-white hover:bg-white/15",
   bare: "",
 };
 

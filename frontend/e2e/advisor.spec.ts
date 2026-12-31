@@ -14,6 +14,7 @@ test("advisor: set goals, get a grounded plan, compare paths, check a schedule",
   await expect(page.getByText("شرط التخرج")).toBeVisible();
   await expect(page.getByText("علوم الحاسب الآلي").first()).toBeVisible();
 
+  await page.getByRole("tab", { name: "الفصل القادم" }).click();
   // Next term: the failed gatekeeper course comes first, with its reasons.
   await expect(page.getByRole("heading", { name: /سجّل في الفصل الثاني 1448/ })).toBeVisible();
   const first = page.getByRole("listitem").filter({ hasText: "CS1701" }).first();

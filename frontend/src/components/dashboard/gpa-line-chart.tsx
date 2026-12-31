@@ -8,13 +8,18 @@ export function GpaLineChart({
 }: {
   series: { semester: string; cumulativeGpa: number; semesterGpa: number }[];
 }) {
+  // the numbers sit close together near the top of the scale: show the part of
+  // it they move in, with its values written, so a change can be seen
+  const low = Math.min(...series.flatMap((p) => [p.cumulativeGpa, p.semesterGpa]).filter(Number.isFinite));
+  const floor = Number.isFinite(low) ? Math.max(0, Math.min(3, Math.floor(low * 2 - 0.5) / 2)) : 0;
+  const ticks = Array.from({ length: Math.round((4 - floor) * 2) + 1 }, (_, i) => floor + i / 2);
   return (
-    <ResponsiveContainer width="100%" height={280}>
-      <LineChart data={series} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+    <ResponsiveContainer width="100%" height={240}>
+      <LineChart data={series} margin={{ top: 10, right: 10, left: 0, bottom: 8 }}>
         <defs>
           <linearGradient id="gpaGlow" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="hsl(245, 78%, 62%)" />
-            <stop offset="100%" stopColor="hsl(187, 80%, 48%)" />
+            <stop offset="0%" stopColor="var(--chart-1)" />
+            <stop offset="100%" stopColor="var(--chart-2)" />
           </linearGradient>
           <filter id="gpaGlowFilter" x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="3" result="b" />
@@ -26,7 +31,7 @@ export function GpaLineChart({
         </defs>
         <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
         <XAxis dataKey="semester" hide />
-        <YAxis domain={[0, 4]} hide />
+        <YAxis domain={[floor, 4]} ticks={ticks} width={34} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toFixed(1)} tick={{ fontSize: 12, fill: "var(--muted-text)" }} />
         <Tooltip
           cursor={{
             stroke: "color-mix(in oklab, var(--foreground) 15%, transparent)",
@@ -67,11 +72,11 @@ export function GpaLineChart({
           stroke="url(#gpaGlow)"
           strokeWidth={3}
           filter="url(#gpaGlowFilter)"
-          dot={{ r: 4, fill: "hsl(245, 78%, 62%)", strokeWidth: 0 }}
+          dot={{ r: 4, fill: "var(--chart-1)", strokeWidth: 0 }}
           activeDot={{
             r: 6,
             fill: "var(--background)",
-            stroke: "hsl(245, 78%, 62%)",
+            stroke: "var(--chart-1)",
             strokeWidth: 2,
           }}
         />

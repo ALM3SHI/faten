@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import Link from "next/link";
 import { Button } from "@/components/ds/button";
 import { linkPageRefs, slideFromHref } from "@/lib/tutor";
+import { withoutEmoji } from "@/lib/plain";
 
 /**
  * BotMarkdown
@@ -171,7 +172,7 @@ export function BotMarkdown({ content, onSlide }: { content: string; onSlide?: (
           },
         }}
       >
-        {onSlide ? linkPageRefs(content) : content}
+        {onSlide ? linkPageRefs(withoutEmoji(content)) : withoutEmoji(content)}
       </ReactMarkdown>
     </div>
   );

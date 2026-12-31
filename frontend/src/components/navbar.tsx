@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { isActivePath, normalizePath } from "@/lib/routes";
 import { NO_APP_NAV, sectionFor } from "@/lib/nav";
 import { useSectionLinks } from "@/components/nav-sections";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ds/button";
 import { Menu, Search, X } from "lucide-react";
 import { useCommandPalette } from "@/components/command-palette-host";
 import { useEffect, useState } from "react";
@@ -84,7 +84,7 @@ export function Navbar() {
                           : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                       )}
                     >
-                      <item.Icon className="w-4 h-4" aria-hidden />
+                      <item.Icon className="size-6" />
                       {item.label}
                     </Link>
                   </li>
@@ -96,9 +96,8 @@ export function Navbar() {
           <div className="flex items-center gap-2">
             {user && (
               <Button
-                variant="ghost"
-                size="icon"
-                className="rounded-full"
+                variant="quiet"
+                className="size-11 rounded-full px-0 [&_svg]:size-5"
                 onClick={() => openPalette(true)}
                 aria-label="ابحث أو انتقل"
                 aria-keyshortcuts="Control+K"
@@ -119,18 +118,15 @@ export function Navbar() {
                 active={["/profile", "/locations", "/community", "/admin"].some((h) => isActivePath(pathname, h))}
               />
             ) : (
-              <Link href="/login">
-                <Button size="sm" className="rounded-xl bg-uqu-accent hover:bg-uqu-accent/90 text-white font-bold px-6">
-                  دخول
-                </Button>
+              <Link href="/login" className={buttonClass({ variant: "primary", size: "sm", className: "px-6" })}>
+                دخول
               </Link>
             )}
 
             {showMenuButton && (
             <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden rounded-full"
+              variant="quiet"
+              className="size-11 rounded-full px-0 lg:hidden [&_svg]:size-5"
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label={mobileOpen ? "إغلاق القائمة" : "فتح القائمة"}
               aria-expanded={mobileOpen}
@@ -156,7 +152,7 @@ export function Navbar() {
                     onClick={() => setMobileOpen(false)}
                     className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-muted-foreground hover:text-foreground hover:bg-foreground/5 transition-colors"
                   >
-                    <item.Icon className="w-5 h-5" aria-hidden />
+                    <item.Icon className="size-6" />
                     {item.label}
                   </Link>
                 </li>

@@ -24,7 +24,7 @@ test("offline, the app says the device is offline — not that the server is wak
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
   const status = page.getByRole("status").filter({ hasText: "أنت غير متصل بالإنترنت" });
   await expect(status).toBeVisible();
-  await expect(page.getByText("الخادم يستيقظ")).toHaveCount(0);
+  await expect(page.getByText("فطن يصحى")).toHaveCount(0);
   // it sits below the top bar, not over its buttons
   const box = await status.boundingBox();
   expect(box?.y ?? 0).toBeGreaterThan(60);

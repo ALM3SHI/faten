@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useHydrated } from "@/lib/use-hydrated";
 import Link from "next/link";
-import { CalendarX2, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { AttendanceCard } from "@/components/attendance/attendance-card";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
@@ -12,8 +12,26 @@ import { Card } from "@/components/ui/card";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { getCurrentTerm } from "@/lib/academic-term";
-import { coursesFromSchedule, estimateSessions, type TrackedCourse } from "@/lib/attendance";
+import { absenceStatus, coursesFromSchedule, estimateSessions, type TrackedCourse } from "@/lib/attendance";
 import { courseKey } from "@/lib/courses";
+import { PAGE } from "@/components/ds/page";
+import { Stage } from "@/components/look/stage";
+import { count } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
+import { useAttendanceStore } from "@/store/attendanceStore";
+
+/** The one course to watch, in a sentence. */
+function Closest({ courses, term }: { courses: TrackedCourse[]; term: ReturnType<typeof getCurrentTerm> }) {
+  const records = useAttendanceStore((s) => s.courses);
+  const worst = courses
+    .map((c) => ({ c, st: absenceStatus(records[c.code]?.entries ?? [], records[c.code]?.totalOverride ?? estimateSessions(c, term)) }))
+    .filter((x) => x.st.maxUnexcused > 0)
+    .sort((a, b) => a.st.remaining - b.st.remaining || b.st.unexcused - a.st.unexcused)[0];
+  if (!worst || worst.st.unexcused === 0) return <>ما عليك غياب بدون عذر في أي مادة.</>;
+  if (worst.st.level === "deprived") return <>تجاوزت حد الغياب في {worst.c.name}. راجع الكلية الحين.</>;
+  if (worst.st.remaining === 0) return <>انتبه لمادة {worst.c.name}: أي غياب جديد بدون عذر يعني حرمان.</>;
+  return <>أقرب مادة للحد {worst.c.name}، باقي لك فيها {count(worst.st.remaining, "غياب واحد", "غيابات", "غيابين").replace("1 غياب واحد", "غياب واحد")}.</>;
+}
 
 export default function AttendancePage() {
   const mounted = useHydrated();
@@ -34,22 +52,16 @@ export default function AttendancePage() {
   }, [schedule, currentCourses]);
 
   return (
-    <div className="ds-page min-h-screen bg-canvas text-ink pb-28" dir="rtl">
+    <div className="ds-page min-h-screen bg-canvas text-ink" dir="rtl">
       <Navbar />
-      <main className="container mx-auto pt-24 px-4 max-w-5xl">
-        <SectionTabs className="mb-6" />
-        <div className="flex items-center gap-4 mb-6">
-          <div>
-            <h1 className="text-heading md:text-title font-bold flex items-center gap-3">
-              <CalendarX2 className="w-7 h-7 text-info-ink" />
-              الغياب
-            </h1>
-            <p className="text-ink-muted text-small">سجّل غيابك أولاً بأول، ونبّهك قبل ما توصل للحرمان.</p>
-          </div>
+      <main className={cn(PAGE, "space-y-6")}>
+        <div className="space-y-4">
+          <SectionTabs />
+          <Stage art="attendance" title="الغياب" text={mounted && courses.length > 0 ? <Closest courses={courses} term={term} /> : "كل فانوس غياب مسموح. خلّها مولّعة."} />
         </div>
 
         {/* The rule in one line; the full text opens on demand. */}
-        <details className="group border border-line bg-surface shadow-card rounded-card mb-6 text-small">
+        <details className="group rounded-card border border-line bg-surface text-small">
           <summary className="flex items-center justify-between gap-3 cursor-pointer list-none px-4 py-3 font-bold [&::-webkit-details-marker]:hidden">
             <span>
               حد الحرمان: <span className="text-danger-ink">15% بدون عذر</span> أو{" "}

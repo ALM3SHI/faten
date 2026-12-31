@@ -7,13 +7,14 @@ import { CourseView } from "@/components/course/course-view";
 import { Loading, Skeleton } from "@/components/ds/states";
 import { Navbar } from "@/components/navbar";
 import { useHydrated } from "@/lib/use-hydrated";
+import { PAGE } from "@/components/ds/page";
 
 /** «موادي» — every course of the student; /course?code=CS2352 is one course with everything that belongs to it. */
 export default function CoursePage() {
   return (
     <div className="ds-page min-h-screen bg-canvas text-ink pb-28" dir="rtl">
       <Navbar />
-      <main className="container mx-auto pt-24 px-4 max-w-5xl">
+      <main className={PAGE}>
         {/* useSearchParams needs a Suspense boundary in a static export */}
         <Suspense fallback={<Waiting />}>
           <Content />

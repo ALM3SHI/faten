@@ -15,7 +15,7 @@ export function Chalkboard() {
     <section aria-labelledby="board-title" className="border-t border-line bg-canvas">
       <div className="container mx-auto max-w-6xl px-4 py-16 md:py-24">
         <div className="mb-8 max-w-2xl">
-          <h2 id="board-title" className="text-title font-bold">
+          <h2 id="board-title" className="text-scene font-extrabold">
             سؤال، وجواب من اللائحة
           </h2>
           <p className="mt-3 text-body text-ink-muted">مثل ما يشرحه لك زميل على السبورة: الرقم، وليش، ومن وين.</p>

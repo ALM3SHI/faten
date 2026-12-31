@@ -13,6 +13,7 @@ import {
 import { ACCOUNT_LINKS } from "@/lib/nav";
 import { isAdmin } from "@/lib/admin";
 import { cn } from "@/lib/utils";
+import { PageIcon, hasPageIcon } from "@/components/look/page-icon";
 
 const ICONS: Record<string, typeof User> = {
   "/profile": UserCog,
@@ -76,7 +77,7 @@ export function AccountMenu({ name, active }: { name: string; active: boolean })
               onClick={() => router.push(l.href)}
               className="gap-2.5 px-2.5 py-2 text-sm font-semibold"
             >
-              <Icon className="w-4 h-4 text-muted-foreground" aria-hidden />
+              {hasPageIcon(l.href) ? <PageIcon href={l.href} className="size-6" /> : <Icon className="size-4 text-muted-foreground" aria-hidden />}
               {l.label}
             </DropdownMenuItem>
           );

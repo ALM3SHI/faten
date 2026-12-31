@@ -100,11 +100,11 @@ export function PreparingCard({
         </p>
         <div className="flex flex-wrap gap-2">
           {canResume && (
-            <Button variant="bare" type="button" onClick={onRetry} className="h-9 px-4 rounded-control bg-brand text-on-brand text-small font-bold inline-flex items-center gap-1.5">
+            <Button variant="bare" type="button" onClick={onRetry} className="h-10 px-4 key rounded-control border border-transparent bg-brand text-on-brand text-small font-bold inline-flex items-center gap-1.5">
               <RotateCcw className="size-4" aria-hidden /> حاول مرة أخرى
             </Button>
           )}
-          <Button variant="bare" type="button" onClick={onDismiss} className="h-9 px-4 rounded-control border border-line-strong text-small font-bold inline-flex items-center gap-1.5">
+          <Button variant="bare" type="button" onClick={onDismiss} className="h-10 px-4 key rounded-control border border-line-strong bg-surface text-small font-bold inline-flex items-center gap-1.5">
             <X className="size-4" aria-hidden /> إخفاء
           </Button>
         </div>

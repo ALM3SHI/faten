@@ -112,7 +112,7 @@ export function ChatHistoryDrawer({
                   <h2 className="truncate text-subheading font-bold">سجل الدردشات</h2>
                   <p className="text-caption font-medium text-ink-muted">
                     {threads.length === 0
-                      ? "لا توجد محادثات محفوظة بعد"
+                      ? "ما عندك محادثات محفوظة للحين"
                       : `${threads.length} محادثة محفوظة`}
                   </p>
                 </div>
@@ -147,7 +147,7 @@ export function ChatHistoryDrawer({
                 <div className="px-4 py-12 text-center text-small text-ink-muted">
                   {threads.length === 0
                     ? "ابدأ محادثة جديدة وستظهر هنا تلقائياً."
-                    : "لا توجد محادثات تطابق بحثك."}
+                    : "ما لقينا محادثة بهذا البحث."}
                 </div>
               ) : (
                 filtered.map((s, index) => {
@@ -200,7 +200,7 @@ export function ChatHistoryDrawer({
         if (!open) setPendingDeleteId(null);
       }}
       title="حذف المحادثة"
-      description="هل تود حذف هذه المحادثة؟ لا يمكن التراجع بعد الحذف."
+      description="تبغى تحذف هذي المحادثة؟ ما ترجع بعد الحذف."
       confirmLabel="حذف"
       destructive
       onConfirm={() => {

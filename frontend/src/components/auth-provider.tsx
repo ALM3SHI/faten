@@ -20,6 +20,9 @@ import {
 import { hydrateWorkspaceFromApi } from "@/lib/workspace";
 import { fetchPomodoroStats } from "@/lib/pomodoro";
 import { usePomodoroStore } from "@/store/pomodoroStore";
+import { useWorkspaceMissing } from "@/lib/workspace-missing";
+import { useScheduleStore } from "@/store/scheduleStore";
+import { useTranscriptStore } from "@/store/transcriptStore";
 
 interface AuthContextType {
   user: User | null;
@@ -143,13 +146,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           // Phase 1: prefer backend workspace loader; fall back to direct
           // Firestore pull if the API is unreachable.
           const hydratedFromApi = await hydrateWorkspaceFromApi();
+          let known = hydratedFromApi;
           if (!hydratedFromApi) {
             try {
               await hydrateUserWorkspace(user.uid);
+              // Firestore answered: an account with nothing in it is a new student
+              known = true;
             } catch (err) {
               console.error("[auth] hydrateUserWorkspace failed:", err);
             }
           }
+          useWorkspaceMissing.setState({
+            missing:
+              !known && useTranscriptStore.getState().completedCourses.length === 0 && useTranscriptStore.getState().currentCourses.length === 0 && useScheduleStore.getState().schedule.length === 0,
+          });
 
           // Study packs, exams and attendance live outside /api/workspace — merge them on every sign-in.
           const extra = await Promise.allSettled([
@@ -165,14 +175,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               );
           }
 
-          try {
-            const stats = await fetchPomodoroStats();
-            const pomodoro = usePomodoroStore.getState();
-            pomodoro.setCompletedSessions(stats.todaySessions);
-            pomodoro.setCurrentStreak(stats.currentStreak);
-          } catch (err) {
-            console.warn("[auth] fetchPomodoroStats failed:", err);
-          }
+          // Two small numbers: the pages do not wait for them.
+          void fetchPomodoroStats()
+            .then((stats) => {
+              if (cancelled) return;
+              const pomodoro = usePomodoroStore.getState();
+              pomodoro.setCompletedSessions(stats.todaySessions);
+              pomodoro.setCurrentStreak(stats.currentStreak);
+            })
+            .catch((err) => console.warn("[auth] fetchPomodoroStats failed:", err));
         } else {
           // Logout: stop sync immediately so any in-flight debounced pushes
           // don't fire under a stale or missing UID.

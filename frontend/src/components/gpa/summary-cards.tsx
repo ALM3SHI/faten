@@ -5,6 +5,7 @@ import { Target, AlertCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { RequiredToGraduate } from "@/lib/graduation";
+import { count } from "@/lib/format-date";
 
 // ──────────────────────────────────────────────────────────────────
 // Sub-components
@@ -93,7 +94,7 @@ export function RequiredToGraduateCard({
       <Card className="border border-line bg-surface shadow-card p-4 md:p-5 gap-0 rounded-card">
         <div className="flex items-start justify-between mb-3">
           <h2 className="text-small font-bold tracking-wide text-ink-muted">
-            المعدل المطلوب للأترام المتبقية
+            اللي تحتاجه لين تتخرج
           </h2>
           <div className="w-9 h-9 rounded-control flex items-center justify-center border bg-surface-sunken border-line">
             <Target className="w-5 h-5 text-ink-muted" />
@@ -117,7 +118,7 @@ export function RequiredToGraduateCard({
       <Card className="border border-line bg-surface shadow-card p-4 md:p-5 gap-0 rounded-card">
         <div className="flex items-start justify-between mb-3">
           <h2 className="text-small font-bold tracking-wide text-ink-muted">
-            المعدل المطلوب للأترام المتبقية
+            اللي تحتاجه لين تتخرج
           </h2>
           <div className="w-9 h-9 rounded-control flex items-center justify-center border bg-warning-soft border-warning-line">
             <AlertCircle className="w-5 h-5 text-warning-ink" />
@@ -144,11 +145,11 @@ export function RequiredToGraduateCard({
   } as const;
 
   const headlineByStatus = {
-    achieved: "تجاوزت الهدف 🎯",
-    complete: "أكملت ساعات الخطة — الهدف لم يُدرك",
-    feasible: "على المسار الصحيح",
-    stretch: "هدف طموح — يتطلب أداءً ممتازاً",
-    impossible: "غير قابل للتحقيق بالساعات المتبقية",
+    achieved: "تجاوزت الهدف",
+    complete: "خلصت ساعات الخطة، والهدف ما تحقق",
+    feasible: "ماشي صح",
+    stretch: "هدف طموح، يبغاله شغل",
+    impossible: "ما يتحقق بالساعات الباقية",
   } as const;
 
   const status = required.status as keyof typeof toneByStatus;
@@ -159,7 +160,7 @@ export function RequiredToGraduateCard({
     <Card className={cn("border border-line bg-surface shadow-card p-4 md:p-5 gap-0 rounded-card", toneByStatus[status])}>
       <div className="flex items-start justify-between mb-3">
         <h2 className="text-small font-bold tracking-wide opacity-90">
-          المعدل المطلوب للأترام المتبقية
+          اللي تحتاجه لين تتخرج
         </h2>
         <div className="w-9 h-9 rounded-control flex items-center justify-center border border-line bg-surface-sunken">
           <Target className="w-5 h-5" />
@@ -170,7 +171,7 @@ export function RequiredToGraduateCard({
       </div>
       <div className="text-caption font-semibold opacity-90">
         {remaining > 0
-          ? `للوصول لمعدل ${targetGpa.toFixed(2)} في ${remaining} ساعة متبقية`
+          ? `متوسط كل فصل، عشان توصل ${targetGpa.toFixed(2)} في ${count(remaining, "ساعة", "ساعات", "ساعتين")} باقية`
           : "أكملت ساعات الخطة"}
       </div>
       <div className="mt-3 pt-3 border-t border-line text-caption leading-relaxed opacity-90">

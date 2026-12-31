@@ -6,14 +6,10 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  User,
-  Target,
   Save,
-  Sparkles,
   LogOut,
   CalendarDays,
   CheckCircle2,
-  Rocket,
   Settings2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -41,6 +37,11 @@ import { summarizePreferences } from "@/components/profile/preferenceOptions";
 import { cn } from "@/lib/utils";
 import { count, formatDay } from "@/lib/format-date";
 import { profileWithRecord } from "@/lib/record";
+import { CompanionCard } from "@/components/profile/companion-card";
+import { LookCard } from "@/components/profile/look-card";
+import { PAGE } from "@/components/ds/page";
+import { Stage } from "@/components/look/stage";
+import { Button as DsButton } from "@/components/ds/button";
 
 type ProfileDraft = {
   basic: ProfileBasic;
@@ -97,7 +98,6 @@ export default function ProfilePage() {
   // fields (not the function) so the component re-renders when either
   // store changes (e.g., when the wizard finishes).
   const hasTranscript = useTranscriptStore((s) => s.completedCourses.length > 0);
-  const transcriptName = useTranscriptStore((s) => s.name || s.nameEn);
   const transcriptCourses = useTranscriptStore((s) => s.completedCourses.length);
   const transcriptCurrent = useTranscriptStore((s) => s.currentCourses.length);
   const transcriptUpdated = useTranscriptStore((s) => s.lastUpdated);
@@ -106,11 +106,17 @@ export default function ProfilePage() {
   const hasSchedule = scheduleSlots > 0;
 
   const handleSave = () => {
+    const { targetGpa } = draft.goals;
+    if (targetGpa < 0 || targetGpa > 4) {
+      toast.error("المعدل المستهدف من 0 إلى 4.00.");
+      document.getElementById("profile-target")?.focus();
+      return;
+    }
     setBasic({ ...draft.basic });
     setGoals({ ...draft.goals });
     setPreferences({ ...draft.preferences });
     setDirty(false);
-    toast.success("تم حفظ الملف الشخصي بنجاح");
+    toast.success("حفظنا ملفك");
   };
 
   const handlePreferencesChange = (patch: Partial<ProfilePreferences>) => {
@@ -122,37 +128,21 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="ds-page min-h-screen bg-canvas text-ink pb-20">
+    <div className="ds-page min-h-screen bg-canvas text-ink">
       <Navbar />
-      <div className="aurora">
-        <div className="aurora-blob blob-1 opacity-10" />
-        <div className="aurora-blob blob-2 opacity-10" />
-      </div>
-
-      <main className="container mx-auto pt-24 px-4 max-w-4xl">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-title font-bold mb-2">الملف الشخصي</h1>
-            <p className="text-ink-muted">قم بإعداد بياناتك للحصول على أفضل تجربة</p>
-          </div>
-          <div className="flex gap-3">
-            <Button
-              variant="destructive"
-              onClick={async () => {
-                // logoutAndPurge wipes every persisted Zustand slot
-                // (profile, transcript, schedule, plan, chat history)
-                // AND localStorage/sessionStorage before forcing a hard
-                // navigation to /login — guarantees the next user on
-                // this browser starts clean. See lib/auth-utils.ts.
-                await logoutAndPurge("/login");
-              }}
-              className="rounded-card gap-2"
-            >
-              <LogOut className="w-4 h-4" />
-              خروج
-            </Button>
-          </div>
-        </div>
+      <main className={cn(PAGE, "space-y-6")}>
+        <Stage
+          art="profile"
+          title="الملف الشخصي"
+          text={[draft.basic.name, draft.basic.major].filter(Boolean).join("، ") || "اكتب بياناتك مرة وحدة، ويقرأ منها الموقع كله."}
+        >
+          {/* logoutAndPurge wipes every saved slot and the browser's own storage
+              before a hard navigation to /login, so the next user on this
+              browser starts clean (lib/auth-utils.ts). */}
+          <DsButton variant="pictureQuiet" onClick={() => void logoutAndPurge("/login")}>
+            <LogOut aria-hidden /> خروج
+          </DsButton>
+        </Stage>
 
         <PageTabs
           label="أقسام الملف الشخصي"
@@ -162,77 +152,31 @@ export default function ProfilePage() {
               label: "بياناتي",
               content: (
                 <div className="space-y-6">
-        {/* Unified Academic Setup card — replaces the old separate
-            "محلل السجل" and "محلل الجدول" buttons. */}
-        <Card
-          className={cn(
-            "rounded-card p-6 md:p-8 relative overflow-hidden",
-            hasTranscript && hasSchedule
-              ? "border shadow-card border-success-line bg-info-soft border-info-line"
-              : "border shadow-card border-info-line bg-info-soft ",
-          )}
-        >
-          <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div className="flex items-start gap-4">
-              <div
-                className={cn(
-                  "w-14 h-14 rounded-card flex items-center justify-center shrink-0",
-                  hasTranscript && hasSchedule
-                    ? "bg-success-soft text-success-ink border border-success-line"
-                    : "bg-brand text-on-brand ",
-                )}
-              >
-                {hasTranscript && hasSchedule ? (
-                  <CheckCircle2 className="w-7 h-7" />
-                ) : (
-                  <Rocket className="w-7 h-7" />
-                )}
-              </div>
-              <div>
-                <h2 className="text-heading md:text-heading font-bold tracking-tight mb-1">
-                  تهيئة بياناتي الأكاديمية
-                </h2>
-                <p className="text-small text-ink-muted max-w-lg">
-                  {hasTranscript && hasSchedule
-                    ? "ملفك الأكاديمي مكتمل. يمكنك إعادة المعالج لتحديث البيانات في أي وقت."
-                    : "ارفع سجلك الأكاديمي وجدولك الأسبوعي مرة واحدة، وسيشتغل المساعد بكامل قدراته."}
-                </p>
-              </div>
+        <section aria-labelledby="papers-title" className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="papers-title" className="text-heading font-bold">سجلك وجدولك</h2>
+              <p className="mt-0.5 text-small text-ink-muted">
+                {hasTranscript && hasSchedule ? "كل شي محفوظ. حدّثهم متى ما تغيّر شي." : "ارفعهم مرة وحدة، ويقرأ منهم الموقع كله."}
+              </p>
             </div>
-            <Button
-              onClick={() => setIsWizardOpen(true)}
-              className={cn(
-                "rounded-card gap-2 px-5 py-5 font-bold",
-                hasTranscript && hasSchedule
-                  ? "bg-surface-sunken border border-line hover:bg-surface-sunken text-ink"
-                  : "bg-brand hover:bg-brand-hover text-on-brand ",
-              )}
-            >
-              {hasTranscript && hasSchedule ? (
-                <>عرض / تعديل</>
-              ) : (
-                <>
-                  <Rocket className="w-4 h-4" />
-                  ابدأ تهيئة بياناتك الآن
-                </>
-              )}
-            </Button>
+            <DsButton variant={hasTranscript && hasSchedule ? "secondary" : "primary"} onClick={() => setIsWizardOpen(true)}>
+              {hasTranscript && hasSchedule ? "عرض أو تعديل" : "ارفع بياناتك"}
+            </DsButton>
           </div>
 
           {(hasTranscript || hasSchedule) && (
-            <div className="grid sm:grid-cols-2 gap-3 mt-6">
+            <div className="grid gap-3 sm:grid-cols-2">
               <SetupSummaryCard
                 title="السجل الأكاديمي"
                 isReady={hasTranscript}
                 primaryLine={
                   hasTranscript
-                    ? `${count(transcriptCourses, "مادة منجزة", "مواد منجزة")} · ${transcriptCurrent} في الترم الحالي`
-                    : "لم يُرفع بعد"
+                    ? `${count(transcriptCourses, "مادة منجزة", "مواد منجزة", "مادتين منجزتين")}، و${transcriptCurrent} هذا الفصل`
+                    : "ما رفعته للحين"
                 }
                 secondaryLine={
-                  hasTranscript && transcriptName
-                    ? transcriptName
-                    : transcriptUpdated
+                  transcriptUpdated
                       ? formatDay(transcriptUpdated)
                       : undefined
                 }
@@ -242,8 +186,8 @@ export default function ProfilePage() {
                 isReady={hasSchedule}
                 primaryLine={
                   hasSchedule
-                    ? `${count(scheduleSlots, "محاضرة موزعة", "محاضرات موزعة")} على الأسبوع`
-                    : "لم يُرفع بعد"
+                    ? `${count(scheduleSlots, "محاضرة", "محاضرات", "محاضرتين")} في الأسبوع`
+                    : "ما رفعته للحين"
                 }
                 secondaryLine={
                   scheduleUpdated
@@ -253,17 +197,12 @@ export default function ProfilePage() {
               />
             </div>
           )}
-        </Card>
+        </section>
 
                   <div className="grid md:grid-cols-2 gap-6">
           {/* Basic Info */}
-          <Card className="border border-line bg-surface shadow-card p-8 rounded-card space-y-6">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-control bg-info-soft flex items-center justify-center text-info-ink">
-                <User className="w-5 h-5" />
-              </div>
-              <h2 className="text-heading font-bold">البيانات الأساسية</h2>
-            </div>
+          <Card className="border border-line bg-surface shadow-card p-5 sm:p-7 rounded-card space-y-5">
+            <h2 className="text-heading font-bold">البيانات الأساسية</h2>
 
             <div className="space-y-4">
               <div className="space-y-2">
@@ -278,7 +217,7 @@ export default function ProfilePage() {
                     }));
                     setDirty(true);
                   }}
-                  placeholder="أدخل اسمك..."
+                  placeholder="اسمك"
                   className="rounded-control border border-line bg-surface shadow-card"
                 />
               </div>
@@ -338,20 +277,15 @@ export default function ProfilePage() {
                   className="rounded-control border border-line bg-surface shadow-card"
                 />
                 <p className="text-caption text-ink-muted leading-relaxed">
-                  إجمالي الساعات في خطتك الأكاديمية — يُستخدم لحساب المعدل التراكمي.
+                  كل ساعات خطتك. نحسب منها كم باقي لك.
                 </p>
               </div>
             </div>
           </Card>
 
           {/* Academic Goals */}
-          <Card className="border border-line bg-surface shadow-card p-8 rounded-card space-y-6">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-control bg-info-soft flex items-center justify-center text-info-ink">
-                <Target className="w-5 h-5" />
-              </div>
-              <h2 className="text-heading font-bold">الأهداف الأكاديمية</h2>
-            </div>
+          <Card className="border border-line bg-surface shadow-card p-5 sm:p-7 rounded-card space-y-5">
+            <h2 className="text-heading font-bold">الأهداف الأكاديمية</h2>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -383,6 +317,9 @@ export default function ProfilePage() {
                   id="profile-target"
                   type="number"
                   step="0.01"
+                  min={0}
+                  max={4}
+                  aria-invalid={draft.goals.targetGpa > 4 || undefined}
                   value={draft.goals.targetGpa}
                   onChange={(e) => {
                     setDraft((d) => ({
@@ -399,12 +336,7 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <div className="p-4 rounded-card bg-info-soft border border-brand">
-              <p className="text-caption text-info-ink font-medium leading-relaxed">
-                <Sparkles className="inline-block w-3 h-3 ml-1" />
-                سيستخدم المساعد هذه الأهداف لتقديم نصائح مخصصة لتحسين أدائك الأكاديمي.
-              </p>
-            </div>
+            <p className="text-small text-ink-muted">يبني عليها فطن نصايحه لك.</p>
           </Card>
 
                   </div>
@@ -416,9 +348,10 @@ export default function ProfilePage() {
               label: "الإعدادات",
               content: (
                 <div className="grid gap-6">
+          <LookCard />
+          <CompanionCard />
           {/* Smart Preferences — compact summary; opens full hub in a modal */}
           <Card className="border border-line bg-surface shadow-card p-6 md:p-7 rounded-card relative overflow-hidden">
-            <div className="absolute -top-16 -left-16 w-48 h-48 rounded-full bg-info-soft blur-3xl pointer-events-none" />
             <div className="relative flex items-start justify-between gap-4 flex-wrap">
               <div className="flex items-start gap-3 min-w-0">
                 <div className="w-11 h-11 rounded-control bg-info-soft flex items-center justify-center text-info-ink shrink-0">
@@ -427,13 +360,13 @@ export default function ProfilePage() {
                 <div className="min-w-0">
                   <h2 className="text-subheading font-bold mb-1">تفضيلات المذاكرة</h2>
                   <p className="text-caption text-ink-muted">
-                    اختياراتك الحالية — تُغذّي مولّد خطة الدراسة وجلسات التركيز.
+                    نبني عليها خطة أسبوعك وجلسات تركيزك.
                   </p>
                 </div>
               </div>
               <Button
                 onClick={() => setIsPrefsOpen(true)}
-                className="rounded-card bg-surface-sunken border border-line hover:bg-surface-sunken text-ink gap-2 font-bold"
+                variant="outline"
               >
                 <Settings2 className="w-4 h-4" />
                 تعديل التفضيلات
@@ -492,6 +425,7 @@ export default function ProfilePage() {
           onClose={() => setIsPrefsOpen(false)}
           preferences={draft.preferences}
           onPreferencesChange={handlePreferencesChange}
+          note="تنحفظ مع باقي ملفك إذا ضغطت «حفظ التغييرات»."
         />
       )}
     </div>
@@ -510,35 +444,11 @@ function SetupSummaryCard({
   secondaryLine?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "flex items-center gap-3 p-4 rounded-card border",
-        isReady
-          ? "bg-success-soft border-success-line"
-          : "bg-surface-sunken border-line",
-      )}
-    >
-      <div
-        className={cn(
-          "w-9 h-9 rounded-control flex items-center justify-center shrink-0",
-          isReady ? "bg-success-soft text-success-ink" : "bg-surface-sunken text-ink-muted",
-        )}
-      >
-        {isReady ? <CheckCircle2 className="w-4 h-4" /> : <CalendarDays className="w-4 h-4" />}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-small font-bold">{title}</span>
-          {isReady && (
-            <span className="text-caption px-1.5 py-0.5 rounded-full bg-success-soft text-success-ink border border-success-line">
-              مُكتمل
-            </span>
-          )}
-        </div>
-        <div className="text-caption text-ink-muted truncate">{primaryLine}</div>
-        {secondaryLine && (
-          <div className="text-caption text-ink-muted truncate font-mono">{secondaryLine}</div>
-        )}
+    <div className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
+      {isReady ? <CheckCircle2 className="size-6 shrink-0 text-success-ink" aria-label="محفوظ" /> : <CalendarDays className="size-6 shrink-0 text-ink-muted" aria-hidden />}
+      <div className="min-w-0">
+        <p className="font-bold">{title}</p>
+        <p className="text-small text-ink-muted">{[primaryLine, secondaryLine].filter(Boolean).join("، ")}</p>
       </div>
     </div>
   );

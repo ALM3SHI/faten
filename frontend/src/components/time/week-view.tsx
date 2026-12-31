@@ -37,7 +37,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LectureAbsence, NextExam, QuickTools, RoomLink, TimeTools } from "@/components/time/parts";
+import { LectureAbsence, NextExam, QuickTools, RoomLink } from "@/components/time/parts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { StartButton } from "@/components/plan/start-button";
 import dynamic from "next/dynamic";
@@ -255,11 +255,11 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
             onGo={(href) => router.push(href)}
           />
           {plan && (
-            <Button variant="bare"
+            <Button data-fennec="rebuild" variant="bare"
               type="button"
               onClick={() => setConfirmRebuild(true)}
               disabled={isGenerating}
-              className="h-11 px-4 rounded-control border border-line-strong font-bold inline-flex items-center gap-1.5 hover:bg-surface-sunken disabled:opacity-60"
+              className="h-11 px-4 key rounded-control border border-line-strong bg-surface font-bold inline-flex items-center gap-1.5 hover:bg-surface-sunken disabled:opacity-60"
             >
               <RefreshCw className={cn("w-4 h-4", isGenerating && "motion-safe:animate-spin")} aria-hidden />
               أعد بناء الأسبوع
@@ -354,8 +354,6 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
           )}
         </div>
       </div>
-
-      <TimeTools />
 
       {dialogMounted && (
         <StudySessionDialog
@@ -502,7 +500,7 @@ export function WeekStrip({
                 className={cn("relative flex flex-col-reverse rounded-control bg-surface-sunken overflow-hidden", compact ? "h-14 md:h-16" : "h-28 md:h-36")}
                 aria-hidden
               >
-                {lectureMin > 0 && <span className="block bg-line-strong" style={{ height: `${(lectureMin / scale) * 100}%` }} />}
+                {lectureMin > 0 && <span className="block bg-info-line" style={{ height: `${(lectureMin / scale) * 100}%` }} />}
                 {sessions.map((s) => (
                   <span
                     key={s.key}
@@ -533,7 +531,7 @@ function Legend() {
   return (
     <ul className="hidden sm:flex items-center gap-4 text-caption text-ink-muted">
       <li className="flex items-center gap-1.5">
-        <span className="size-3 rounded-sm bg-line-strong" aria-hidden /> محاضرات
+        <span className="size-3 rounded-sm bg-info-line" aria-hidden /> محاضرات
       </li>
       <li className="flex items-center gap-1.5">
         <span className="w-3 h-3 rounded-sm bg-brand" aria-hidden /> مذاكرة أنجزتها
@@ -757,11 +755,11 @@ function SessionCard({
           </div>
           {!done && (
             <StartButton
-              variant="bare"
+              variant="primary"
+              size="sm"
               task={task}
               sessionKey={key}
-              className="tap-area h-9 px-3 shrink-0 rounded-control text-white text-small font-bold inline-flex items-center gap-1.5"
-              style={{ backgroundColor: color }}
+              className="tap-area shrink-0"
             />
           )}
         </div>
@@ -1025,7 +1023,7 @@ function BuildPanel({
           </Button>
         </li>
       </ul>
-      <Button variant="bare" type="button" onClick={onBuild} className="h-12 rounded-control bg-white px-6 text-subheading font-bold text-brand hover:bg-white/90 focus-ring">
+      <Button data-fennec="build-week" variant="bare" type="button" onClick={onBuild} className="h-12 rounded-control bg-white px-6 text-subheading font-bold text-brand hover:bg-white/90 focus-ring">
         ابنِ خطة الأسبوع
       </Button>
     </section>

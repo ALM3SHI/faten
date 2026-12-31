@@ -154,7 +154,7 @@ export function TargetGpaCallout({
   if (status === "achieved") {
     return (
       <div className="p-4 rounded-control bg-success-soft border border-success-line text-success-ink text-small leading-relaxed">
-        🎉 وصلت لهدفك بالفعل! حافظ على مستواك الحالي في الفصل القادم.
+        وصلت لهدفك. حافظ على مستواك الحالي في الفصل القادم.
       </div>
     );
   }
@@ -162,7 +162,7 @@ export function TargetGpaCallout({
   if (status === "impossible") {
     return (
       <div className="p-4 rounded-control bg-danger-soft border border-danger-line text-danger-ink text-small leading-relaxed">
-        ⚠️ المطلوب{" "}
+        المطلوب{" "}
         <strong className="font-bold font-mono">{required.toFixed(2)}</strong> وهو فوق أعلى معدل ممكن
         (4.00). غيّر الهدف لقيمة قابلة للتحقيق، أو تابع التقدم على فصلين أو أكثر.
       </div>

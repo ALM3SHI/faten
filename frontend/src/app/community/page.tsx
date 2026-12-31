@@ -3,20 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button as DsButton } from "@/components/ds/button";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Flag,
-  Loader2,
-  MessageSquareQuote,
-  Search,
-  Star,
-  ThumbsDown,
-  ThumbsUp,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { ArrowRight, Flag, Loader2, MessageSquareQuote, Search, Star, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
-import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +15,9 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { api, fetchWithAuth } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { SubjectCover } from "@/components/course/subject-cover";
+import { PAGE } from "@/components/ds/page";
+import { Stage } from "@/components/look/stage";
 
 // ── Types mirrored from backend/services/community.py ────────────────
 type RatingKey = "difficulty" | "workload" | "usefulness";
@@ -73,6 +64,7 @@ export default function CommunityPage() {
   const current = useTranscriptStore((s) => s.currentCourses);
 
   const [query, setQuery] = useState("");
+  const [allMine, setAllMine] = useState(false);
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [selected, setSelected] = useState<CourseDetail | null>(null);
   const [loadingCourse, setLoadingCourse] = useState<string | null>(null);
@@ -150,9 +142,9 @@ export default function CommunityPage() {
         <div className="space-y-8">
           {myCourses.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-small font-bold text-ink-muted">موادك — قيّمها لتفيد زملاءك</h2>
+              <h2 className="text-small font-bold text-ink-muted">قيّم موادك وفيد زملاءك</h2>
               <div className="flex flex-wrap gap-2">
-                {myCourses.map((c) => (
+                {(allMine ? myCourses : myCourses.slice(0, 6)).map((c) => (
                   <DsButton variant="bare"
                     key={c.code}
                     onClick={() => openCourse(c.code)}
@@ -163,6 +155,11 @@ export default function CommunityPage() {
                     <span>{c.name}</span>
                   </DsButton>
                 ))}
+                {!allMine && myCourses.length > 6 && (
+                  <DsButton variant="quiet" size="sm" onClick={() => setAllMine(true)} className="text-info-ink">
+                    كل موادك ({myCourses.length})
+                  </DsButton>
+                )}
               </div>
             </section>
           )}
@@ -183,18 +180,27 @@ export default function CommunityPage() {
             </div>
           ) : courses.length === 0 ? (
             <Card className="border border-line bg-surface shadow-card border-dashed rounded-card p-10 text-center text-ink-muted">
-              {query ? "لا توجد تقييمات لهذه المادة بعد." : "لا توجد تقييمات بعد — كن أول من يقيّم مادة من موادك."}
+              {query ? "ما فيه تقييمات لهذي المادة للحين." : "ما فيه تقييمات للحين. كن أول واحد يقيّم مادة من موادك."}
             </Card>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {courses.map((c) => (
                 <Card
                   key={c.code}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => openCourse(c.code)}
-                  className="border border-line bg-surface shadow-card rounded-card p-5 cursor-pointer hover:border-info-line transition-colors space-y-4"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openCourse(c.code);
+                    }
+                  }}
+                  className="card-key group focus-ring border border-line bg-surface rounded-card p-5 cursor-pointer hover:border-info-line transition-colors space-y-4"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
+                  <div className="flex items-start gap-3">
+                    <SubjectCover name={c.name || ""} code={c.code} className="h-14 w-24 shrink-0 rounded-control" />
+                    <div className="min-w-0 flex-1">
                       <p className="font-mono text-caption text-info-ink">{c.code}</p>
                       <h3 className="font-bold">{c.name || c.code}</h3>
                     </div>
@@ -222,22 +228,12 @@ function Shell({ children, onBack }: { children: React.ReactNode; onBack: () => 
   return (
     <div className="ds-page min-h-screen bg-canvas text-ink pb-20" dir="rtl">
       <Navbar />
-      <main className="container mx-auto pt-24 px-4 max-w-5xl">
-        <SectionTabs className="mb-6" />
-        <div className="flex items-center gap-4 mb-8">
-          <Button variant="ghost" size="icon" onClick={onBack} aria-label="رجوع" className="rounded-control border border-line bg-surface shadow-card">
-            <ArrowRight className="w-5 h-5" />
-          </Button>
-          <div>
-            <h1 className="text-title font-bold flex items-center gap-3">
-              <Users className="w-7 h-7 text-info-ink" />
-              تقييمات المواد
-            </h1>
-            <p className="text-ink-muted text-small">
-              تقييمات ونصائح من طلاب المادة كما في سجلّاتهم الأكاديمية — قبل ما تسجّل، اعرف وش ينتظرك.
-            </p>
-          </div>
-        </div>
+      <main className={cn(PAGE, "space-y-8")}>
+        <Stage art="reviews" title="تقييمات المواد" text="وش قالوا عنها اللي درسوها قبلك." >
+          <DsButton variant="picture" onClick={onBack}>
+            <ArrowRight className="size-4" aria-hidden /> رجوع
+          </DsButton>
+        </Stage>
         {children}
       </main>
     </div>
@@ -298,7 +294,7 @@ function CourseView({
             )}
           </>
         ) : (
-          <p className="text-small text-ink-muted">لا توجد تقييمات بعد.</p>
+          <p className="text-small text-ink-muted">ما فيه تقييمات للحين.</p>
         )}
       </Card>
 
@@ -323,7 +319,7 @@ function CourseView({
           نصائح الطلاب
         </h3>
         {others.filter((r) => r.tip).length === 0 && (
-          <p className="text-small text-ink-muted">لا توجد نصائح مكتوبة بعد.</p>
+          <p className="text-small text-ink-muted">ما فيه نصايح مكتوبة للحين.</p>
         )}
         {others
           .filter((r) => r.tip)
@@ -467,7 +463,7 @@ function ReviewForm({ course, onChanged }: { course: CourseDetail; onChanged: (c
       <Input
         value={semester}
         onChange={(e) => setSemester(e.target.value)}
-        placeholder="الفصل الذي درستها فيه (اختياري) — مثال: الأول 1447"
+        placeholder="متى درستها؟ (اختياري) مثل: الأول 1447"
         maxLength={40}
         className="h-10 rounded-control"
       />

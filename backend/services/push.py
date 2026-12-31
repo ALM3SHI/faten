@@ -92,10 +92,10 @@ def exam_reminders(exams: list[dict], today: dt.date) -> list[dict]:
         at = f" الساعة {d['time']}" if d["time"] else ""
         where = f" — {d['location']}" if d["location"] else ""
         if d["days_left"] == 0:
-            title = f"📝 اليوم اختبار {d['subject']}"
+            title = f"اليوم اختبار {d['subject']}"
             body = f"بالتوفيق!{at}{where} — خذ نفساً عميقاً وراجع أهم النقاط."
         else:
-            title = f"⏰ اختبارك في {d['subject']} {d['when']}"
+            title = f"اختبارك في {d['subject']} {d['when']}"
             body = f"{d['weekday']} {d['date']}{at}{where}. افتح خطة المذاكرة وشوف مهام اليوم."
         items.append({"key": f"exam:{e['id']}:{d['date']}:{d['days_left']}", "title": title, "body": body, "url": "/exams"})
     return items
@@ -110,11 +110,11 @@ def attendance_reminders(rows: list[dict], today: dt.date) -> list[dict]:
             continue
         name = r.get("name") or r.get("code")
         if level == "deprived":
-            title, body = f"🚫 تجاوزت حد الغياب في {name}", "راجع أستاذ المقرر أو القسم في أقرب وقت."
+            title, body = f"تجاوزت حد الغياب في {name}", "راجع أستاذ المقرر أو القسم في أقرب وقت."
         elif left == 0:
-            title, body = f"⚠️ وصلت آخر حد للغياب في {name}", "أي غياب إضافي بدون عذر يعني الحرمان من الاختبار النهائي."
+            title, body = f"وصلت آخر حد للغياب في {name}", "أي غياب إضافي بدون عذر يعني الحرمان من الاختبار النهائي."
         else:
-            title = f"⚠️ باقي لك {_count_ar(left, 'غياب واحد', 'غيابين', 'غيابات')} في {name}"
+            title = f"باقي لك {_count_ar(left, 'غياب واحد', 'غيابين', 'غيابات')} في {name}"
             body = "بعدها تُحرم من الاختبار النهائي (15% بدون عذر). احضر المحاضرات القادمة."
         # One reminder per course per level/remaining count, not every morning.
         items.append({"key": f"absence:{r.get('code')}:{level}:{left}", "title": title, "body": body, "url": "/attendance"})
@@ -141,7 +141,7 @@ def lecture_reminders(slots: list[dict], now: dt.datetime, window: tuple[int, in
         place = " / ".join(x for x in (s.get("building"), s.get("room")) if x)
         body = f"تبدأ الساعة {s['start_time']}" + (f" في {place}" if place else "") + "."
         key = f"lecture:{today.isoformat()}:{s.get('course_code') or name}:{s['start_time']}"
-        items.append({"key": key, "title": f"🔔 محاضرة {name} {when}", "body": body, "url": "/schedule"})
+        items.append({"key": key, "title": f"محاضرة {name} {when}", "body": body, "url": "/schedule"})
     return items
 
 
@@ -161,7 +161,7 @@ def tutor_review_reminder(due: list[tuple[dict, list[str]]], today: dt.date) -> 
     others = f" و{_count_ar(len(due) - 1, 'محاضرة أخرى', 'محاضرتين أخريين', 'محاضرات أخرى')}" if len(due) > 1 else ""
     return [{
         "key": f"tutor-review:{today.isoformat()}",  # at most one a day
-        "title": f"🧠 مراجعة اليوم: {_count_ar(n, 'موضوع واحد', 'موضوعان', 'موضوعات')}",
+        "title": f"مراجعة اليوم: {_count_ar(n, 'موضوع واحد', 'موضوعان', 'موضوعات')}",
         "body": f"أسئلة سريعة مما أتقنته في «{first.get('title') or 'محاضرتك'}»{others} — دقائق قليلة تثبّتها قبل أن تُنسى.",
         "url": f"/tutor/?lecture={first['id']}&review=1",
     }]

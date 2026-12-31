@@ -59,13 +59,13 @@ export function VerifyRecordCard({
         يُحفظ مشفّرًا (بصمة لا تُقرأ) حتى لا يُوثَّق السجل نفسه بأكثر من حساب.
       </p>
       <FileDrop
-        title={busy ? "جاري التوثيق…" : "اختر ملف السجل الأكاديمي (PDF)"}
+        title={busy ? "نوثّق سجلك…" : "اختر ملف السجل الأكاديمي (PDF)"}
         hint="أو اسحب الملف هنا"
         accept=".pdf,application/pdf"
         disabled={busy}
         onFile={upload}
       />
-      {busy && <Loader2 className="mx-auto size-5 animate-spin text-ink-muted" aria-label="جاري التوثيق" />}
+      {busy && <Loader2 className="mx-auto size-5 animate-spin text-ink-muted" aria-label="نوثّق سجلك" />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, FileText, Loader2, Sparkles, User as UserIcon } from "lucide-react";
+import { AlertTriangle, FileText, Loader2, User as UserIcon } from "lucide-react";
 import { Button } from "@/components/ds/button";
 import { count } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,8 @@ import { recordWarning, slotsByDay, type UploadResult } from "@/lib/chat-upload"
 import { useProfileStore } from "@/store/profileStore";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { Fennec } from "@/components/fennec/fennec";
+import { formatClock } from "@/lib/agenda";
 
 interface UploadCardProps {
   upload: ChatUpload;
@@ -43,9 +45,7 @@ export function UploadCard({ upload, busy, onAnswer, onPickAnother, onStudy }: U
       </div>
 
       <div className="flex w-full items-start gap-3">
-        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand" aria-hidden>
-          <Sparkles className="size-4" />
-        </div>
+        <Fennec className="-mt-1 size-11 shrink-0" />
         <section
           aria-label="الملف اللي أرسلته"
           aria-live="polite"
@@ -184,7 +184,7 @@ function ScheduleAnswer({ slots, busy, onAnswer }: { slots: Of<"schedule">["slot
             {list.map((s, i) => (
               <dd key={i} className="flex flex-wrap justify-between gap-x-4 text-ink-muted">
                 <span className="min-w-0 break-words">{s.course_name || s.course_code}{s.type === "عملي" ? " (عملي)" : ""}</span>
-                <span className="nums" dir="ltr">{s.start_time}{s.end_time ? `–${s.end_time}` : ""}</span>
+                <span className="nums">{formatClock(s.start_time)}{s.end_time ? ` إلى ${formatClock(s.end_time)}` : ""}</span>
               </dd>
             ))}
           </div>

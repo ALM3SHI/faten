@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useToastStore, type ToastVariant } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { Fennec } from "@/components/fennec/fennec";
+import type { Mood } from "@/store/fennecStore";
 
 const VARIANT_STYLES: Record<ToastVariant, string> = {
   success:
@@ -29,6 +31,9 @@ const VARIANT_ICONS = {
   warning: AlertTriangle,
   info: Info,
 } as const;
+
+/** Good and bad news come from فطن himself. */
+const MOODS: Partial<Record<ToastVariant, Mood>> = { success: "happy", error: "worried" };
 
 /** Animated toast stack (framer-motion), loaded on the first toast. */
 export function ToastList() {
@@ -51,7 +56,7 @@ export function ToastList() {
             )}
             role="status"
           >
-            <Icon className="h-4 w-4 shrink-0" aria-hidden />
+            {MOODS[t.variant] ? <Fennec still mood={MOODS[t.variant]} className="-my-2 size-9 shrink-0" /> : <Icon className="size-4 shrink-0" aria-hidden />}
             <span className="flex-1 text-right">{t.message}</span>
             <Button variant="bare"
               type="button"

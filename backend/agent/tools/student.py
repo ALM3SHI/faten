@@ -207,7 +207,7 @@ async def _update_learning_preferences(ctx: ToolContext, args: dict) -> dict:
         "stress_level": "مستوى التوتر",
     }
     label = field_labels.get(field, field)
-    msg = f"✅ تم تحديث {label} إلى: {value}"
+    msg = f"تم تحديث {label} إلى: {value}"
     if reason:
         msg += f" (السبب: {reason})"
 
@@ -219,7 +219,7 @@ async def _send_notification(ctx: ToolContext, args: dict) -> dict:
     user_ref = ctx.user_ref
     now_iso = ctx.now_iso
     notif_type = args.get("type", "info")
-    default_title = "💪 رسالة تحفيز" if notif_type == "motivational" else "🔔 تنبيه"
+    default_title = "رسالة تحفيز" if notif_type == "motivational" else "تنبيه"
     notif = {
         "title":     args.get("title", default_title),
         "message":   args["message"],
@@ -261,7 +261,7 @@ async def _navigate_to_page(ctx: ToolContext, args: dict) -> dict:
 async def _change_theme(ctx: ToolContext, args: dict) -> dict:
     """15. Change Theme (client-only — frontend applies the theme)"""
     theme = args.get("theme", "auto")
-    label = {"dark": "الوضع الليلي 🌙", "light": "الوضع النهاري ☀️", "auto": "التلقائي 🌗"}.get(theme, theme)
+    label = {"dark": "الوضع الليلي", "light": "الوضع النهاري", "auto": "التلقائي"}.get(theme, theme)
     return {
         "success": True,
         "client_only": True,

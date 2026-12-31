@@ -6,6 +6,7 @@
 import { AR_WEEKDAYS, getCurrentTerm, weekdayIndex } from "@/lib/academic-term";
 import { parseTimeToMinutes } from "@/lib/schedule-grid";
 import type { ScheduleSlot } from "@/store/scheduleStore";
+import { formatClock } from "@/lib/agenda";
 
 export interface NextLecture {
   slot: ScheduleSlot;
@@ -47,9 +48,9 @@ export function lecturesLeftToday(schedule: ScheduleSlot[], now: Date): number {
   }).length;
 }
 
-/** "الآن" · "بعد 25 د" · "بعد ساعة" · "10:00" · "بكرة 8:00" · "الأحد 8:00". */
+/** "الآن" · "بعد 25 د" · "بعد ساعة" · "10:00 ص" · "بكرة 8:00 ص" · "الأحد 8:00 ص". */
 export function lectureWhen(next: NextLecture, now: Date): string {
-  const time = next.slot.start_time;
+  const time = formatClock(next.slot.start_time);
   if (next.dayOffset === 0) {
     const nowMin = minutesOf(now);
     if (next.startMin <= nowMin) return "الآن";

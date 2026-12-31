@@ -9,10 +9,10 @@ test("profile tabs keep their place in the URL and one save bar covers the edits
   await expect(page.getByRole("heading", { name: "البيانات الأساسية" })).toBeVisible();
   await expect(page.getByText("عندك تغييرات غير محفوظة")).toHaveCount(0);
 
-  await page.getByPlaceholder("أدخل اسمك...").fill("عمر المعاشي");
+  await page.getByLabel("الاسم الكامل").fill("عمر المعاشي");
   await expect(page.getByText("عندك تغييرات غير محفوظة")).toBeVisible();
   await page.getByRole("button", { name: "حفظ التغييرات" }).click();
-  await expect(page.getByText("تم حفظ الملف الشخصي بنجاح")).toBeVisible();
+  await expect(page.getByText("حفظنا ملفك")).toBeVisible();
   await expect(page.getByText("عندك تغييرات غير محفوظة")).toHaveCount(0);
 
   await tabs.getByRole("tab", { name: "الخصوصية" }).click();

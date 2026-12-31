@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { Library } from "lucide-react";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
 import { buttonClass } from "@/components/ds/button";
 import { PageHeader } from "@/components/ds/layout";
@@ -14,6 +13,7 @@ import { dayKey, daysBetween, upcomingExams, whenLabel } from "@/lib/exams";
 import { lectureWhen, nextLecture } from "@/lib/today";
 import { useCourses } from "@/lib/use-courses";
 import { useExamsStore } from "@/store/examsStore";
+import { SubjectCover } from "@/components/course/subject-cover";
 
 export function CourseList() {
   const courses = useCourses();
@@ -30,7 +30,7 @@ export function CourseList() {
       <PageHeader title="موادي" text="كل مادة ومحاضراتها واختباراتها وغيابها في صفحة وحدة." />
       {current.length === 0 ? (
         <EmptyState
-          art={<Library />}
+          mood="listen"
           title="ما عندنا مواد لهذا الفصل"
           text="ارفع جدولك أو سجلك الأكاديمي مرة وحدة، وتطلع موادك هنا."
           action={
@@ -41,28 +41,34 @@ export function CourseList() {
           }
         />
       ) : (
-        <List aria-label="مواد هذا الفصل">
+        <ul aria-label="مواد هذا الفصل" className="grid gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
           {current.map((c) => {
             const exam = upcomingExams(examsOf(c, exams), today)[0];
             const next = nextLecture(c.slots, now);
             const st = absences.find((r) => courseKey(r.code) === c.key)?.st;
-            return (
-              <ListRow
-                key={c.key}
-                href={courseHref(c.key)}
-                title={c.name}
-                detail={next ? `المحاضرة الجاية: ${lectureWhen(next, now)}` : c.code}
-                trailing={
-                  st && st.level !== "safe" ? (
+            const flag = st && st.level !== "safe" ? (
                     <Pill tone={st.level === "warning" ? "warning" : "danger"}>{st.level === "deprived" ? "تجاوزت حد الغياب" : st.remaining === 0 ? "آخر حد للغياب" : `باقي لك ${st.remaining} ${st.remaining === 1 ? "غياب" : "غيابات"}`}</Pill>
                   ) : exam ? (
                     <Pill tone="info">اختبار {whenLabel(daysBetween(today, exam.date))}</Pill>
-                  ) : null
-                }
-              />
+                  ) : null;
+            return (
+              <li key={c.key}>
+                <Link
+                  href={courseHref(c.key)}
+                  prefetch={false}
+                  className="card-key group flex h-full overflow-hidden sm:flex-col rounded-card border border-line bg-surface focus-ring"
+                >
+                  <SubjectCover name={c.name} code={c.code} className="w-36 shrink-0 sm:aspect-video sm:w-full" />
+                  <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-4 sm:justify-start">
+                    <span className="text-subheading font-bold text-ink">{c.name}</span>
+                    <span className="text-small text-ink-muted">{next ? `المحاضرة الجاية: ${lectureWhen(next, now)}` : c.code}</span>
+                    {flag && <span className="mt-1">{flag}</span>}
+                  </span>
+                </Link>
+              </li>
             );
           })}
-        </List>
+        </ul>
       )}
       {taken.length > 0 && (
         <details className="rounded-card border border-line p-4">

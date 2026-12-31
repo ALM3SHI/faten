@@ -20,7 +20,7 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ds/button";
-import { Calculator, TrendingUp, Target, Clock, Plus } from "lucide-react";
+import { TrendingUp, Target, Clock, Plus } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { useTranscriptStore } from "@/store/transcriptStore";
@@ -39,6 +39,10 @@ import {
 import { TranscriptDialog, groupBySemester } from "@/components/gpa/transcript-dialog";
 import { SummaryCard, RequiredToGraduateCard } from "@/components/gpa/summary-cards";
 import { EmptyTranscriptState } from "@/components/gpa/empty-state";
+import { GpaClimb } from "@/components/look/gpa-climb";
+import { feel } from "@/store/fennecStore";
+import { PAGE } from "@/components/ds/page";
+import { count } from "@/lib/format-date";
 
 // ──────────────────────────────────────────────────────────────────
 // Page
@@ -143,8 +147,12 @@ export default function GPAPage() {
   ]);
 
   // ── Mutations ────────────────────────────────────────────────────
-  const setSimGrade = (code: string, grade: SelectableGrade) =>
-    setSimulatedGrades((prev) => ({ ...prev, [code]: grade }));
+  const setSimGrade = (code: string, grade: SelectableGrade) => {
+      const before = GRADE_POINTS[simulatedGrades[code] ?? "A"] ?? 0;
+      const after = GRADE_POINTS[grade] ?? 0;
+      if (after !== before) feel(after > before ? "happy" : "worried", { ms: 1400 });
+      setSimulatedGrades((prev) => ({ ...prev, [code]: grade }));
+    };
 
   const setMockField = <K extends keyof MockCourse>(
     id: string,
@@ -168,31 +176,19 @@ export default function GPAPage() {
 
   // ── Render ───────────────────────────────────────────────────────
   return (
-    <div className="ds-page min-h-screen bg-canvas text-ink pb-24">
+    <div className="ds-page min-h-screen bg-canvas text-ink">
       <Navbar />
-      <div className="aurora">
-        <div className="aurora-blob blob-1 opacity-10" />
-        <div className="aurora-blob blob-2 opacity-10" />
-      </div>
-
-      <main className="container mx-auto pt-24 px-4 md:px-8">
-
-        <SectionTabs className="mb-6 max-w-6xl mx-auto" />
-        <div className="max-w-6xl mx-auto space-y-8">
-          {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div>
-              <h1 className="text-title font-bold flex items-center gap-3">
-                <Calculator className="w-8 h-8 text-info-ink" />
-                محاكي المعدل
-              </h1>
-            </div>
-          </div>
+      <main className={PAGE}>
+        <SectionTabs className="mb-4" />
+        <div className="space-y-8">
+          <h1 className="text-title font-extrabold">محاكي المعدل</h1>
 
           {!hasTranscript ? (
             <EmptyTranscriptState />
           ) : (
             <>
+              <GpaClimb gpa={projection.projectedGpa} target={targetGpa} label="معدلك بعد هذي الدرجات" />
+
               {/* Summary cards */}
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500 delay-100 fill-mode-both [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1">
                 <SummaryCard
@@ -231,8 +227,8 @@ export default function GPAPage() {
               <SimulatorSection
                 subtitle={
                   simulatorRows.length === 0
-                    ? "لا توجد مواد مسجّلة — أضف مادة افتراضية لتجربة الأثر"
-                    : `${simulatorRows.length} مادة • ${projection.termHours} ساعة • معدل الفصل ${projection.termGpa.toFixed(2)}`
+                    ? "ما عندك مواد مسجّلة. أضف مادة افتراضية وشوف أثرها."
+                    : `${count(simulatorRows.length, "مادة", "مواد", "مادتين")}، ${count(projection.termHours, "ساعة", "ساعات", "ساعتين")}، ومعدل الفصل ${projection.termGpa.toFixed(2)}`
                 }
               >
                 <div className="space-y-2.5">

@@ -14,11 +14,10 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { EmptyState } from "@/components/ds/states";
-import { BlankLectureArt } from "@/components/sketch/notebook-art";
 import { Button } from "@/components/ds/button";
 import { useRouter } from "next/navigation";
 import { BookOpenCheck, Brain, CalendarClock, FileText, GraduationCap, Loader2, RefreshCw, Upload, X } from "lucide-react";
-import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useLatch } from "@/lib/use-latch";
 import { LectureRow, PackRow } from "@/components/study/file-rows";
 import { fetchWithAuth } from "@/lib/api";
 import { saveLectureFile, sha256Hex } from "@/lib/lecture-files";
@@ -44,6 +43,7 @@ import { useStudyStore } from "@/store/studyStore";
 import { useExamsStore } from "@/store/examsStore";
 import { dayKey, daysBetween, upcomingExams, whenLabel } from "@/lib/exams";
 
+const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
 const PreparingCard = dynamic(() => import("@/components/study/preparing").then((m) => m.PreparingCard), { ssr: false });
 
 const TUTOR_STEPS = ["أرفع الملف…", "أقرأ الصفحات والجداول والصور…", "أرتّب المحاضرة في موضوعات…", "أجهّز خطة الدراسة…"];
@@ -63,6 +63,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
   const [lectures, setLectures] = useState<LectureSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<LectureSummary | null>(null);
+  const asked = useLatch(toDelete !== null);
 
   // sent in the chat, or picked here before leaving the page
   const [file, showFile] = useState<File | null>(() => studyFile.current);
@@ -272,7 +273,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
                 <Button variant="bare"
                   type="button"
                   onClick={() => router.push(`/tutor?lecture=${encodeURIComponent(l.id)}&review=1`)}
-                  className="h-9 px-4 rounded-control bg-brand text-on-brand text-small font-bold shrink-0"
+                  className="h-10 px-4 key rounded-control border border-transparent bg-brand text-on-brand text-small font-bold shrink-0"
                 >
                   راجع ({l.reviewDue})
                 </Button>
@@ -300,6 +301,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
         {!file ? (
           <label
             htmlFor="study-file"
+            data-fennec="study-drop"
             onDragOver={(e) => {
               e.preventDefault();
               setDrag(true);
@@ -386,7 +388,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
                 type="button"
                 onClick={quick}
                 disabled={!!busy}
-                className="h-11 rounded-control bg-brand text-on-brand font-bold inline-flex items-center justify-center gap-2 hover:bg-brand-hover disabled:opacity-70"
+                className="h-11 key rounded-control border border-transparent bg-brand text-on-brand font-bold inline-flex items-center justify-center gap-2 hover:bg-brand-hover disabled:opacity-70"
               >
                 {busy === "quick" && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}
                 {busy === "quick" ? "أقرأ الملف وأجهّز المذاكرة…" : "جهّز لي المذاكرة"}
@@ -416,7 +418,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
           </div>
         )}
         {nothingYet && (
-          <EmptyState art={<BlankLectureArt />} title="لم ترفع محاضرة بعد." text={nextExam ? "ارفع أول محاضرة، ونشرحها لك ونختبرك فيها." : "ابدأ بأقرب محاضرة عندك اختبار فيها."} className="py-8" />
+          <EmptyState mood="listen" title="لم ترفع محاضرة بعد." text={nextExam ? "ارفع أول محاضرة، ونشرحها لك ونختبرك فيها." : "ابدأ بأقرب محاضرة عندك اختبار فيها."} className="py-8" />
         )}
 
         <ul className="space-y-2">
@@ -437,15 +439,15 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
         </ul>
       </section>
 
-      <ConfirmDialog
+      {asked && <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(o) => !o && setToDelete(null)}
         title="حذف المحاضرة"
-        description="سيُحذف تقدّمك وسجل المذاكرة لهذه المحاضرة. لا يمكن التراجع."
+        description="ينحذف تقدّمك في هذي المحاضرة، وما يرجع."
         confirmLabel="حذف"
         destructive
         onConfirm={() => toDelete && void remove(toDelete)}
-      />
+      />}
     </div>
   );
 }

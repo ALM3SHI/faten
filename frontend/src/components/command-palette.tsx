@@ -7,6 +7,7 @@ import { CornerDownLeft, FileText, MapPin, Search, Sparkles, Zap } from "lucide-
 import { GROUP_LABEL, roomCommands, searchCommands, type Command, type CommandGroup } from "@/lib/commands";
 import { isAdmin } from "@/lib/admin";
 import { cn } from "@/lib/utils";
+import { PageIcon, hasPageIcon } from "@/components/look/page-icon";
 
 const GROUP_ICON: Record<CommandGroup, typeof Search> = { pages: FileText, actions: Zap, rooms: MapPin, ask: Sparkles };
 
@@ -136,7 +137,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                       selected ? "bg-info-soft text-info-ink" : "text-ink",
                     )}
                   >
-                    <Icon className="size-4 shrink-0 opacity-70" aria-hidden />
+                    {command.href && hasPageIcon(command.href) ? <PageIcon href={command.href} className="size-6" /> : <Icon className="mx-1 size-4 shrink-0 opacity-70" aria-hidden />}
                     <span className="min-w-0 flex-1 truncate font-medium">{command.label}</span>
                     {command.hint && <span className="shrink-0 text-small opacity-70">{command.hint}</span>}
                     {selected && <CornerDownLeft className="size-4 shrink-0 opacity-70" aria-hidden />}

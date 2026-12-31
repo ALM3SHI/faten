@@ -10,7 +10,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpenCheck, Library, MessageSquare, Plus, Star } from "lucide-react";
+import { BookOpenCheck, MessageSquare, Plus, Star } from "lucide-react";
 import { AttendanceCard } from "@/components/attendance/attendance-card";
 import { CourseLectures } from "@/components/course/course-lectures";
 import { Button, buttonClass } from "@/components/ds/button";
@@ -36,6 +36,7 @@ import { useAgendaInput } from "@/lib/use-study-plan";
 import { useExamsStore } from "@/store/examsStore";
 import { taskKey, usePlanStore } from "@/store/planStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { SubjectCover } from "@/components/course/subject-cover";
 
 const ExamFormDialog = dynamic(() => import("@/components/exams/exam-form").then((m) => m.ExamFormDialog), { ssr: false });
 
@@ -55,7 +56,7 @@ export function CourseView({ code }: { code: string }) {
       <div className="space-y-6">
         <SectionTabs />
         <EmptyState
-          art={<Library />}
+          mood="think"
           title="ما لقينا هذه المادة"
           text="ممكن تغيّر جدولك أو سجلك من آخر مرة."
           action={<Link href="/course" prefetch={false} className={buttonClass({ variant: "primary" })}>كل موادي</Link>}
@@ -76,6 +77,7 @@ export function CourseView({ code }: { code: string }) {
   return (
     <div className="space-y-6">
       <SectionTabs leaf={course.name} />
+      <SubjectCover name={course.name} code={course.code} className="h-40 rounded-card sm:h-52" />
       <PageHeader
         title={course.name}
         text={facts.join(" · ")}

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { GRADE_POINTS, SELECTABLE_GRADES, gradeToneClass } from "@/lib/grade-scale";
+import { count } from "@/lib/format-date";
 
 // ── 3. High-ROI Course Dialog — Unified What-If Simulator ────────
 // Sprint 2 — Bug #12 fix:
@@ -108,7 +109,7 @@ export function RoiSimulatorDialog({
       ? { glow: "hsl(160, 95%, 55%)", text: "text-success-ink " }
       : delta <= -0.05
         ? { glow: "hsl(0, 80%, 60%)", text: "text-danger-ink " }
-        : { glow: "hsl(245, 78%, 62%)", text: "text-info-ink" };
+        : { glow: "var(--chart-1)", text: "text-info-ink" };
 
   const resetAll = () =>
     setPicks(Object.fromEntries(roster.map((c) => [c.code, "A+"])));
@@ -177,7 +178,7 @@ export function RoiSimulatorDialog({
               في مادة{" "}
               <span className="font-bold">{leverageCourse.name}</span>{" "}
               <span className="text-warning-ink font-normal">
-                ({leverageCourse.credits} ساعات — أعلى ثقل في فصلك).
+                ({count(leverageCourse.credits, "ساعة", "ساعات", "ساعتين")}، أعلى ثقل في فصلك).
               </span>
             </p>
           </div>
@@ -188,7 +189,7 @@ export function RoiSimulatorDialog({
           <div className="h-[180px] flex flex-col items-center justify-center border-2 border-dashed border-line rounded-card text-center gap-2 p-6">
             <Zap className="w-8 h-8 text-ink-muted" />
             <p className="text-small text-ink-muted">
-              لا توجد مواد مسجّلة في الفصل الحالي. أكمل الإعداد من الملف الشخصي.
+              ما عندك مواد مسجّلة هذا الفصل. ارفع سجلك من ملفك الشخصي.
             </p>
           </div>
         ) : (

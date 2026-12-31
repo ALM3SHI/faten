@@ -9,7 +9,7 @@
  */
 
 import { useState } from "react";
-import { BookOpenCheck, CalendarX2, Check, MapPin, Plus, Search, Trash2 } from "lucide-react";
+import { BookOpenCheck, Check, MapPin, Plus, Search, Trash2 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import {
   Button,
@@ -212,7 +212,7 @@ export default function DesignSystemPage() {
               </Loading>
             </Card>
             <EmptyState
-              art={<CalendarX2 />}
+              mood="listen"
               title="ما عندك اختبارات مسجّلة"
               text="أضف اختبارك القادم ويبدأ العدّ التنازلي وخطة المراجعة."
               action={<Button variant="primary"><Plus aria-hidden />أضف اختبارًا</Button>}

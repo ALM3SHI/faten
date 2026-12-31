@@ -16,7 +16,7 @@ test("«وقتي» shows the week and records an absence from the lecture", asyn
   const lecture = page.getByText(/^محاضرة\s*الذكاء الاصطناعي/);
   await expect(lecture).toBeVisible();
   await page.getByRole("button", { name: "غبت" }).click();
-  await expect(page.getByRole("button", { name: "سُجّل غياب ✓" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "سُجّل غياب" })).toBeVisible();
   await expect(page.getByText(/الغياب 1 من/)).toBeVisible();
 
   // the same record the attendance page reads
@@ -27,8 +27,9 @@ test("«وقتي» shows the week and records an absence from the lecture", asyn
 
 test("every tool of «وقتي» is one tap away", async ({ page }) => {
   await page.goto("/time/");
-  const tools = page.getByRole("region", { name: "كل أدوات وقتي" });
-  await tools.getByRole("link", { name: /الاختبارات/ }).click();
+  // a row under the title on phones, the sidebar on a laptop
+  const tools = page.getByRole("region", { name: "كل أدوات وقتي" }).or(page.getByRole("navigation", { name: "صفحات وقتي" }));
+  await tools.getByRole("link", { name: /الاختبارات/ }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/exams\/?$/);
 });
 

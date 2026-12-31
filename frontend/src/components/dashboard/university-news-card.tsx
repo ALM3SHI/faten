@@ -75,7 +75,7 @@ export function UniversityNewsCard({ bare, limit = 5 }: { bare?: boolean; limit?
           ))
         ) : items.length === 0 ? (
           <div className="h-full min-h-[140px] flex flex-col items-center justify-center gap-3 text-small text-ink-muted text-center border-2 border-dashed border-line rounded-card p-4">
-            {failed ? "تعذّر جلب الأخبار الآن." : "لا توجد أخبار حالياً."}
+            {failed ? "تعذّر جلب الأخبار الآن." : "ما فيه أخبار الحين."}
             <Button variant="bare"
               type="button"
               onClick={() => {

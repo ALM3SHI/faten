@@ -5,6 +5,7 @@ import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { GRADE_POINTS, SELECTABLE_GRADES, gradeToneClass, MUTED_GRADE_TONE, type SelectableGrade } from "@/lib/grade-scale";
+import { count } from "@/lib/format-date";
 
 const CURRENT_TERM_LABEL = "الفصل الحالي";
 
@@ -70,7 +71,7 @@ export function RegisteredCourseRow({
         </div>
       </div>
       <div className="col-span-4 sm:col-span-2 text-caption text-ink-muted">
-        <span className="font-mono font-bold text-ink">{row.credits}</span> ساعة
+        {count(row.credits, "ساعة", "ساعات", "ساعتين")}
       </div>
       <div className="col-span-4 sm:col-span-2 text-caption text-ink-muted font-mono">
         {((GRADE_POINTS[row.grade] ?? 0) * row.credits).toFixed(2)} نقطة
@@ -169,6 +170,7 @@ function GradePicker({
       )}
     >
       <select
+        data-fennec="grades"
         value={value}
         onChange={(e) => onChange(e.target.value as SelectableGrade)}
         aria-label="التقدير المتوقع"

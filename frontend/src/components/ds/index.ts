@@ -12,4 +12,6 @@ export { Button, IconButton, buttonClass, type ButtonProps, type ButtonSize, typ
 export { Field, FileDrop, Input, Select, Textarea } from "./field";
 export { Card, List, ListRow, Notice, Pill, Stat, StatGroup, type Tone } from "./surface";
 export { EmptyState, ErrorState, Loading, Skeleton } from "./states";
-export { PageHeader, SectionHeader, Sheet } from "./layout";
+export { PageHeader, SectionHeader } from "./layout";
+export { PAGE } from "./page";
+export { Sheet } from "./sheet";

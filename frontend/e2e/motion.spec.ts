@@ -16,7 +16,10 @@ async function strokesState(page: Page) {
 test("reduced motion: the landing page and its chalkboard are fully drawn and readable", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("اللائحة");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("صار له فطن");
+
+  // the room stands still: no flicker, no gliding camera
+  expect(await page.evaluate(() => document.querySelector("main")!.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity && a.playState === "running").length)).toBe(0);
 
   // every section heading is visible once scrolled to
   for (const h of await page.getByRole("heading", { level: 2 }).all()) {
@@ -35,6 +38,26 @@ test("reduced motion: the landing page and its chalkboard are fully drawn and re
     expect(s.state).toBeNull();
     for (const o of s.offsets) expect(parseFloat(o)).toBe(0);
   }
+});
+
+test("the tablet is washed and written again for each hour of the day", async ({ page }) => {
+  await page.goto("/");
+  // the real app is on it from the start
+  await expect(page.getByRole("img", { name: /شاشة «اليوم»/ })).toBeVisible();
+
+  const day = page.getByRole("region", { name: "يومك مع فطن" });
+  const hours = day.getByRole("article");
+  await expect(hours).toHaveCount(6);
+  const screens = [/شاشة «اليوم»/, /شاشة الخريطة/, /شاشة الدرس/, /شاشة المحادثة/, /شاشة «وقتي»/, /شاشة «معدّلي»/];
+  for (const [i, name] of screens.entries()) {
+    await hours.nth(i).evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await expect(hours.nth(i).getByRole("heading")).toBeInViewport();
+    await expect(hours.nth(i).getByRole("link")).toBeInViewport();
+    const screen = page.getByRole("img", { name });
+    await expect(screen).toHaveCSS("opacity", "1");
+    expect(await screen.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("with motion, the chalk marks draw themselves when the board scrolls into view", async ({ page }) => {

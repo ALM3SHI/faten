@@ -5,6 +5,8 @@
    The navbar Sun/Moon toggle is what flips that class — see
    components/navbar.tsx. The pre-hydration script in app/layout.tsx applies
    it before paint to prevent FOUC. */
+/* the landing scene changes from the tall picture to the wide one here */
+@custom-variant wide (@media (min-aspect-ratio: 5/4));
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Tokens that drive Tailwind utilities. `@theme inline` means the value is
@@ -88,6 +90,7 @@
   --color-warning-soft: var(--ds-warning-soft);
   --color-warning-line: var(--ds-warning-line);
   --color-warning-ink: var(--ds-warning-ink);
+  --color-lamp: var(--lamp);
   --color-danger-soft: var(--ds-danger-soft);
   --color-danger-line: var(--ds-danger-line);
   --color-danger-ink: var(--ds-danger-ink);
@@ -111,6 +114,15 @@
   --text-small--line-height: 1.7;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1.5;
+  /* The landing page only: a poster needs sizes an app screen never does. */
+  --text-figure: clamp(2.75rem, 7vw, 4rem);
+  --text-figure--line-height: 1;
+  --text-poster: clamp(2.25rem, 6.5vw, 3.75rem);
+  --text-poster--line-height: 1.2;
+  --text-scene: clamp(1.75rem, 4vw, 2.5rem);
+  --text-scene--line-height: 1.25;
+  --text-lead: 1.0625rem;
+  --text-lead--line-height: 1.9;
 
   /* Three corner radii (+ rounded-full for pills) */
   --radius-control: 8px;
@@ -206,6 +218,8 @@
   --ds-line-strong: oklch(0.8 0.004 280);
   --ds-brand: hsl(245 65% 52%);
   --ds-brand-hover: hsl(245 65% 46%);
+  --ds-brand-edge: hsl(245 65% 38%);
+  --ds-accent: #18c5dc;
   --ds-success-soft: hsl(152 55% 94%);
   --ds-board: hsl(160 30% 18%);
   --ds-board-ink: hsl(45 30% 93%);
@@ -239,6 +253,23 @@
   --chart-3: hsl(197 37% 24%);
   --chart-4: hsl(43 74% 66%);
   --chart-5: hsl(27 87% 67%);
+
+  /* فطن, and the land under the day's sky (painted; public/look) */
+  --fox-fur: #5546ea;
+  --fox-fur-deep: #4032cf;
+  --fox-ear: #2ad3e6;
+  --fox-ear-deep: #5a4ff0;
+  --fox-shade: #2a1f9e;
+  --fox-muzzle: #f1efff;
+  --fox-lid: #4a3cdd;
+  --fox-dark: #15123f;
+  --fox-fur-light: #7a6cff; --fox-fur-far: #3526b4; --fox-tip: #2ad3e6; --fox-rim: drop-shadow(0 0 0.8px rgb(255 255 255 / 0.95)) drop-shadow(0 0 0.6px rgb(255 255 255 / 0.6));
+  --lamp: #d98a12;
+  --land: url(/look/land-faten.webp);
+  --land-small: url(/look/land-faten-s.webp);
+  --subjects: url(/look/subjects-faten.webp);
+  --lamp-x: 81%;
+  --lamp-y: 25%;
 
   color-scheme: light;
 }
@@ -589,3 +620,73 @@ html[data-focus] {
 .board-mode li {
   text-shadow: 0 0 1px hsl(45 30% 93% / 0.3);
 }
+
+/* ── Keys ────────────────────────────────────────────────────────────────
+   Buttons that do something stand on an edge and go down when pressed. */
+.key { --edge: var(--ds-brand-edge); box-shadow: 0 3px 0 var(--edge); transition: transform 80ms, box-shadow 80ms, background-color 0.12s, border-color 0.12s; }
+/* on anything but the brand colour, the edge is the line under a light key */
+.key:not(.bg-brand, .bg-primary) { --edge: color-mix(in srgb, var(--ds-line-strong) 70%, var(--ds-line)); }
+.key:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--edge); }
+
+.subject-cover { background-image: var(--subjects); background-size: 300% 300%; }
+/* a card that opens something lifts a little, and gives when pressed */
+.card-key { box-shadow: 0 4px 0 var(--ds-line); transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
+.card-key:hover { transform: translateY(-3px); box-shadow: 0 7px 0 var(--ds-line); border-color: var(--ds-line-strong); }
+.card-key:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ds-line); transition-duration: 60ms; }
+@media (prefers-reduced-motion: reduce) { .card-key, .card-key:hover, .card-key:active { transform: none; } }
+
+/* ── Looks ───────────────────────────────────────────────────────────────
+   «الصحراء» (lib/look.ts): the same site in sand, clay and saffron, with a
+   Sadu band. It only re-points tokens, so every page follows. */
+[data-look="desert"] {
+  --accent: #b4532a; --accent-2: #e9a23b; --accent-text: #8a3c1a; --accent-glow: rgb(180 83 42 / 0.18); --accent-dim: rgb(180 83 42 / 0.1); --accent-2-dim: rgb(233 162 59 / 0.14);
+  --background: #fbf4e6; --foreground: #3a2415; --card: #fffcf5; --card-foreground: #3a2415; --popover: #fffcf5; --popover-foreground: #3a2415;
+  --primary: #a84a24; --secondary: #f6ead2; --secondary-foreground: #3a2415; --muted-text: #715840; --accent-shadcn: #f6ead2; --accent-foreground: #3a2415;
+  --border: #eadabb; --input: #eadabb; --ring: #b4532a; --chart-grid: #eadabb;
+  --chart-1: #b4532a; --chart-2: #e9a23b; --chart-3: #5e7f3a; --chart-4: #2c8d95; --chart-5: #7a2435;
+  --ds-canvas: #fbf4e6; --ds-surface: #fffcf5; --ds-surface-raised: #fffcf5; --ds-surface-sunken: #f6ead2; --ds-ink: #3a2415; --ds-ink-muted: #6e553e; --ds-line: #eadabb; --ds-line-strong: #d3bb90;
+  --ds-brand: #a84a24; --ds-brand-hover: #96401d; --ds-brand-edge: #6f2d13; --ds-accent: #e9a23b;
+  --ds-info-soft: #fbe6cf; --ds-info-line: #e9bf95; --ds-info-ink: #8a3c1a;
+  --ds-shadow-card: 0 1px 2px rgb(90 50 20 / 0.07); --ds-shadow-menu: 0 4px 12px rgb(90 50 20 / 0.13); --ds-shadow-dialog: 0 16px 40px rgb(90 50 20 / 0.2);
+  --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #2b1710; --fox-fur-light: #f6cf97; --fox-fur-far: #bd7f42; --fox-tip: #fff1d8; --fox-rim: drop-shadow(0 0 0.8px rgb(255 252 244 / 0.95)) drop-shadow(0 0 0.6px rgb(120 70 30 / 0.4));
+  --land: url(/look/land-desert.webp); --land-small: url(/look/land-desert-s.webp); --subjects: url(/look/subjects-desert.webp); --lamp-x: 84%; --lamp-y: 21%;
+}
+.dark[data-look="desert"] {
+  --accent-text: #f3b98a;
+  --background: #17100b; --foreground: #f7ecdc; --card: #211811; --card-foreground: #f7ecdc; --popover: #261c14; --popover-foreground: #f7ecdc;
+  --primary: #bd5a30; --secondary: #2d2118; --secondary-foreground: #f7ecdc; --muted-text: #c9b196; --accent-shadcn: #2d2118; --accent-foreground: #f7ecdc;
+  --border: #3b2c20; --input: #3b2c20; --chart-grid: #3b2c20;
+  --ds-canvas: #17100b; --ds-surface: #211811; --ds-surface-raised: #2a1f16; --ds-surface-sunken: #120c08; --ds-ink: #f5e9d8; --ds-ink-muted: #c9b196; --ds-line: #3b2c20; --ds-line-strong: #5a4431;
+  --ds-info-soft: #3a2316; --ds-info-line: #6b3f24; --ds-info-ink: #f6bd8e;
+  --ds-shadow-card: 0 1px 2px rgb(0 0 0 / 0.35); --ds-shadow-menu: 0 6px 16px rgb(0 0 0 / 0.5); --ds-shadow-dialog: 0 20px 48px rgb(0 0 0 / 0.65);
+}
+.sadu { display: none; }
+[data-look="desert"] .sadu, [data-look="desert"] .sadu-top::before {
+  content: ""; display: block; height: 26px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='26'%3E%3Crect width='48' height='26' fill='%237a2a17'/%3E%3Cpath d='M0 0h48v3H0zM0 23h48v3H0z' fill='%231c120d'/%3E%3Cpath d='M0 4.500h48M0 21.500h48' stroke='%23f4dfb4' stroke-width='1.500'/%3E%3Cpath d='M0 20L12 6 24 20zM24 20L36 6 48 20z' fill='%23f4dfb4'/%3E%3Cpath d='M5 20L12 12 19 20zM29 20L36 12 43 20z' fill='%23c4502a'/%3E%3Cpath d='M9 20l3-3.500 3 3.500zM33 20l3-3.500 3 3.500z' fill='%231c120d'/%3E%3C/svg%3E") center / 48px 26px repeat-x;
+}
+[data-look="desert"] .sadu-top::before { flex-shrink: 0; margin: -1rem -0.75rem 0; }
+/* the circle a look opens from (lib/look.ts) */
+[data-look-changing]::view-transition-old(root), [data-look-changing]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* The two looks as they are offered in the profile, each in its own colours. */
+.look-swatch[data-swatch="faten"] { background: url(/look/land-faten-s.webp) 70% bottom / 300px no-repeat, linear-gradient(#2f55e8, #8fb4ff); --fox-fur: #5546ea; --fox-fur-deep: #4032cf; --fox-ear: #2ad3e6; --fox-ear-deep: #5a4ff0; --fox-shade: #2a1f9e; --fox-muzzle: #f1efff; --fox-lid: #4a3cdd; --fox-dark: #15123f; }
+.look-swatch[data-swatch="desert"] { background: url(/look/land-desert-s.webp) 70% bottom / 300px no-repeat, linear-gradient(#176f83, #f3e0ae); --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #2b1710; --fox-fur-light: #f6cf97; --fox-fur-far: #bd7f42; --fox-tip: #fff1d8; }
+
+/* one فطن on a page: its opening picture already has him */
+main:has([data-stage]) [data-fennec-figure] { display: none; }
+
+/* the floor plan in the look's own colour: its greys take the brand's hue */
+.floor-tint { background: var(--ds-brand); mix-blend-mode: color; opacity: 0.55; }
+.dark .floor-plan { filter: invert(0.92) brightness(0.85); }
+
+/* below a short page, the same ground as the page */
+body:has(.ds-page) { background: var(--ds-canvas); }
+
+/* wherever he is drawn, the same thin light edge as on the page */
+[data-fennec-figure] canvas, canvas[data-fox] { filter: var(--fox-rim); }
+
+/* the site's own signs; the desert look wears the painted ones */
+.page-sign { display: block; }
+.page-sign-painted { display: none; }
+[data-look="desert"] .page-sign { display: none; }
+[data-look="desert"] .page-sign-painted { display: block; }

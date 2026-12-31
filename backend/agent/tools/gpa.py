@@ -185,7 +185,7 @@ async def _predict_gpa_pathway(ctx: ToolContext, args: dict) -> dict:
     if remaining_qp_needed <= 0:
         return {
             "success": True,
-            "message": "🎉 أنت بالفعل تتجاوز المعدل المستهدف! استمر هكذا.",
+            "message": "أنت بالفعل تتجاوز المعدل المستهدف! استمر هكذا.",
             "current_gpa": str(current_gpa),
             "target_gpa": str(target),
             "status": "already_achieved",
@@ -197,7 +197,7 @@ async def _predict_gpa_pathway(ctx: ToolContext, args: dict) -> dict:
     if required_semester_gpa > 4.0:
         return {
             "success": True,
-            "message": f"⚠️ للأسف، الوصول لمعدل {target} يتطلب معدل فصلي {required_semester_gpa} وهو مستحيل (أعلى من 4.00). جرب هدفاً أقل أو انتظر فصول إضافية.",
+            "message": f"للأسف، الوصول لمعدل {target} يتطلب معدل فصلي {required_semester_gpa} وهو مستحيل (أعلى من 4.00). جرب هدفاً أقل أو انتظر فصول إضافية.",
             "current_gpa": str(current_gpa),
             "target_gpa": str(target),
             "required_semester_gpa": str(required_semester_gpa),
@@ -253,7 +253,7 @@ async def _predict_gpa_pathway(ctx: ToolContext, args: dict) -> dict:
         "scenario": scenario,
         "course_targets": course_targets,
         "status": "achievable",
-        "message": f"📊 للوصول لمعدل {target}، تحتاج معدل فصلي {required_semester_gpa} هذا الفصل.",
+        "message": f"للوصول لمعدل {target}، تحتاج معدل فصلي {required_semester_gpa} هذا الفصل.",
     }
 
 

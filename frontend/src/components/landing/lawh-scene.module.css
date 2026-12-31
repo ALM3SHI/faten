@@ -1,0 +1,97 @@
+/* The room with the student's writing tablet (components/landing/lawh-scene.tsx).
+   The pictures are cut from one photograph: the room, and the desk with
+   everything on it. They share one canvas, so percentages place them exactly.
+   The camera moves by transitions on `data-shot`; nothing here needs JS to be
+   visible, and with reduced motion the camera cuts instead of gliding. */
+
+.scene { position: relative; --room: url(/landing/scene/tall-day.webp); --desk: none; --wall: #e9e5dc; --floor: #2e1d12; }
+:global(.dark) .scene { --room: url(/landing/scene/tall-night.webp); --wall: #0d0d0e; --floor: #0d0906; }
+
+.stage { position: sticky; top: 0; height: 100svh; overflow: clip; background: linear-gradient(var(--wall) 45%, var(--floor) 60%); }
+
+.camera {
+  position: absolute; bottom: 0; left: 50%; aspect-ratio: 860 / 1530; width: max(100vw, 56.25svh);
+  transform-origin: 50% 70%; transform: translate3d(-50%, 5%, 0);
+  transition: transform 1.5s cubic-bezier(0.22, 0.7, 0.16, 1);
+}
+.room, .desk { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; }
+.room { inset: 0; background-image: var(--room); mask-image: linear-gradient(transparent, #000 9%); }
+.desk { inset: 0; }
+.face { position: absolute; left: 33.3%; top: 51.8%; width: 33.5%; height: 35.2%; overflow: hidden; border-radius: 4%/2.4%; }
+
+/* tour, on a phone: the tablet moves up and the words take the lower part */
+.stage:not([data-shot="0"]) .camera { transform: translate3d(-50%, -37%, 0) scale(1.17); }
+
+/* A screen is ink: it multiplies into the chalk of the tablet. The old one is
+   washed off, then the new one is written from the top. */
+.screen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; mix-blend-mode: multiply; opacity: 0; clip-path: inset(0 0 100% 0); transition: opacity 0.35s ease-out, clip-path 0s 0.35s; }
+.screen[data-on] { opacity: 1; clip-path: inset(0 0 0 0); transition: opacity 0.2s 0.3s, clip-path 1s 0.3s cubic-bezier(0.3, 0.5, 0.3, 1); }
+
+.light, .lamp { position: absolute; pointer-events: none; }
+.light { display: none; }
+.lamp { display: none; }
+
+.flow { position: relative; z-index: 1; margin-top: -100svh; }
+.hero { height: 100svh; min-height: 34rem; }
+.headline { font-size: clamp(2.6rem, min(5vw, 11svh), 4.5rem); line-height: 1.16; }
+.step { min-height: 100svh; display: flex; align-items: flex-end; padding-block: 5rem 1rem; }
+@media (max-height: 700px) and (max-aspect-ratio: 5/4) {
+  .points { display: none; }
+  .camera { transform: translate3d(-50%, 13%, 0); }
+}
+/* a tablet held upright: the picture is as wide as the screen, so taller than it */
+@media (min-aspect-ratio: 13/20) and (max-aspect-ratio: 5/4) {
+  .camera { transform: translate3d(-50%, 13%, 0); }
+  .stage:not([data-shot="0"]) .camera { transform: translate3d(-50%, -23%, 0); }
+}
+
+@media (min-aspect-ratio: 5/4) {
+  .scene { --room: url(/landing/scene/room-day.webp); --desk: url(/landing/scene/desk-day.webp); }
+  :global(.dark) .scene { --room: url(/landing/scene/room-night.webp); --desk: url(/landing/scene/desk-night.webp); }
+  .stage { background: var(--wall); }
+  .camera { bottom: auto; top: 50%; left: 0; aspect-ratio: 16 / 9; width: max(100vw, 177.78svh); transform-origin: 34.85% 56%; transform: translate3d(0, -50%, 0); }
+  .stage:not([data-shot="0"]) .camera { transform: translate3d(var(--pan, -5%), -52%, 0) scale(2); }
+  .room { mask-image: none; }
+  .desk { inset: auto; left: 6.5%; top: 28.889%; width: 45.8%; height: 71.111%; background-image: var(--desk); transform-origin: 62% 38%; transform: translate3d(calc(var(--mx, 0) * 7px), calc(var(--my, 0) * 3px), 0); transition: transform 1.5s cubic-bezier(0.22, 0.7, 0.16, 1); }
+  /* the desk is nearer than the wall, so it travels further when the camera moves */
+  .stage:not([data-shot="0"]) .desk { transform: translate3d(calc(var(--drift, 0) * 9px + var(--mx, 0) * 4px), calc(var(--my, 0) * 2px), 0) scale(1.015); }
+  .stage[data-shot="2"], .stage[data-shot="5"] { --pan: -6.2%; --drift: -0.6; }
+  .stage[data-shot="3"], .stage[data-shot="6"] { --pan: -4.2%; --drift: 0.6; }
+  .stage[data-shot="4"], .stage[data-shot="7"] { --pan: -5.4%; --drift: -0.2; }
+  /* the tablet's face, inside the desk picture */
+  .face { left: 50.9%; top: 14.3%; width: 22%; height: 47.6%; }
+  .light { display: block; left: 10%; top: 4%; width: 32%; height: 72%; background: radial-gradient(closest-side, rgb(255 246 220 / 0.75), transparent); }
+  :global(.dark) .light { display: none; }
+  :global(.dark) .lamp { display: block; left: 32%; top: 40%; width: 27%; height: 52%; background: radial-gradient(closest-side, rgb(255 158 70 / 0.34), rgb(255 140 60 / 0.1) 55%, transparent); }
+  /* at night the wall by the lamp is mid-grey: shade the side the words are on */
+  :global(.dark) .stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to left, rgb(12 12 14 / 0.72) 26%, transparent 50%); opacity: 0; transition: opacity 1.2s; }
+  :global(.dark) .stage:not([data-shot="0"])::after { opacity: 1; }
+  .step { align-items: center; padding-block: 5rem; }
+}
+
+/* narrower than a laptop: the room steps aside for the words */
+@media (min-aspect-ratio: 5/4) and (max-aspect-ratio: 3/2) {
+  .camera { left: -11vw; }
+}
+/* a phone held sideways */
+@media (min-aspect-ratio: 5/4) and (max-height: 500px) {
+  .hero { min-height: 0; }
+  .headline { font-size: 2rem; }
+  .points { display: none; }
+  .flow p { font-size: 0.8125rem; line-height: 1.7; margin-top: 0.5rem; }
+  .step { padding-block: 4rem 1rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .light { animation: sun 9s ease-in-out infinite; }
+  .lamp { animation: flicker 3.7s linear infinite; }
+  .rise { animation: rise 1s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .camera, .desk, .stage::after, .screen, .screen[data-on] { transition: none !important; }
+}
+.stage[data-rest] .light, .stage[data-rest] .lamp { animation-play-state: paused; }
+
+@keyframes sun { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+@keyframes flicker { 0%, 100% { opacity: 0.85; } 13% { opacity: 0.62; } 21% { opacity: 0.92; } 38% { opacity: 0.74; } 52% { opacity: 1; } 67% { opacity: 0.7; } 81% { opacity: 0.95; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }

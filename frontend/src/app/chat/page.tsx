@@ -2,7 +2,7 @@
 
 import { Navbar } from "@/components/navbar";
 import { useHydrated } from "@/lib/use-hydrated";
-import { Sparkles, User as UserIcon, History, Settings, Paperclip, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
+import { User as UserIcon, History, Settings, Paperclip, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
 import { useState, useRef, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -47,6 +47,8 @@ import { toast } from "@/lib/toast";
 import { handoffFor } from "@/lib/faten-handoff";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { Fennec } from "@/components/fennec/fennec";
+import { FennecHome } from "@/components/fennec/home";
 
 export default function ChatPage() {
   return (
@@ -66,22 +68,22 @@ const NEW_CHAT_WELCOME =
 // extract the agent's NAVIGATE / navigate_to_page hints and render
 // them as clickable CTA buttons under the bot bubble. The user
 // navigates only when *they* click.
-const NAV_PATH_META: Record<string, { label: string; icon: string }> = {
-  "/dashboard":  { label: "فتح «اليوم»",                icon: "🏠" },
-  "/time":       { label: "فتح «وقتي»",                 icon: "🗓️" },
-  "/record":     { label: "فتح «معدّلي»",               icon: "🎓" },
-  "/study":      { label: "ذاكر محاضرة",                icon: "📚" },
-  "/exams":      { label: "فتح الاختبارات",        icon: "📝" },
-  "/attendance": { label: "فتح الغياب",                 icon: "🛡️" },
-  "/advisor":    { label: "فتح المرشد الأكاديمي",       icon: "🧭" },
-  "/plan":       { label: "عرض الخطة الدراسية",       icon: "📅" },
-  "/gpa":        { label: "فتح محاكي المعدل",          icon: "📊" },
-  "/locations":  { label: "فتح الخريطة والقاعات",          icon: "🗺️" },
-  "/pomodoro":   { label: "فتح جلسة تركيز",        icon: "⏱️" },
-  "/profile":    { label: "فتح الملف الشخصي",              icon: "👤" },
-  "/transcript": { label: "فتح السجل الأكاديمي",        icon: "🎓" },
-  "/schedule":   { label: "فتح الجدول",        icon: "🗓️" },
-  "/community":  { label: "فتح تقييمات المواد",          icon: "💬" },
+const NAV_PATH_META: Record<string, { label: string }> = {
+  "/dashboard":  { label: "فتح «اليوم»" },
+  "/time":       { label: "فتح «وقتي»" },
+  "/record":     { label: "فتح «معدّلي»" },
+  "/study":      { label: "ذاكر محاضرة" },
+  "/exams":      { label: "فتح الاختبارات" },
+  "/attendance": { label: "فتح الغياب" },
+  "/advisor":    { label: "فتح المرشد الأكاديمي" },
+  "/plan":       { label: "عرض الخطة الدراسية" },
+  "/gpa":        { label: "فتح محاكي المعدل" },
+  "/locations":  { label: "فتح الخريطة والقاعات" },
+  "/pomodoro":   { label: "فتح جلسة تركيز" },
+  "/profile":    { label: "فتح الملف الشخصي" },
+  "/transcript": { label: "فتح السجل الأكاديمي" },
+  "/schedule":   { label: "فتح الجدول" },
+  "/community":  { label: "فتح تقييمات المواد" },
 };
 
 /** Older agent replies (and saved threads) may still point at retired paths. */
@@ -101,12 +103,12 @@ const STARTER_PROMPTS = [
 /** Translate an in-app path into an Arabic CTA label + glyph. Falls
  *  back to the raw path so unknown destinations still render a usable
  *  button (and we don't crash on an off-spec NAVIGATE payload). */
-function labelForPath(path: string): { label: string; icon: string } {
+function labelForPath(path: string): { label: string } {
   // Match the bare path (ignore query/hash) against the meta table.
   const bare = path.split(/[?#]/)[0];
   if (NAV_PATH_META[bare]) return NAV_PATH_META[bare];
   if (bare.startsWith("/locations")) return NAV_PATH_META["/locations"];
-  return { label: `الانتقال إلى ${bare}`, icon: "↗️" };
+  return { label: `الانتقال إلى ${bare}` };
 }
 
 /** Pull NAVIGATE (new schema) + navigate_to_page/open_page (legacy
@@ -123,7 +125,7 @@ function extractSuggestedActions(response: ChatResponse): SuggestedNavigation[] 
     if (seen.has(rawPath)) return;
     seen.add(rawPath);
     const meta = labelForPath(rawPath);
-    out.push({ path: rawPath, label: meta.label, icon: meta.icon });
+    out.push({ path: rawPath, label: meta.label });
   };
 
   // New schema: emit_client_action(type=NAVIGATE).
@@ -154,7 +156,7 @@ function withHandoff(actions: SuggestedNavigation[], question: string): Suggeste
   const path = handoffFor(question);
   if (!path || actions.some((a) => a.path.split(/[?#]/)[0] === path)) return actions;
   const meta = labelForPath(path);
-  return [...actions, { path, label: meta.label, icon: meta.icon }];
+  return [...actions, { path, label: meta.label }];
 }
 
 /** Sleek inline CTA row. Uses Next.js <Link> for client-side SPA
@@ -170,7 +172,6 @@ function NavigationCTA({ actions }: { actions: SuggestedNavigation[] }) {
           href={a.path}
           className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-info-line bg-info-soft px-4 text-small font-semibold text-info-ink motion-fast transition-colors hover:border-info-ink focus-ring"
         >
-          <span aria-hidden>{a.icon}</span>
           <span>{a.label}</span>
           <ArrowLeft className="size-4 opacity-70 motion-fast transition-transform group-hover:-translate-x-0.5" aria-hidden />
         </Link>
@@ -474,7 +475,7 @@ function ChatPageContent() {
             {(backendStatus === "waking" || backendStatus === "down") && (
                 <div className="mx-auto max-w-md rounded-card border border-warning-line bg-warning-soft px-4 py-2 text-center text-small text-warning-ink" role="status">
                   {backendStatus === "waking"
-                    ? "جارٍ تجهيز المساعد… أول استخدام بعد فترة هدوء قد يأخذ حتى دقيقة."
+                    ? "فطن يصحى… أول سؤال بعد فترة هدوء ياخذ لين دقيقة."
                     : "تعذّر الوصول للمساعد حالياً. تحقق من اتصالك وحاول بعد قليل."}
                 </div>
               )}
@@ -501,9 +502,8 @@ function ChatPageContent() {
                           <AlertTriangle className="size-4" />
                         </div>
                       ) : (
-                        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand" aria-hidden>
-                          <Sparkles className="size-4" />
-                        </div>
+                        /* the latest answer's فطن is awake; the ones above it are still */
+                        <Fennec still={idx !== messages.length - 1} className="-mt-1 size-11 shrink-0" />
                       )
                     ) : (
                       <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-info-line bg-info-soft text-info-ink" aria-hidden>
@@ -585,9 +585,7 @@ function ChatPageContent() {
                   animate={{ opacity: 1, y: 0 }}
                   className="flex gap-3 items-start w-full flex-row"
                 >
-                  <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand motion-safe:animate-pulse" aria-hidden>
-                    <Sparkles className="size-4" />
-                  </div>
+                  <Fennec mood={streamText ? "neutral" : "think"} className="-mt-1 size-11 shrink-0" />
                   {streamText ? (
                     <div className="max-w-[85%] rounded-card rounded-tl-sm border border-line bg-surface px-4 py-3 text-start text-body text-ink shadow-card sm:max-w-[75%]">
                       <BotMarkdown content={streamText} />
@@ -598,7 +596,7 @@ function ChatPageContent() {
                       <SmartLoadingIndicator />
                       {(streamStatus || slowReply) && (
                         <span className="px-2 text-small text-ink-muted" aria-live="polite">
-                          {streamStatus ?? "الخادم يصحى بعد فترة هدوء — أول رد قد يأخذ حتى دقيقة."}
+                          {streamStatus ?? "فطن يصحى… أول رد بعد فترة هدوء ياخذ لين دقيقة."}
                         </span>
                       )}
                     </div>
@@ -618,6 +616,10 @@ function ChatPageContent() {
           {/* Starter prompts — only on a fresh conversation */}
             {!isLoading && !upload && !messages.some((m) => m.role === "user") && (
               <div className="mt-auto pt-6">
+                {/* he waits, and his ears go up when the question starts */}
+                <div className="relative mx-auto mb-3 h-32 w-60 [@media(max-height:760px)]:hidden">
+                  <FennecHome from={0.45} to={0.55} />
+                </div>
                 <p className="mb-3 text-center text-small font-semibold text-ink-muted">جرّب تسأل:</p>
                 <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
                   {mounted && (!hasRecord || !hasSchedule) && (
@@ -627,7 +629,7 @@ function ChatPageContent() {
                     </Button>
                   )}
                   {STARTER_PROMPTS.map((q) => (
-                    <Button key={q} size="sm" onClick={() => handleSend(q)} className="h-auto min-h-11 whitespace-normal rounded-full py-2 text-start font-medium">
+                    <Button key={q} size="sm" onClick={() => handleSend(q)} className="h-auto min-h-11 whitespace-normal rounded-full py-2 text-start font-medium max-sm:nth-[n+4]:hidden">
                       {q}
                     </Button>
                   ))}
@@ -639,6 +641,10 @@ function ChatPageContent() {
 
           {/* Floating Input Pill */}
           <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-canvas from-60% to-transparent px-2 pt-6 pb-4 sm:px-4">
+            {/* once they talk, he sits on the box */}
+            <div className="relative mx-auto h-0 max-w-3xl">
+              <FennecHome from={0.03} to={0.1} />
+            </div>
             <input
               ref={fileRef}
               type="file"
@@ -668,7 +674,7 @@ function ChatPageContent() {
         open={clearHistoryOpen}
         onOpenChange={setClearHistoryOpen}
         title="مسح سجل المحادثة"
-        description="هل تريد مسح سجل المحادثة بالكامل؟ لا يمكن التراجع."
+        description="تبغى تمسح المحادثة كلها؟ ما ترجع بعدها."
         confirmLabel="مسح الكل"
         destructive
         onConfirm={() => {
@@ -765,7 +771,7 @@ function ReplyFeedback({
       </div>
       {askWhy && !sent && (
         <form
-          className="flex items-center gap-2 w-full max-w-sm"
+          className="flex w-full min-w-0 max-w-sm items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             void send("down", comment.trim());

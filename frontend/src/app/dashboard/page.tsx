@@ -5,7 +5,7 @@
  *
  *   • Header        — greeting, date and week of term, focus streak
  *   • One nudge     — the agent's intervention, or missed plan sessions
- *   • التالي        — the one thing in progress or next, with its action
+ *   • سماء يومك     — the day as a sky over the one thing in progress or next
  *   • أقرب اختبار   — countdown to the next exam, whatever comes before it
  *   • اليوم         — today's timeline, every row actionable in place
  *   • أسبوعك        — the «وقتي» week strip, small; a day opens «وقتي» on it
@@ -28,7 +28,8 @@ import { Button } from "@/components/ds/button";
 import { Skeleton } from "@/components/ds/states";
 import { AskFaten } from "@/components/dashboard/ask-faten";
 import { StatusStrip } from "@/components/dashboard/status-strip";
-import { NextUpCard, TodayTimeline, WeekGlance } from "@/components/dashboard/today-view";
+import { TodayTimeline, WeekGlance } from "@/components/dashboard/today-view";
+import { DaySky } from "@/components/dashboard/day-sky";
 import { NextExam } from "@/components/time/parts";
 import { dayKey } from "@/lib/exams";
 import { UniversityNewsCard } from "@/components/dashboard/university-news-card";
@@ -49,6 +50,8 @@ import { AgenticInterventionBanner, InterventionDialogContent } from "@/componen
 import { usePlanAdherence } from "@/components/dashboard/adherence";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
 import { useWelcomeTour } from "@/components/onboarding/use-welcome-tour";
+import { PAGE } from "@/components/ds/page";
+import { cn } from "@/lib/utils";
 
 const TaskRolloverDialog = dynamic(() => import("@/components/dashboard/task-rollover-dialog").then((m) => m.TaskRolloverDialog), { ssr: false });
 // Only first-time visitors (or a replay from the profile page) load the tour.
@@ -120,7 +123,7 @@ export default function DashboardPage() {
     <div className="ds-page min-h-screen bg-canvas text-ink">
       <Navbar />
 
-      <main className="container mx-auto max-w-6xl space-y-6 px-4 pt-24 pb-24 md:px-8">
+      <main className={cn(PAGE, "space-y-6")}>
         <header className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h1 className="text-title font-bold text-balance">{greeting}</h1>
@@ -168,16 +171,15 @@ export default function DashboardPage() {
 
         {!now ? (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" aria-busy="true">
-            <div className="space-y-6">
-              <Skeleton className="h-48 rounded-card" />
-              <Skeleton className="h-64 rounded-card" />
-            </div>
+            <Skeleton className="h-[31rem] rounded-dialog lg:col-span-2" />
+            <Skeleton className="h-64 rounded-card" />
             <Skeleton className="h-40 rounded-card" />
           </div>
         ) : (
+          <>
+          <DaySky now={now} />
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
             <div className="space-y-6 min-w-0">
-              <NextUpCard now={now} />
               <NextExam today={dayKey(now)} />
               <TodayTimeline now={now} />
             </div>
@@ -198,6 +200,7 @@ export default function DashboardPage() {
               <FromUniversity />
             </div>
           </div>
+          </>
         )}
 
         {rolloverMounted && (

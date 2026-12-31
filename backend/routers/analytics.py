@@ -357,7 +357,7 @@ def _compute_target_analysis(
             required=round(max(current_gpa, 0.0), 2),
             status="achieved",
             next_hours=NEXT_HOURS,
-            message=f"🎉 وصلت لهدفك ({target_gpa:.2f}) بالفعل — حافظ على مستواك.",
+            message=f"وصلت لهدفك ({target_gpa:.2f}) بالفعل — حافظ على مستواك.",
         )
 
     required_rounded = round(required, 2)
@@ -490,7 +490,7 @@ def _advise_hour_load(current_gpa: float) -> AdvisorRecommendation:
         return AdvisorRecommendation(
             hours="18",
             tone="strong",
-            headline="أداؤك ممتاز 🏆",
+            headline="أداؤك ممتاز",
             body=(
                 "فكر في تسجيل 18 ساعة الترم القادم لتسريع التخرج. "
                 "أنت قادر على حمل أكبر دون التضحية بالجودة."
@@ -500,7 +500,7 @@ def _advise_hour_load(current_gpa: float) -> AdvisorRecommendation:
         return AdvisorRecommendation(
             hours="12–14",
             tone="recover",
-            headline="ركّز على الجودة 🎯",
+            headline="ركّز على الجودة",
             body=(
                 "ينصح بتسجيل 12–14 ساعة فقط، وزيادة وقت المذاكرة لكل مادة. "
                 "الحمل الأخف الآن يعني معدل أعلى لاحقاً."
@@ -509,7 +509,7 @@ def _advise_hour_load(current_gpa: float) -> AdvisorRecommendation:
     return AdvisorRecommendation(
         hours="15–16",
         tone="steady",
-        headline="تقدمك ثابت 👍",
+        headline="تقدمك ثابت",
         body=(
             "حافظ على حملك الحالي (15–16 ساعة). "
             "لو أردت رفع المعدل، فكّر في مادة أقل وزيد التركيز على الجودة."

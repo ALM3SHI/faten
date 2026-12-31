@@ -191,7 +191,7 @@ export function SlideViewer({
               <p className="text-small leading-7">
                 ملف المحاضرة الأصلي غير محفوظ على هذا الجهاز. أرفقه مرة واحدة لعرض الشرائح هنا (لن يُعاد تحليله ولن يُخصم رصيد).
               </p>
-              <label className="inline-flex items-center gap-2 h-10 px-4 rounded-control bg-brand text-on-brand text-small font-bold cursor-pointer">
+              <label className="inline-flex items-center gap-2 h-10 px-4 key rounded-control border border-transparent bg-brand text-on-brand text-small font-bold cursor-pointer">
                 <FileUp className="w-4 h-4" aria-hidden /> إرفاق ملف المحاضرة
                 <input type="file" accept=".pdf,application/pdf" className="hidden" onChange={(e) => attach(e.target.files?.[0])} />
               </label>

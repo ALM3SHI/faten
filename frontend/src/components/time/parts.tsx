@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ds/button";
-import { CalendarClock, CalendarDays, ChevronLeft, Library, MapPin, ShieldCheck, Timer } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { formatClock, roomHref } from "@/lib/agenda";
 import { EXAM_TYPE_LABELS, daysBetween, upcomingExams, weekdayAr } from "@/lib/exams";
 import type { AbsenceLevel } from "@/lib/attendance";
@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { useAttendanceStore } from "@/store/attendanceStore";
 import { useExamsStore } from "@/store/examsStore";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
+import { feel } from "@/store/fennecStore";
+import { PageIcon } from "@/components/look/page-icon";
 
 const LEVEL_TONE: Record<AbsenceLevel, string> = {
   safe: "text-success-ink",
@@ -31,7 +33,7 @@ export function NextExam({ today, className }: { today: string; className?: stri
   if (!exam) return null;
   const days = daysBetween(today, exam.date);
   return (
-    <Link
+    <Link data-fennec="exam-next"
       href="/exams"
       prefetch={false}
       className={cn(
@@ -89,7 +91,15 @@ export function LectureAbsence({ code, date, today, compact = false }: { code: s
       {canMark && (
         <Button variant="bare"
           type="button"
-          onClick={() => (marked ? removeAbsence(code, marked.id) : addAbsence(code, date, false))}
+          onClick={() => {
+            if (marked) {
+              removeAbsence(code, marked.id);
+              feel("happy", { ms: 1500, words: "تمام، شلتها." });
+            } else {
+              addAbsence(code, date, false);
+              feel("worried", { ms: 2000, words: "سجّلتها عليك." });
+            }
+          }}
           aria-pressed={!!marked}
           className={cn(
  "h-8 px-3 rounded-full border text-caption font-bold transition-colors shrink-0",
@@ -98,7 +108,7 @@ export function LectureAbsence({ code, date, today, compact = false }: { code: s
               : "border-line-strong text-ink-muted hover:text-ink hover:bg-surface-sunken",
           )}
         >
-          {marked ? "سُجّل غياب ✓" : "غبت"}
+          {marked ? "سُجّل غياب" : "غبت"}
         </Button>
       )}
     </span>
@@ -121,11 +131,11 @@ export function RoomLink({ room, className }: { room?: string | null; className?
 }
 
 const TOOLS = [
-  { href: "/course", label: "موادي", detail: "كل مادة ومحاضراتها واختباراتها", Icon: Library },
-  { href: "/schedule", label: "الجدول", detail: "رفع PDF وأوقات الصلاة وتصدير للتقويم", Icon: CalendarDays },
-  { href: "/exams", label: "الاختبارات", detail: "المواعيد والتعارضات وخطة المراجعة", Icon: CalendarClock },
-  { href: "/attendance", label: "الغياب", detail: "كل المقررات والأعذار", Icon: ShieldCheck },
-  { href: "/pomodoro", label: "جلسة تركيز", detail: "بومودورو بدون جلسة محددة", Icon: Timer },
+  { href: "/course", label: "موادي" },
+  { href: "/schedule", label: "الجدول" },
+  { href: "/exams", label: "الاختبارات" },
+  { href: "/attendance", label: "الغياب" },
+  { href: "/pomodoro", label: "جلسة تركيز" },
 ];
 
 /**
@@ -136,34 +146,11 @@ export function QuickTools() {
   return (
     <section aria-label="كل أدوات وقتي" className="lg:hidden">
       <ul className="grid grid-cols-5 gap-1.5 sm:gap-2">
-        {TOOLS.map(({ href, label, Icon }) => (
+        {TOOLS.map(({ href, label }) => (
           <li key={href}>
             <Link href={href} prefetch={false} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-line bg-surface px-1 py-2 text-center text-caption font-bold hover:bg-surface-sunken transition-colors focus-ring">
-              <Icon className="w-5 h-5 text-info-ink" aria-hidden />
+              <PageIcon href={href} className="size-9" />
               {label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** The detail pages of «وقتي», one tap away. */
-export function TimeTools() {
-  return (
-    <section aria-labelledby="tools-title" className="hidden lg:block">
-      <h2 id="tools-title" className="font-bold mb-3">كل أدوات وقتي</h2>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {TOOLS.map(({ href, label, detail, Icon }) => (
-          <li key={href}>
-            <Link href={href} prefetch={false} className="group flex items-center gap-3 rounded-card border border-line px-4 py-3 hover:bg-surface-sunken transition-colors">
-              <Icon className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
-              <span className="flex-1 min-w-0">
-                <span className="block text-small font-bold">{label}</span>
-                <span className="block text-caption text-ink-muted truncate">{detail}</span>
-              </span>
-              <ChevronLeft className="w-4 h-4 text-ink-muted group-hover:text-ink" aria-hidden />
             </Link>
           </li>
         ))}

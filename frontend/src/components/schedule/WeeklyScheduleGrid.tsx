@@ -14,6 +14,7 @@ import {
 } from "@/lib/schedule-grid";
 import type { PlanPriority } from "@/store/planStore";
 import type { ScheduleSlot } from "@/store/scheduleStore";
+import { formatClock } from "@/lib/agenda";
 
 /** Narrow sticky time column (px). */
 const TIME_COL_WIDTH_PX = 64;
@@ -264,7 +265,7 @@ function LectureSpanningCell({
         </div>
         <div className="mt-auto flex items-center justify-between gap-1 text-caption font-mono opacity-70">
           <span>
-            {slot.start_time}–{slot.end_time}
+            {formatClock(slot.start_time)} إلى {formatClock(slot.end_time)}
           </span>
           <span className="px-2 py-0.5 rounded bg-surface-sunken shrink-0">
             {isLab ? "عملي" : "نظري"}
@@ -386,7 +387,7 @@ function StudySpanningCell({
         )}
         <div className="mt-auto flex items-center justify-between gap-1 text-caption font-mono pt-0.5">
           <span className="truncate shrink min-w-0 opacity-90">
-            {study.start_time}–{study.end_time}
+            {formatClock(study.start_time)} إلى {formatClock(study.end_time)}
           </span>
           <span
             className={cn(

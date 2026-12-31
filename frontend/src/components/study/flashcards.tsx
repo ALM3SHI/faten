@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { dayKey, daysBetween, whenLabel } from "@/lib/exams";
 import { advanceQueue, cardsFromTerms, deckStats, dueCards, type Rating } from "@/lib/flashcards";
 import { useStudyStore, type StudyPack } from "@/store/studyStore";
+import { FennecFigure } from "@/components/fennec/figure";
 
 const RATINGS: { rating: Rating; label: string; hint: string; tone: string }[] = [
   { rating: "hard", label: "صعبة", hint: "ترجع لك بعد بطاقتين وبكرة", tone: "border-danger-line hover:bg-danger-soft text-danger-ink " },
@@ -37,7 +38,7 @@ export function Flashcards({ pack }: { pack: StudyPack }) {
     setReviewed((n) => n + 1);
   };
 
-  if (cards.length === 0) return <p className="text-small text-ink-muted">لا توجد مصطلحات لعمل بطاقات منها.</p>;
+  if (cards.length === 0) return <p className="text-small text-ink-muted">ما فيه مصطلحات نسوي منها بطاقات.</p>;
 
   return (
     <div className="space-y-4">
@@ -56,7 +57,7 @@ export function Flashcards({ pack }: { pack: StudyPack }) {
 
       {!current ? (
         <Card className="border border-line bg-surface shadow-card rounded-card p-8 text-center space-y-3">
-          <div className="text-title" aria-hidden>🎉</div>
+          <FennecFigure mood="proud" className="mx-auto" />
           <h3 className="text-subheading font-bold">خلصت مراجعة اليوم</h3>
           <p className="text-small text-ink-muted">
             {stats.nextDue

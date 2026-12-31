@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpenCheck, Compass, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PageIcon } from "@/components/look/page-icon";
+import { LogoMark } from "@/components/logo";
 
 export type FatenMode = "chat" | "advisor" | "study" | "tutor";
 
@@ -15,13 +16,13 @@ export type FatenMode = "chat" | "advisor" | "study" | "tutor";
 export function ChatModeSwitch({ active, className }: { active: FatenMode; className?: string }) {
   const current = active === "tutor" ? "study" : active;
   const items = [
-    { id: "chat", href: "/chat", label: "اسأل", Icon: MessageSquare },
-    { id: "advisor", href: "/advisor", label: "المرشد", Icon: Compass },
-    { id: "study", href: "/study", label: "ذاكر محاضرة", Icon: BookOpenCheck },
+    { id: "chat", href: "/chat", label: "اسأل" },
+    { id: "advisor", href: "/advisor", label: "المرشد" },
+    { id: "study", href: "/study", label: "ذاكر محاضرة" },
   ] as const;
   return (
     <nav aria-label="وضع فطن" className={cn("inline-flex rounded-control border border-line bg-surface-sunken p-1", className)}>
-      {items.map(({ id, href, label, Icon }) => (
+      {items.map(({ id, href, label }) => (
         <Link
           key={id}
           href={href}
@@ -32,7 +33,7 @@ export function ChatModeSwitch({ active, className }: { active: FatenMode; class
             current === id ? "bg-surface text-ink shadow-card" : "text-ink-muted hover:text-ink",
           )}
         >
-          <Icon className={cn("size-4", current === id && "text-brand")} aria-hidden />
+          {id === "chat" ? <LogoMark className="size-6" /> : <PageIcon href={href} className="size-6" />}
           {label}
         </Link>
       ))}

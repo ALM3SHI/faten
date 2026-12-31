@@ -65,6 +65,7 @@ import { ServiceWorkerHost } from "@/components/service-worker-host";
 import { BottomNav } from "@/components/bottom-nav";
 import { AppSidebarHost } from "@/components/app-sidebar-host";
 import { CommandPaletteHost } from "@/components/command-palette-host";
+import { CompanionHost } from "@/components/companion/companion-host";
 
 export default function RootLayout({
   children,
@@ -83,6 +84,7 @@ export default function RootLayout({
         var isDark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
         if (isDark) document.documentElement.classList.add('dark');
         else document.documentElement.classList.remove('dark');
+        if (localStorage.getItem('uqu-look') === 'desert') document.documentElement.dataset.look = 'desert';
       } catch (e) {
         document.documentElement.classList.add('dark');
       }
@@ -112,6 +114,7 @@ export default function RootLayout({
             </div>
             <BottomNav />
             <CommandPaletteHost />
+            <CompanionHost />
           </ToastProvider>
         </AuthProvider>
       </body>

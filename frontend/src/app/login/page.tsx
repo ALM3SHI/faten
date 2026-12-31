@@ -15,7 +15,7 @@ async function fb() {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Mail, Lock, ArrowRight, Check, Circle, GraduationCap } from "lucide-react";
+import { Mail, Lock, ArrowRight, Check, Circle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -29,6 +29,8 @@ import {
 } from "@/lib/signup-validation";
 import { EMAIL_VERIFICATION_MESSAGES } from "@/lib/email-verification";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { WelcomeScene } from "@/components/login/welcome-scene";
+import { feel } from "@/store/fennecStore";
 
 const PASSWORD_RESET_SENT =
   "إذا كان هذا البريد مسجّلًا عندنا، فقد أرسلنا إليه رابط إعادة تعيين كلمة المرور. تفقّد البريد الوارد والرسائل غير المرغوبة.";
@@ -40,6 +42,7 @@ function nextPath(): string {
 
 export default function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
+  const [away, setAway] = useState(false); // a password is being typed
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -105,7 +108,7 @@ export default function LoginPage() {
           toast.success(EMAIL_VERIFICATION_MESSAGES.signupSuccess);
         } catch {
           toast.warning(
-            "تم إنشاء الحساب، لكن تعذّر إرسال رابط التحقق. يمكنك إعادة الإرسال من لوحة المعلومات.",
+            "تم إنشاء الحساب، لكن تعذّر إرسال رابط التحقق. تقدر تعيد إرساله من «اليوم».",
           );
         }
       }
@@ -134,57 +137,33 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2 bg-surface text-ink font-sans overflow-hidden">
-      <div className="fixed top-4 start-4 z-50">
+      <div className="fixed top-4 start-4 z-50 text-white">
         <ThemeToggle />
       </div>
       {/* ─── Branding column (desktop only) ───────────────────────────
-          Hidden on mobile; on lg+ this is the visual hero with an
-          animated aurora-style glow and a bold tagline. */}
-      <aside className="hidden lg:flex relative overflow-hidden bg-surface items-center justify-center p-12 border-l border-line">
-        {/* Aurora glows — pure CSS, no JS. The two radial-style blobs
-            pulse on slightly offset timings to create a slow, organic
-            color drift behind the tagline. */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute -top-32 -right-32 w-[600px] h-[600px] rounded-full blur-[140px] bg-info-soft animate-pulse [animation-duration:8s]" />
-          <div className="absolute -bottom-40 -left-20 w-[520px] h-[520px] rounded-full blur-[140px] bg-info-soft animate-pulse [animation-duration:11s]" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] rounded-full blur-[120px] bg-info-soft animate-pulse [animation-duration:14s]" />
-          {/* Vignette so the form column edge fades cleanly */}
-          <div className="absolute inset-0 hidden bg-[radial-gradient(ellipse_at_center,_transparent_30%,_rgba(9,9,11,0.85)_100%)]" />
-        </div>
-
-        <div className="relative z-10 max-w-md space-y-8 text-center">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-card bg-brand shadow-card">
-            <GraduationCap className="w-10 h-10 text-on-brand" strokeWidth={2.2} />
-          </div>
-          <div className="space-y-4">
-            <h2 className="text-display font-bold tracking-tight leading-tight bg-info-soft bg-clip-text text-transparent">
-              فطن
-            </h2>
-            <p className="text-body text-ink-muted leading-relaxed">
+          Hidden on mobile, which gets the same scene as a band. */}
+      <aside className="hidden lg:block">
+        <WelcomeScene away={away} className="flex h-full min-h-screen justify-center px-12 pt-[13svh]">
+          <div className="max-w-md space-y-3 text-center">
+            <h2 className="text-poster font-extrabold">فطن</h2>
+            <p className="text-lead text-white/95">
               مساعدك الأكاديمي في جامعة أم القرى: يجيب من اللوائح الرسمية، ويتابع معدلك، وينظّم مذاكرتك.
             </p>
           </div>
-        </div>
+        </WelcomeScene>
       </aside>
 
       {/* ─── Form column ──────────────────────────────────────────────
           Visible on every viewport; on mobile it carries its own
           subtle aurora since the branding column is hidden. */}
-      <main className="relative flex items-center justify-center p-6 sm:p-10 bg-surface">
-        {/* Mobile-only aurora — desktop gets the full branding column. */}
-        <div className="absolute inset-0 pointer-events-none lg:hidden">
-          <div className="absolute -top-24 -right-24 w-[420px] h-[420px] rounded-full blur-[120px] bg-info-soft animate-pulse [animation-duration:9s]" />
-          <div className="absolute -bottom-24 -left-24 w-[360px] h-[360px] rounded-full blur-[120px] bg-info-soft animate-pulse [animation-duration:12s]" />
-        </div>
+      <main className="relative flex items-start justify-center bg-surface p-6 sm:p-10 lg:items-center">
+        <WelcomeScene away={away} className="!absolute inset-x-0 top-0 h-80 [--land-min:36rem] lg:hidden" />
 
         <div className="w-full max-w-md relative z-10 animate-rise">
           {/* Mobile-only brand header (desktop already has the branding column). */}
-          <div className="text-center mb-8 space-y-3 lg:hidden">
-            <div className="w-16 h-16 bg-brand rounded-card mx-auto flex items-center justify-center shadow-card">
-              <GraduationCap className="w-8 h-8 text-on-brand" strokeWidth={2.2} />
-            </div>
-            <h1 className="text-title font-bold tracking-tight text-ink">فطن</h1>
-            <p className="text-ink-muted text-small">مساعدك الأكاديمي في جامعة أم القرى</p>
+          <div className="mb-44 space-y-0.5 text-center text-white lg:hidden">
+            <h1 className="text-title font-extrabold">فطن</h1>
+            <p className="text-small font-semibold">مساعدك الأكاديمي في جامعة أم القرى</p>
           </div>
 
           {/* Frosted-glass auth card */}
@@ -229,6 +208,8 @@ export default function LoginPage() {
                 <Mail className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
                 <Input
                   type="email"
+                  onFocus={() => feel("listen")}
+                  onBlur={() => feel("neutral")}
                   placeholder="البريد الإلكتروني"
                   aria-label="البريد الإلكتروني"
                   value={email}
@@ -242,6 +223,8 @@ export default function LoginPage() {
                 <Lock className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
                 <Input
                   type="password"
+                  onFocus={() => setAway(true)}
+                  onBlur={() => setAway(false)}
                   placeholder="كلمة المرور"
                   aria-label="كلمة المرور"
                   value={password}
@@ -259,7 +242,7 @@ export default function LoginPage() {
                     disabled={resetting}
                     className="rounded-md px-1 py-1 text-caption font-semibold text-info-ink hover:underline focus-visible:outline-2 focus-visible:ring-brand disabled:opacity-60"
                   >
-                    {resetting ? "جاري الإرسال..." : "نسيت كلمة المرور؟"}
+                    {resetting ? "نرسل الرابط…" : "نسيت كلمة المرور؟"}
                   </DsButton>
                 </div>
               )}
@@ -298,6 +281,8 @@ export default function LoginPage() {
                   <Lock className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
                   <Input
                     type="password"
+                    onFocus={() => setAway(true)}
+                    onBlur={() => setAway(false)}
                     placeholder="تأكيد كلمة المرور"
                     aria-label="تأكيد كلمة المرور"
                     value={confirmPassword}
@@ -314,7 +299,7 @@ export default function LoginPage() {
                 className="w-full h-12 rounded-control bg-brand hover:bg-brand-hover hover:scale-[1.02] text-on-brand font-bold text-small shadow-card transition-all disabled:opacity-50 disabled:hover:scale-100"
               >
                 {loading ? (
-                  "جاري المعالجة..."
+                  "لحظة…"
                 ) : (
                   <>
                     {isLogin ? "دخول" : "إنشاء حساب"}

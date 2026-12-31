@@ -119,7 +119,7 @@ export const RECORD_STATUS_TEXT: Record<RecordStatus, { title: string; body: str
     body: "كل فصولك مرصودة ولا توجد مواد مسجلة حالياً. قبلنا السجل، وتقدر تضيف جدولك لاحقاً بعد التسجيل.",
   },
   graduated: {
-    title: "يبدو أنك خريج 🎓",
+    title: "يبدو أنك خريج",
     body: "قبلنا سجلك. المرشد لن يقترح مقررات جديدة، لكن بياناتك ومعدلك متاحة في كل الصفحات.",
   },
   likely_graduated: {

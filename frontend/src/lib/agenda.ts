@@ -105,11 +105,15 @@ export function formatMinutes(m: number): string {
 
 /**
  * Deep link into the indoor map for a timetable room. The map's rooms are
- * numbered «قاعة 12» → Room_12; anything else opens the map unselected.
+ * numbered «قاعة 12» → Room_12. A code with a building letter (C-015) is another
+ * building's room: it must never lead to this plan's «قاعة 15», so the map opens
+ * and says it does not have it.
  */
 export function roomHref(room: string | undefined | null): string {
-  const n = String(room ?? "").match(/^\D*(\d{1,3})\D*$/);
-  return n ? `/locations?target=Room_${Number(n[1])}` : "/locations";
+  const name = String(room ?? "").trim();
+  if (!name) return "/locations";
+  const n = name.match(/^(?:قاعة|معمل|مكتب)?\s*(\d{1,3})$/);
+  return n ? `/locations?target=Room_${Number(n[1])}` : `/locations?room=${encodeURIComponent(name)}`;
 }
 
 export interface NextUp {

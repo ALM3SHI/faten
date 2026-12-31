@@ -68,7 +68,7 @@ export function NotificationsCard() {
       } else {
         const next = await enablePush();
         setState(next);
-        if (next === "on") toast.success("تم تفعيل الإشعارات ✅");
+        if (next === "on") toast.success("تفعّلت الإشعارات");
       }
     });
 

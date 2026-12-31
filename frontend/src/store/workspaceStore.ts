@@ -68,7 +68,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   chatMessages: [
     {
       role: "bot",
-      content: "أهلاً 👋 أنا فطن. اسألني عن لائحة أم القرى، جدولك، غيابك أو معدلك — وأجاوبك من المصدر الرسمي.",
+      content: "أهلاً، أنا فطن. اسألني عن لائحة أم القرى، جدولك، غيابك أو معدلك — وأجاوبك من المصدر الرسمي.",
       timestamp: new Date(),
     }
   ],

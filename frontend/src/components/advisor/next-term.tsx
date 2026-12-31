@@ -3,6 +3,7 @@
 import { AlertTriangle, ArrowLeftRight, BookOpen, Calculator, Lightbulb } from "lucide-react";
 import { delayLabel, tagLabel, type AdvisorRun } from "@/lib/advisor";
 import { ElectiveOptionsList } from "@/components/advisor/evidence";
+import { count } from "@/lib/format-date";
 
 function Tag({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "accent" | "warn" }) {
   const cls =
@@ -51,7 +52,7 @@ export function NextTermPanel({ run }: { run: AdvisorRun }) {
                   <bdi dir="ltr" className="text-info-ink">{c.code}</bdi>
                   <span>{c.name}</span>
                 </p>
-                <span className="text-caption font-bold text-ink-muted">{c.credits} ساعات</span>
+                <span className="text-caption font-bold text-ink-muted">{count(c.credits, "ساعة", "ساعات", "ساعتين")}</span>
               </div>
               <ul className="text-small leading-7 list-disc ps-5 text-ink">
                 {c.reasons.map((r) => (

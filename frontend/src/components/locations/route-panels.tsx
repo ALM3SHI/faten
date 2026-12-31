@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { DEFAULT_START_ROOM_ID, polygonCentroid, type Room, type RoomGroup } from "@/data/mapData";
+import { DEFAULT_START_ROOM_ID, type Room, type RoomGroup } from "@/data/mapData";
 import { GroupedList, SearchResults, roomTypeAr } from "@/components/locations/room-list";
 
 export function SelectedRoomCard({
@@ -22,7 +22,6 @@ export function SelectedRoomCard({
   onChangeStart: () => void;
   onClear: () => void;
 }) {
-  const centroid = polygonCentroid(room.points);
   return (
     <div className="space-y-3">
       {/* Prominent back-to-list button. Sits ABOVE the card so the
@@ -51,16 +50,6 @@ export function SelectedRoomCard({
               {roomTypeAr(room.type)}
             </p>
           </div>
-        </div>
-
-        {/* Quick stats */}
-        <div className="grid grid-cols-2 gap-2">
-          <Tile
-            label="الموقع"
-            value={`(${centroid.x.toFixed(0)}, ${centroid.y.toFixed(0)})`}
-            mono
-          />
-          <Tile label="نقطة الدخول" value={`${room.doors?.length ?? 0} باب`} />
         </div>
 
         {/* Start point chip — matches Tile styling above */}
@@ -114,59 +103,36 @@ export function ActiveRoutePanel({
   onChangeStart: () => void;
 }) {
   return (
-    <Card className="p-5 rounded-card bg-success-soft border-success-line space-y-4">
+    // Short on purpose: on a phone everything this takes is taken from the map.
+    <Card className="gap-0 space-y-2.5 rounded-card border-success-line bg-success-soft p-3 md:space-y-4 md:p-5">
       <div className="flex items-center gap-2">
-        <div className="w-8 h-8 rounded-full bg-success-soft border border-success-line flex items-center justify-center text-success-ink animate-pulse">
-          <Navigation2 className="w-4 h-4" />
-        </div>
-        <h3 className="font-bold text-success-ink">المسار</h3>
-      </div>
-
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 text-small">
-          <span className="w-2 h-2 rounded-full bg-info-soft shrink-0" />
-          <span className="text-ink-muted shrink-0">من:</span>
-          <span className="font-bold truncate flex-1">
-            {startRoom?.label || "—"}
-          </span>
-        </div>
-        <div className="flex items-center gap-2 text-small">
-          <span className="w-2 h-2 rounded-full bg-brand shrink-0" />
-          <span className="text-ink-muted shrink-0">إلى:</span>
-          <span className="font-bold truncate flex-1">
-            {selectedRoom?.label || "—"}
-          </span>
-        </div>
+        <Navigation2 className="size-4 shrink-0 text-success-ink" aria-hidden />
+        <h3 className="shrink-0 font-bold text-success-ink">المسار</h3>
+        <p className="min-w-0 truncate text-small">
+          <span className="text-ink-muted">من </span>
+          <span className="font-bold">{startRoom?.label || "—"}</span>
+          <span className="text-ink-muted"> إلى </span>
+          <span className="font-bold">{selectedRoom?.label || "—"}</span>
+        </p>
       </div>
 
       {stats && (
         <div className="grid grid-cols-3 gap-2">
-          <Tile label="المسافة" value={`${stats.meters} م`} mono />
-          <Tile label="الوقت" value={stats.time} mono />
-          <Tile label="خطوات" value={String(stats.steps)} mono />
+          <Tile label="المسافة" value={`${stats.meters} م`} />
+          <Tile label="الوقت" value={stats.time} />
+          <Tile label="خطوة تقريباً" value={String(stats.steps)} />
         </div>
       )}
 
-      {/* Change-start point — explicit prominent secondary action. Lets
-          the student switch from the default Main Entrance start to any
-          other room for true room-to-room navigation. */}
-      <Button
-        onClick={onChangeStart}
-        variant="outline"
-        className="w-full h-11 rounded-control border-brand bg-info-soft text-info-ink hover:bg-info-soft hover:text-info-ink gap-2 font-bold"
-      >
-        <Footprints className="w-4 h-4" />
-        🔁 تغيير نقطة البداية
-      </Button>
-
-      <Button
-        onClick={onCancel}
-        variant="outline"
-        className="w-full rounded-control border border-line bg-surface shadow-card gap-2"
-      >
-        <X className="w-4 h-4" />
-        إنهاء
-      </Button>
+      {/* Any other room can be the start, for a route from room to room. */}
+      <div className="flex gap-2">
+        <DsButton onClick={onChangeStart} className="flex-1 px-3">
+          <Footprints aria-hidden /> تغيير نقطة البداية
+        </DsButton>
+        <DsButton onClick={onCancel} className="px-3">
+          <X aria-hidden /> إنهاء
+        </DsButton>
+      </div>
     </Card>
   );
 }
@@ -291,8 +257,8 @@ function Tile({
   mono?: boolean;
 }) {
   return (
-    <div className="p-2.5 rounded-control bg-surface-sunken border border-line">
-      <div className="text-caption text-ink-muted mb-0.5 font-bold uppercase tracking-wider">
+    <div className="rounded-control border border-line bg-surface px-2.5 py-1.5 md:py-2.5">
+      <div className="text-caption text-ink-muted font-bold">
         {label}
       </div>
       <div className={cn("text-small font-bold", mono && "font-mono")}>

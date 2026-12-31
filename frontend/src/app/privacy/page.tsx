@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SITE } from "@/lib/site";
 
@@ -28,7 +28,6 @@ export default function PrivacyPage() {
         </Link>
         <header className="mb-10">
           <h1 className="text-title md:text-title font-bold flex items-center gap-3 mb-3">
-            <ShieldCheck className="w-8 h-8 text-info-ink" />
             الخصوصية وشروط الاستخدام
           </h1>
           <p className="text-ink-muted">آخر تحديث: {SITE.legalUpdated}</p>
@@ -71,7 +70,7 @@ export default function PrivacyPage() {
               <li><b>المحادثات:</b> رسائلك مع المساعد وردوده — لعرض سجل محادثاتك ومتابعة السياق.</li>
               <li><b>ذاكرة المساعد:</b> معلومات قصيرة تذكرها عن نفسك (مثل هدفك في المعدل) — ليتذكرها في المحادثات القادمة. لا يحفظ معلومات صحية أو دينية أو مالية.</li>
               <li><b>تقييمات المقررات:</b> ما تكتبه في قسم المجتمع يظهر للطلاب <b>بدون اسمك</b>.</li>
-              <li><b>تقييمك للردود (👍/👎):</b> مع السؤال والرد — لتحسين جودة المساعد فقط.</li>
+              <li><b>تقييمك للردود (مفيد أو غير مفيد):</b> مع السؤال والرد — لتحسين جودة المساعد فقط.</li>
               <li><b>عدّاد الاستخدام اليومي:</b> عدد طلبات الذكاء الاصطناعي اليومية — لتوزيع الخدمة المجانية بعدل.</li>
             </ul>
             <p>لا نطلب ولا نخزّن كلمة مرور بوابة الجامعة (أودس بلس أو غيرها).</p>
@@ -116,7 +115,7 @@ export default function PrivacyPage() {
                 {SITE.contactEmail ? (
                   <>راسلنا على <a className="text-info-ink underline" href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.</>
                 ) : (
-                  <>عبر زر 👎 تحت أي رد في المحادثة مع كتابة ملاحظتك.</>
+                  <>عبر زر «رد غير مفيد» تحت أي رد في المحادثة مع كتابة ملاحظتك.</>
                 )}
               </li>
             </ul>

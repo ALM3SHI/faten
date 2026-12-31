@@ -24,6 +24,7 @@ export function BottomNav() {
     <>
       <div className="h-[var(--bottom-nav-h)] lg:hidden" aria-hidden />
       <nav
+        data-bottom-nav
         aria-label="التنقل الرئيسي"
         className="fixed bottom-0 inset-x-0 z-40 lg:hidden border-t border-border bg-background/90 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
       >
@@ -38,11 +39,11 @@ export function BottomNav() {
                   prefetch={false}
                   aria-current={on ? "page" : undefined}
                   className={cn(
-                    "h-full flex flex-col items-center justify-center gap-1 text-xs font-bold transition-colors",
+                    "h-full flex flex-col items-center justify-center gap-0.5 text-xs font-bold transition-colors",
                     on ? "text-uqu-accent" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <Icon className="w-5 h-5" strokeWidth={on ? 2.4 : 2} aria-hidden />
+                  <Icon className="size-7" />
                   {label}
                 </Link>
               </li>

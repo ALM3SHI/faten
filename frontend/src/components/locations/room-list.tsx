@@ -83,7 +83,7 @@ export function SearchResults({
   if (results.length === 0) {
     return (
       <Card className="rounded-control border-line bg-surface-sunken p-6 text-center">
-        <p className="text-small text-ink-muted">لا توجد نتائج مطابقة.</p>
+        <p className="text-small text-ink-muted">ما لقينا شي بهذا الاسم.</p>
       </Card>
     );
   }

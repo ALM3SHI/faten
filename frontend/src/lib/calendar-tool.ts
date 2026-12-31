@@ -123,16 +123,9 @@ export function formatCalendarResults(events: CalendarEvent | CalendarEvent[] | 
   let output = '';
   
   for (const event of eventArray) {
-    const typeEmoji = {
-      exam: '📝',
-      holiday: '🎉',
-      academic: '📚',
-      system: '⚙️'
-    }[event.type] || '📅';
-
-    output += `${typeEmoji} **${event.title}**\n`;
-    output += `📅 التاريخ الميلادي: ${event.date}\n`;
-    output += `🌙 التاريخ الهجري: ${event.hijri}\n\n`;
+    output += `**${event.title}**\n`;
+    output += `التاريخ الميلادي: ${event.date}\n`;
+    output += `التاريخ الهجري: ${event.hijri}\n\n`;
   }
 
   return output.trim();

@@ -18,7 +18,7 @@ function inDays(n: number): string {
 test("add exams, see the countdown, the clash and the study plan", async ({ page }) => {
   await signIn(page);
   await page.goto("/exams/");
-  await expect(page.getByRole("heading", { name: "ما في اختبارات قادمة" })).toBeVisible();
+  await expect(page.getByText("أضف مواعيدك، وأنا أحسب لك كم باقي وأوزّع مراجعتك قبلها.")).toBeVisible();
 
   // first exam: a current course from the transcript
   await page.getByRole("button", { name: "إضافة اختبار" }).first().click();
@@ -28,7 +28,7 @@ test("add exams, see the countdown, the clash and the study plan", async ({ page
   await dialog.getByLabel("الوقت").fill("09:00");
   await dialog.getByRole("button", { name: "إضافة الاختبار" }).click();
 
-  await expect(page.getByText("اختبارك القادم")).toBeVisible();
+  await expect(page.getByText(/^اختبارك القادم/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "الذكاء الاصطناعي", level: 2 })).toBeVisible();
   await expect(page.getByRole("timer")).toBeVisible();
 
@@ -64,9 +64,10 @@ test("exams the agent saved show up, and deleting removes the doc", async ({ pag
   await expect(page.getByRole("heading", { name: "قواعد البيانات", level: 2 })).toBeVisible();
   await expect(page.getByText("بعد يومين").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "حذف قواعد البيانات" }).click();
+  await page.getByRole("button", { name: "خيارات قواعد البيانات" }).click();
+  await page.getByRole("menuitem", { name: "حذف" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "حذف" }).click();
-  await expect(page.getByRole("heading", { name: "ما في اختبارات قادمة" })).toBeVisible();
+  await expect(page.getByText("أضف مواعيدك، وأنا أحسب لك كم باقي وأوزّع مراجعتك قبلها.")).toBeVisible();
   await expect.poll(async () => (await readFirestore(page))[`${COL}/agent1`]).toBeUndefined();
 });
 

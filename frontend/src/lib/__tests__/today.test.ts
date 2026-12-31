@@ -30,9 +30,9 @@ describe("nextLecture", () => {
     const n = nextLecture(schedule, evening)!;
     expect(n.slot.course_code).toBe("A");
     expect(n.dayOffset).toBe(5);
-    expect(lectureWhen(n, evening)).toBe("الأحد 08:00");
+    expect(lectureWhen(n, evening)).toBe("الأحد 8:00 ص");
     const sat = new Date(2026, 9, 17, 12, 0);
-    expect(lectureWhen(nextLecture(schedule, sat)!, sat)).toBe("بكرة 08:00");
+    expect(lectureWhen(nextLecture(schedule, sat)!, sat)).toBe("بكرة 8:00 ص");
   });
 
   it("handles an empty or broken timetable", () => {

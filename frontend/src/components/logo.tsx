@@ -1,21 +1,9 @@
-import { GraduationCap } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Fennec } from "@/components/fennec/fennec";
 
 /**
- * Faten brand mark — the same gradient tile everywhere (navbar, login,
- * landing page) so the product reads as one identity. The browser icon
- * (app/icon.svg) is drawn from the same colours.
+ * Faten's brand mark: his own face, the same everywhere (navbar, login,
+ * landing page), in the colours of the chosen look.
  */
-export function LogoMark({ className, iconClassName }: { className?: string; iconClassName?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center justify-center rounded-xl bg-gradient-to-br from-uqu-accent to-uqu-cyan text-white shadow-lg shadow-uqu-accent/25",
-        className ?? "w-9 h-9",
-      )}
-      aria-hidden
-    >
-      <GraduationCap className={cn("w-5 h-5", iconClassName)} strokeWidth={2.2} />
-    </span>
-  );
+export function LogoMark({ className }: { className?: string }) {
+  return <Fennec still className={className ?? "size-10"} />;
 }
