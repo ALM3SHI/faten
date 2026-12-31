@@ -19,11 +19,9 @@ import {
   NotebookPen,
   Loader2,
   PauseCircle,
-  PlayCircle,
   Presentation,
   RotateCcw,
 } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Navbar } from "@/components/navbar";
 import { CourseBar, useFocusPage } from "@/components/tutor/course-bar";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -79,6 +77,7 @@ import { count } from "@/lib/format-date";
 const SlideViewer = dynamic(() => import("@/components/tutor/slide-viewer").then((m) => m.SlideViewer), { ssr: false });
 const TopicPanel = dynamic(() => import("@/components/tutor/topic-panel").then((m) => m.TopicPanel), { ssr: false });
 const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
+const PauseDialog = dynamic(() => import("@/components/tutor/pause-dialog").then((m) => m.PauseDialog), { ssr: false });
 const MistakesDialog = dynamic(() => import("@/components/tutor/mistakes-dialog").then((m) => m.MistakesDialog), { ssr: false });
 const DeskCanvas = dynamic(() => import("@/components/fennec/desk-canvas"), { ssr: false });
 const ExamClock = dynamic(() => import("@/components/tutor/exam-clock").then((m) => m.ExamClock), { ssr: false });
@@ -143,7 +142,6 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
   useFocusPage();
   const [slide, setSlide] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
-  const resumeButton = useRef<HTMLButtonElement>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [skew, setSkew] = useState(() => (tutorHandoff.session && tutorHandoff.session.lecture.id === id ? clockSkew(tutorHandoff.session.focus?.serverNow) : 0));
@@ -657,21 +655,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
         <MistakesDialog lectureId={id} open={notebookOpen} busy={!!busy} onClose={() => setNotebookOpen(false)} onPractice={() => void act("practice_mistakes")} onSlide={setSlide} />
       )}
       {slide !== null && <SlideViewer lecture={lecture} page={slide} onPageChange={setSlide} onClose={() => setSlide(null)} />}
-      <Dialog open={paused} onOpenChange={(open) => !open && resume()}>
-        <DialogContent showCloseButton={false} initialFocus={resumeButton} dir="rtl" className="inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 items-center justify-center rounded-none border-0 bg-surface p-6 sm:max-w-none">
-          <div className="max-w-sm text-center space-y-4">
-            <PauseCircle className="w-12 h-12 text-info-ink mx-auto" aria-hidden />
-            <DialogTitle className="text-heading font-bold">الجلسة متوقفة</DialogTitle>
-            <DialogDescription className="text-small text-ink-muted leading-7">تقدّمك محفوظ بعد كل خطوة. ترجع متى ما حبيت، من هذا الجهاز أو غيره، وتكمل من نفس النقطة.</DialogDescription>
-            <div className="flex flex-col gap-2">
-              <Button ref={resumeButton} variant="primary" onClick={resume}>
-                <PlayCircle aria-hidden /> استكمال
-              </Button>
-              <Button onClick={onExit}>الخروج إلى محاضراتي</Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {paused && <PauseDialog onResume={resume} onExit={onExit} />}
       <PauseTimerWhenPaused paused={paused} focus={focus} skew={skew} onChange={changeFocus} />
       {resetOpen && (
         <ConfirmDialog

@@ -21,7 +21,9 @@ import { SubjectCover } from "@/components/course/subject-cover";
 import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
 import { ErrorState } from "@/components/ds/states";
-import { ConfirmDialog } from "@/components/confirm-dialog";
+import dynamic from "next/dynamic";
+
+const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
 
 // ── Types mirrored from backend/services/community.py ────────────────
 type RatingKey = "difficulty" | "workload" | "usefulness";
@@ -541,7 +543,7 @@ function ReviewForm({ course, onChanged }: { course: CourseDetail; onChanged: (c
           </Button>
         )}
       </div>
-      <ConfirmDialog open={asking} onOpenChange={setAsking} title="حذف تقييمك" description="بينحذف تقييمك ونصيحتك لهذي المادة. ما ترجع بعدها." confirmLabel="احذفه" destructive onConfirm={() => void remove()} />
+      {asking && <ConfirmDialog open onOpenChange={setAsking} title="حذف تقييمك" description="بينحذف تقييمك ونصيحتك لهذي المادة. ما ترجع بعدها." confirmLabel="احذفه" destructive onConfirm={() => void remove()} />}
     </Card>
   );
 }

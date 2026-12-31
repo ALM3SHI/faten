@@ -17,7 +17,6 @@ import {
   purgePersistedDataIfAccountSwitched,
   setStoresOwnerUid,
 } from "@/lib/auth-utils";
-import { hydrateWorkspaceFromApi } from "@/lib/workspace";
 import { hasSavedCopy, holdEdits } from "@/lib/held-edits";
 import { toast } from "@/lib/toast";
 import { fetchPomodoroStats } from "@/lib/pomodoro";
@@ -104,7 +103,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         hydrateExams,
         hydrateStudyPacks,
         hydrateUserWorkspace,
-  sendUnsentChats,
+        hydrateWorkspaceFromApi,
+        sendUnsentChats,
         pauseSyncForLogout,
       } = sync;
 

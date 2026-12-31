@@ -59,6 +59,8 @@ import {
   saveTranscriptToBackend,
   suppressChatsLegacyFallback,
 } from "@/lib/workspace";
+// with the rest of what only a signed-in student needs, not on every page
+export { hydrateWorkspaceFromApi } from "@/lib/workspace";
 import { useProfileStore } from "@/store/profileStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { useScheduleStore } from "@/store/scheduleStore";
