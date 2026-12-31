@@ -1,15 +1,17 @@
 "use client";
 
 /**
- * The landing page's road: one student's day as a walk through فطن's world,
- * from the house at dawn to the peak at night. At every hour the app's own
- * screen stands in the sand and works (screens.tsx).
+ * The landing page's road. First the building with its six rooms (rooms.tsx),
+ * then a walk past them: at each, a question students ask, and the app's own
+ * screen as the answer, working (screens.tsx).
  *
- * Where there is room (road.module.css, WALK), the page's scroll carries the
- * whole world sideways, right to left like the reading, and فطن walks it
- * (road-guide.tsx). On a phone, and with reduced motion, every hour is a
- * scene of its own, one under the other. The words and the screens are the
- * same elements in both, always in the page.
+ * One page, two worlds: the look (lib/look.ts) brings its sky, ground and
+ * buildings; the words, the screens and the way through are the same.
+ *
+ * Where there is room (road.module.css, the walk), the page's scroll carries
+ * the world sideways, right to left like the reading, and فطن walks it
+ * (road-guide.tsx). On a phone, and with reduced motion, every part is a
+ * scene of its own, one under the other.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -24,31 +26,26 @@ const RoadGuide = dynamic(() => import("./road-guide"), { ssr: false });
 
 export interface Hour {
   id: string;
-  time: string;
-  half: string;
+  /** Its name on the bar at the foot. */
+  name: string;
+  /** What a student asks… */
   title: string;
+  /** …and what the app does about it. */
   text: string;
   href: string;
   cta: string;
-  /** What stands there: public/landing/road, its size, its height next to the others. */
-  art: { name: string; w: number; h: number; tall: number };
   screen: ReactNode;
 }
 
 /** Wide and high enough to walk sideways in; the same words as in road.module.css. */
 const WALK = "(min-width: 1024px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)";
-/** Scroll from the opening to the first hour, and from one hour to the next, in window heights. */
-const FIRST = 0.7;
+/** Scroll from one part to the next, in window heights. */
 const NEXT = 0.9;
-/** The opening's share of the window: the first hour's screen stands in the rest. */
-const HERO = 0.46;
 
 /** This far off an hour, he sets out for the one after it: the world never rests between two. */
 const LEAVE = 0.38;
 /** How hard the world is pulled to where it is going: there in under a second, off and on softly. */
 const PULL = 30;
-/** How far the world has gone by at a place on the way, in window widths. */
-const panOf = (p: number) => (p < 1 ? p * HERO : HERO + (p - 1));
 
 export interface RoadState {
   /** Where on the way: 0 the opening, 1… the hours. */
@@ -74,7 +71,7 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
     if (!el) return;
     if (state.current.walking) {
       const top = el.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo({ top: top + (hour < 1 ? 0 : FIRST + (hour - 1) * NEXT) * window.innerHeight, behavior: "smooth" });
+      window.scrollTo({ top: top + hour * NEXT * window.innerHeight, behavior: "smooth" });
     } else el.querySelectorAll("article")[hour - 1]?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, []);
 
@@ -89,11 +86,10 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
     let stop = 0;
     const target = () => {
       const y = -el.getBoundingClientRect().top / window.innerHeight;
-      const p = y < FIRST ? y / FIRST : 1 + (y - FIRST) / NEXT;
-      return Math.max(0, Math.min(hours.length, p));
+      return Math.max(0, Math.min(hours.length, y / NEXT));
     };
     const place = (p: number) => {
-      const px = panOf(p) * stage.current!.clientWidth;
+      const px = p * stage.current!.clientWidth;
       const at = `translate3d(${px.toFixed(1)}px, 0, 0)`;
       world.current!.style.transform = at;
       skies.current!.style.transform = at;
@@ -117,7 +113,7 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
       const there = Math.abs(want - from) < 0.0006 && Math.abs(speed) < 0.01;
       const next = there ? want : from + speed * dt;
       if (there) speed = 0;
-      s.drift = ((panOf(next) - panOf(from)) * stage.current!.clientWidth) / dt;
+      s.drift = ((next - from) * stage.current!.clientWidth) / dt;
       s.at = x = next;
       place(next);
       setHere(want);
@@ -172,8 +168,8 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
   }, [hours.length, go]);
 
   return (
-    <div ref={root} data-road className={css.road} style={{ "--hours": hours.length, "--first": FIRST, "--next": NEXT } as CSSProperties}>
-      <div ref={stage} className={css.stage}>
+    <div ref={root} data-road className={css.road} style={{ "--hours": hours.length, "--next": NEXT } as CSSProperties}>
+      <div ref={stage} className={css.stage} data-away={away || undefined}>
         <div ref={skies} className={css.skies} aria-hidden>
           {["hero", ...hours.map((h) => h.id)].map((id) => (
             <div key={id} data-sky={id} />
@@ -185,39 +181,25 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
           <section data-hero data-sky="hero" className={css.hero}>
             {hero}
             <div className={css.sand} aria-hidden />
-            <div className={css.line}>
-              <FennecHome from={0.3} to={0.7} className="top-0" />
-            </div>
           </section>
-          <section id="day" aria-label="يومك مع فطن" className={css.day}>
+          <section id="day" aria-label="وش يسوي لك فطن" className={css.day}>
             {hours.map((h, i) => (
               <article key={h.id} data-sky={h.id} aria-labelledby={`hour-${h.id}`} className={cn(css.hour, i > 2 && "dark")}>
                 <div className={css.words}>
-                  <p className="text-subheading font-bold">
-                    <span className="nums" dir="ltr">{h.time}</span> {h.half}
-                  </p>
-                  <h2 id={`hour-${h.id}`} className="mt-1 text-scene font-extrabold text-balance">{h.title}</h2>
+                  <h2 id={`hour-${h.id}`} className="scroll-mt-20 text-poster font-extrabold text-balance">{h.title}</h2>
                   <p className="mt-3 max-w-lg text-body font-medium lg:text-lead">{h.text}</p>
                   <Link href={h.href} prefetch={false} className={cn(css.go, "focus-ring")}>
                     {h.cta} <ArrowLeft className="size-4" aria-hidden />
                   </Link>
                 </div>
-                {/* eslint-disable-next-line @next/next/no-img-element -- static export: no image optimizer */}
-                <img
-                  src={`/landing/road/${h.art.name}.webp`}
-                  alt=""
-                  width={h.art.w}
-                  height={h.art.h}
-                  loading={away ? "eager" : "lazy"}
-                  decoding="async"
-                  className={css.art}
-                  style={{ "--tall": h.art.tall, "--ratio": h.art.w / h.art.h } as CSSProperties}
-                />
-                <div className={css.screen}>{h.screen}</div>
-                <div className={css.sand} aria-hidden />
-                <div className={css.line}>
-                  <FennecHome from={0.12} to={0.88} className="top-0" />
+                <div className={css.art} aria-hidden />
+                <div className={css.room} data-ledge="roof">
+                  <div className={css.open}>{h.screen}</div>
+                  <div className={css.line}>
+                    <FennecHome from={0.06} to={0.5} className="top-0" />
+                  </div>
                 </div>
+                <div className={css.sand} aria-hidden />
               </article>
             ))}
           </section>
@@ -225,12 +207,12 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
 
         {/* his road: it stays while the world goes by under it */}
         <div className={css.ground}>
-          <FennecHome from={0.5} to={0.57} className="top-0" />
+          <FennecHome from={0.61} to={0.66} className="top-0" />
         </div>
-        <nav aria-label="ساعات اليوم" className={css.clock}>
+        <nav aria-label="أقسام الصفحة" className={css.clock}>
           {hours.map((h, i) => (
-            <Button key={h.id} variant="bare" className={css.tick} aria-current={here === i + 1 ? "step" : undefined} aria-label={`${h.time} ${h.half}: ${h.title}`} onClick={() => go(i + 1)}>
-              <span className="nums" dir="ltr" aria-hidden>{h.time}</span>
+            <Button key={h.id} variant="bare" className={css.tick} aria-current={here === i + 1 ? "step" : undefined} onClick={() => go(i + 1)}>
+              {h.name}
             </Button>
           ))}
         </nav>

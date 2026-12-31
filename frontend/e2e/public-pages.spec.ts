@@ -13,7 +13,7 @@ test("privacy page is public and its sections are linked from the top", async ({
 
 test("landing page shows the product, the FAQ, and structured data for search engines", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("صار له فطن");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("فطن يرتّبها");
   // the app itself, not a picture of it
   await expect(page.getByText("الذكاء الاصطناعي").first()).toBeVisible();
   await page.getByText("هل فطن مجاني؟").click();
@@ -26,7 +26,7 @@ test("landing page shows the product, the FAQ, and structured data for search en
 test("landing content stays visible with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const tour = page.getByRole("heading", { name: "جواب من اللائحة، مع رقم المادة" });
+  const tour = page.getByRole("heading", { name: "كم مرة أقدر أغيب؟" });
   await tour.scrollIntoViewIfNeeded();
   await expect(tour).toBeVisible();
   await expect(tour.locator("xpath=ancestor::article")).toHaveCSS("opacity", "1");

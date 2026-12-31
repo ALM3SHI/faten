@@ -14,6 +14,9 @@ import { useLook } from "@/lib/look";
 import { useFennec } from "@/store/fennecStore";
 import type { RoadState } from "./road";
 
+/** Where he may stand: roofs and the ground, never in front of what a screen shows. */
+const ON = "[data-ledge=roof], [data-fennec-home]";
+
 const LINES: Record<string, string> = {
   today: "غبت اليوم؟ اضغطها وشوف كم باقي لك.",
   map: "اختر مكان، وأوريك الطريق.",
@@ -56,6 +59,7 @@ export default function RoadGuide({ state }: { state: RefObject<RoadState> }) {
     walker.current = w;
     // the rest of the page is for reading
     w.within = canvas.current!.closest("[data-road]");
+    w.solids = ON;
     w.drift = () => (state.current.walking ? state.current.drift : 0);
     const told = new Set<string>();
     let still = 0;
@@ -72,7 +76,7 @@ export default function RoadGuide({ state }: { state: RefObject<RoadState> }) {
       busy = false;
       w.relax();
     };
-    const enter = setTimeout(() => w.enter(() => { w.say("wave"); say("هلا! أنا فطن. انزل، أمشي معك يومك.", 5200); busy = true; }), 500);
+    const enter = setTimeout(() => w.enter(() => { w.say("wave"); say("هلا! أنا فطن. خلني أرتّبها لك.", 5200); busy = true; }), 500);
 
     /** The hour the reader is at: the one whose screen is well inside the window. */
     const hourHere = () => {
@@ -99,7 +103,7 @@ export default function RoadGuide({ state }: { state: RefObject<RoadState> }) {
       busy = true;
       // from the screen's edge or the ground, never in front of what it shows; on a phone, without words
       const room = state.current.walking;
-      w.show(hour.el, () => (room ? say(LINES[hour.id], 6500) : (hush = setTimeout(quiet, 4500))), "[data-ledge], [data-fennec-home]");
+      w.show(hour.el, () => (room ? say(LINES[hour.id], 6500) : (hush = setTimeout(quiet, 4500))), ON);
     }, 150);
     // what the reader does on a screen shows on him
     const off = useFennec.subscribe((s, before) => {

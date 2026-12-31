@@ -7,7 +7,7 @@ import { STUDENT, TINY_PDF, signIn } from "./helpers";
 test("reduced motion: the landing page stands still and everything on it is readable", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("صار له فطن");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("فطن يرتّبها");
   expect(await page.evaluate(() => document.querySelector("main")!.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity && a.playState === "running").length)).toBe(0);
   for (const h of await page.getByRole("heading", { level: 2 }).all()) {
     await h.scrollIntoViewIfNeeded();
@@ -15,16 +15,16 @@ test("reduced motion: the landing page stands still and everything on it is read
   }
 });
 
-test("the landing page walks through the day, and each hour's screen works", async ({ page }) => {
+test("the landing page answers six questions, and each answer is a working screen", async ({ page }) => {
   await page.goto("/");
-  const day = page.getByRole("region", { name: "يومك مع فطن" });
+  const day = page.getByRole("region", { name: "وش يسوي لك فطن" });
   const hours = day.getByRole("article");
   await expect(hours).toHaveCount(6);
-  // on a wide window the clock at the foot walks there; on a phone one scrolls
-  const clock = page.getByRole("navigation", { name: "ساعات اليوم" });
-  const walks = await clock.isVisible();
+  // on a wide window the bar at the foot walks there; on a phone one scrolls
+  const bar = page.getByRole("navigation", { name: "أقسام الصفحة" });
+  const walks = await bar.isVisible();
   const at = async (i: number) => {
-    if (walks) await clock.getByRole("button").nth(i).click();
+    if (walks) await bar.getByRole("button").nth(i).click();
     else await hours.nth(i).evaluate((e) => e.scrollIntoView());
     await expect(hours.nth(i).getByRole("heading")).toBeInViewport({ ratio: 1 });
     return hours.nth(i);
@@ -59,16 +59,22 @@ test("the landing page walks through the day, and each hour's screen works", asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test("«وين القاعة؟» on the landing page goes to the map, and the keyboard brings its hour with it", async ({ page }) => {
+test("the landing page: things find their rooms, links walk there, and the keyboard brings its part with it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "امشِ يومك معه" }).click();
-  await expect(page.getByRole("heading", { name: "تصحى وأنت عارف يومك" })).toBeInViewport();
+  // the student's things lie about until فطن has put each in its room; then a room is a way in
+  const rooms = page.getByRole("navigation", { name: "أقسام فطن" });
+  await expect(page.getByRole("button", { name: "بعثرها" })).toBeVisible({ timeout: 8000 });
+  await page.getByRole("button", { name: "بعثرها" }).click();
+  await page.getByRole("button", { name: "رتّبها" }).click();
+  await expect(rooms.getByRole("link")).toHaveCount(6);
+  await rooms.getByRole("link", { name: "اليوم" }).click();
+  await expect(page.getByRole("heading", { name: "وش عندي اليوم؟" })).toBeInViewport();
   await page.getByRole("link", { name: "وين القاعة؟" }).click();
-  await expect(page.getByRole("heading", { name: "تعرف طريقك للقاعة" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "وين القاعة؟" })).toBeInViewport();
   await page.getByRole("link", { name: "ذاكر محاضرة" }).focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
-  await expect(page.getByRole("heading", { name: "المحاضرة تنشرح قدامك" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "ما فهمت المحاضرة" })).toBeInViewport();
 });
 
 test("the GPA counts up and lands on the exact value", async ({ page }) => {

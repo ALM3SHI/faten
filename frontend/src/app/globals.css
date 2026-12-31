@@ -649,7 +649,9 @@ html[data-focus] {
   --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #2b1710; --fox-fur-light: #f6cf97; --fox-fur-far: #bd7f42; --fox-tip: #fff1d8; --fox-rim: drop-shadow(0 0 0.8px rgb(255 252 244 / 0.95)) drop-shadow(0 0 0.6px rgb(120 70 30 / 0.4));
   --land: url(/look/land-desert.webp); --land-small: url(/look/land-desert-s.webp); --subjects: url(/look/subjects-desert.webp); --lamp-x: 84%; --lamp-y: 21%;
 }
-.dark[data-look="desert"] {
+/* also a part of the page that is always dark (the landing page's evening) */
+[data-look="desert"] .dark { --ds-brand: #a84a24; --ds-brand-hover: #96401d; --ds-accent: #e9a23b; }
+.dark[data-look="desert"], [data-look="desert"] .dark {
   --accent-text: #f3b98a;
   --background: #17100b; --foreground: #f7ecdc; --card: #211811; --card-foreground: #f7ecdc; --popover: #261c14; --popover-foreground: #f7ecdc;
   --primary: #bd5a30; --secondary: #2d2118; --secondary-foreground: #f7ecdc; --muted-text: #c9b196; --accent-shadcn: #2d2118; --accent-foreground: #f7ecdc;

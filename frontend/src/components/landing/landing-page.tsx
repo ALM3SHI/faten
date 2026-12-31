@@ -18,77 +18,67 @@ import { Navbar } from "@/components/navbar";
 import { LogoMark } from "@/components/logo";
 import { buttonClass } from "@/components/ds/button";
 import { useAuth } from "@/components/auth-provider";
-import { Camp } from "@/components/landing/camp";
+import { Closing } from "@/components/landing/closing";
 import { Road, skyButton, type Hour } from "@/components/landing/road";
+import road from "@/components/landing/road.module.css";
+import { Rooms, TidyButton, useTidy } from "@/components/landing/rooms";
 import { ChatScreen, LessonScreen, MapScreen, RecordScreen, TodayScreen, WeekScreen } from "@/components/landing/screens";
 import { LANDING_FAQ, LANDING_STATS } from "@/lib/landing-content";
 
-/** A student's day, hour by hour: where the road passes, and the app's screen for it. */
+/** What students ask, and the app's screen that answers it: one for each room of the building. */
 const DAY: Hour[] = [
   {
     id: "today",
-    time: "7:30",
-    half: "الصباح",
-    title: "تصحى وأنت عارف يومك",
-    text: "شاشة وحدة تقول لك وش عليك الحين: محاضرتك الجاية وقاعتها، وجلسة مذاكرتك، وكم باقي لك من الغياب. ترفع جدولك مرة وحدة، والباقي على فطن.",
+    name: "اليوم",
+    title: "وش عندي اليوم؟",
+    text: "شاشة وحدة تجاوبك: محاضرتك الجاية وقاعتها، ومذاكرتك، وكم باقي لك من الغياب. ترفع جدولك مرة وحدة، والباقي على فطن.",
     href: "/dashboard",
     cta: "افتح يومك",
-    art: { name: "house", w: 814, h: 639, tall: 46 },
     screen: <TodayScreen />,
   },
   {
     id: "map",
-    time: "9:50",
-    half: "قبل المحاضرة",
-    title: "تعرف طريقك للقاعة",
-    text: "ابحث عن القاعة أو المعمل أو مكتب الدكتور، ويرسم لك فطن المسار داخل المبنى من المدخل الرئيسي مع المسافة.",
+    name: "الخريطة",
+    title: "وين القاعة؟",
+    text: "ابحث عن القاعة أو المعمل أو مكتب الدكتور، ويرسم لك فطن الطريق داخل المبنى من المدخل الرئيسي.",
     href: "/locations",
     cta: "افتح الخريطة",
-    art: { name: "street", w: 1237, h: 403, tall: 30 },
     screen: <MapScreen />,
   },
   {
     id: "lesson",
-    time: "4:00",
-    half: "العصر",
-    title: "المحاضرة تنشرح قدامك",
-    text: "ارفع ملف المحاضرة ويصير درس كامل: مخططات تتحرك خطوة خطوة، وأكواد مشروحة سطر بسطر، وأسئلة تتأكد إنك فهمت قبل ما تنتقل.",
+    name: "الدرس",
+    title: "ما فهمت المحاضرة",
+    text: "ارفع ملفها وتصير درس كامل: خطوات تتحرك قدامك، وأكواد مشروحة سطر بسطر، وأسئلة تتأكد إنك فهمت قبل ما تنتقل.",
     href: "/study",
     cta: "ذاكر محاضرة",
-    art: { name: "books", w: 1205, h: 685, tall: 42 },
     screen: <LessonScreen />,
   },
   {
     id: "chat",
-    time: "6:15",
-    half: "المغرب",
-    title: "جواب من اللائحة، مع رقم المادة",
-    text: "تسأل بلهجتك عن الحرمان أو الاعتذار أو الانسحاب، فيبحث فطن في اللوائح الرسمية ويجيبك. تضغط على المادة وتقرأ نصها بنفسك.",
+    name: "اللائحة",
+    title: "كم مرة أقدر أغيب؟",
+    text: "اسأل بلهجتك، ويجيك الجواب من لوائح الجامعة الرسمية ومعه رقم المادة. تضغط عليها وتقرأ نصها بنفسك.",
     href: "/chat",
     cta: "اسأل فطن",
-    art: { name: "tent", w: 1269, h: 535, tall: 36 },
     screen: <ChatScreen />,
   },
   {
     id: "week",
-    time: "8:00",
-    half: "المساء",
-    title: "أسبوعك كله في شاشة واحدة",
-    text: "محاضراتك واختباراتك وجلسات المذاكرة في أسبوع واحد. فطن يوزّع المراجعة على أوقات فراغك الفعلية، ولو فاتك يوم يعيد توزيعها.",
+    name: "الأسبوع",
+    title: "متى أذاكر؟",
+    text: "محاضراتك واختباراتك ومذاكرتك في أسبوع واحد. فطن يوزّع المراجعة على أوقات فراغك الفعلية، ولو فاتك يوم يعيد توزيعها.",
     href: "/time",
     cta: "افتح وقتي",
-    art: { name: "arches", w: 1298, h: 434, tall: 32 },
     screen: <WeekScreen />,
   },
   {
     id: "record",
-    time: "10:30",
-    half: "الليل",
-    title: "معدلك، وكيف توصل للّي تبيه",
-    text: "ارفع سجلك مرة واحدة، وشوف معدلك وتطورك فصلًا بفصل. جرّب درجات هذا الفصل قبل ما تطلع، واعرف أي مادة ترفعك أكثر.",
+    name: "المعدل",
+    title: "كم بيصير معدلي؟",
+    text: "ارفع سجلك مرة وحدة، وجرّب درجات هذا الفصل قبل ما تطلع، واعرف وش تحتاج عشان توصل هدفك.",
     href: "/record",
     cta: "افتح معدّلي",
-    art: { name: "peak", w: 1111, h: 655, tall: 46 },
     screen: <RecordScreen />,
   },
 ];
@@ -126,24 +116,30 @@ const TRUST = [
 ];
 
 function Hero({ href, signedIn }: { href: string; signedIn: boolean }) {
+  const [tidy, setTidy] = useTidy();
   return (
-    <div className="relative z-2 mx-auto max-w-lg text-center lg:mx-0 lg:text-start">
-      <h1 className="text-poster font-extrabold">
-        كان للطالب لوح.
-        <span className="block">صار له فطن.</span>
-      </h1>
-      <p className="mt-4 text-body font-medium lg:mt-5 lg:text-lead">
-        مساعد مجاني لطلاب جامعة أم القرى: يشرح محاضراتك، ويرتّب مذاكرتك، ويحسب معدلك وغيابك، ويجيبك من اللائحة برقم المادة.
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3 lg:mt-8 lg:justify-start">
-        <Link href={href} className={skyButton()}>
-          {signedIn ? "افتح فطن" : "ابدأ مجانًا"}
-        </Link>
-        <a href="#day" className={skyButton(true)}>
-          امشِ يومك معه
-        </a>
+    <>
+      <div className={road.title}>
+        <div className="mx-auto max-w-lg text-center lg:mx-0 lg:text-start">
+          <h1 className="text-poster font-extrabold">
+            الجامعة زحمة.
+            <span className="block">فطن يرتّبها.</span>
+          </h1>
+          <p className="mt-4 text-body font-medium lg:mt-5 lg:text-lead">
+            مساعد مجاني لطلاب جامعة أم القرى: يشرح محاضراتك، ويرتّب مذاكرتك، ويحسب معدلك وغيابك، ويجيبك من اللائحة برقم المادة.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3 lg:mt-8 lg:justify-start">
+            <Link href={href} className={skyButton()}>
+              {signedIn ? "افتح فطن" : "ابدأ مجانًا"}
+            </Link>
+            <TidyButton tidy={tidy} onChange={setTidy} className={skyButton(true)} />
+          </div>
+        </div>
       </div>
-    </div>
+      <div className={road.home}>
+        <Rooms tidy={tidy} />
+      </div>
+    </>
   );
 }
 
@@ -266,10 +262,10 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ── Getting started (a real sequence), at the camp ── */}
-        <Camp>
-          <h2 className="text-poster font-extrabold">جاهز لفصل أهدأ؟</h2>
-          <ol className="mt-8 grid gap-6 text-start md:grid-cols-3 md:gap-8">
+        {/* ── Getting started (a real sequence) ── */}
+        <Closing>
+          <h2 className="text-poster font-extrabold">جاهز لفصل مرتّب؟</h2>
+          <ol className="mt-8 grid gap-5 text-start">
             {STEPS.map((s, i) => (
               <li key={s.title} className="flex gap-3">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-white/50 font-bold">{i + 1}</span>
@@ -283,7 +279,7 @@ export function LandingPage() {
           <Link href={startHref} className={buttonClass({ variant: "picture", size: "lg", className: "mt-9 px-8" })}>
             {user ? "افتح فطن" : "أنشئ حسابك"}
           </Link>
-        </Camp>
+        </Closing>
       </main>
 
       <footer className="border-t border-line">
@@ -300,7 +296,7 @@ export function LandingPage() {
           <nav aria-label="روابط المنتج">
             <h2 className="font-bold mb-3">المنتج</h2>
             <ul className="space-y-2 text-small text-ink-muted">
-              <li><Link href="#day" className="hover:text-ink">يومك مع فطن</Link></li>
+              <li><Link href="#day" className="hover:text-ink">وش يسوي لك فطن</Link></li>
               <li><Link href="/locations" className="hover:text-ink">خريطة القاعات</Link></li>
               <li><Link href="#faq" className="hover:text-ink">أسئلة متكررة</Link></li>
               <li><Link href="/login" className="hover:text-ink">تسجيل الدخول</Link></li>

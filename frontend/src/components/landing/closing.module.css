@@ -1,0 +1,11 @@
+.closing { --picture: url(/landing/campus/arches.webp); --wall: #232a5c; position: relative; overflow: clip; color: #fff; background: var(--wall); }
+:global([data-look="desert"]) .closing { --picture: url(/landing/road/gateway.webp); --wall: #3f2a22; }
+.arches { position: relative; aspect-ratio: 1344 / 752; background: var(--picture) 50% / cover no-repeat; mask: linear-gradient(#000 82%, transparent); }
+.fox { position: absolute; left: 41%; bottom: 9%; translate: -50%; }
+.words { padding: 1.5rem 1.25rem 4rem; max-width: 34rem; margin-inline: auto; }
+@media (min-width: 1024px) {
+  .closing { min-height: 40rem; display: grid; align-items: center; }
+  .arches { position: absolute; inset: 0 auto 0 0; width: 66%; aspect-ratio: auto; background-position: 60% 100%; mask: linear-gradient(to right, #000 74%, transparent); }
+  .words { position: relative; width: min(34rem, 38vw); margin: 0; margin-inline-start: max(2rem, calc((100vw - 76rem) / 2)); padding: 4rem 0; }
+  .fox { left: 43%; bottom: 8%; }
+}

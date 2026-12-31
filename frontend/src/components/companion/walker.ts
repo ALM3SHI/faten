@@ -95,6 +95,8 @@ export class Walker {
   drift: (() => number) | null = null;
   /** The part of the page he keeps to; none, and all of it is his. */
   within: Element | null = null;
+  /** What he takes for solid there. */
+  solids = SOLID;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -183,7 +185,7 @@ export class Walker {
     const H = window.innerHeight;
     const out: Box[] = [];
     this.known.clear();
-    const all = new Set<Element>(document.querySelectorAll(SOLID));
+    const all = new Set<Element>(document.querySelectorAll(this.solids));
     if (this.on) all.add(this.on.el);
     if (extra) all.add(extra);
     for (const el of all) {
@@ -207,7 +209,7 @@ export class Walker {
     if (yes === undefined) {
       const c = getComputedStyle(el);
       const clear = (v: string) => v === "transparent" || /^rgba\(.*, 0\)$|\/ ?0\)$/.test(v);
-      yes = c.visibility !== "hidden" && Number(c.opacity) > 0.3 && ((parseFloat(c.borderTopWidth) > 0 && !clear(c.borderTopColor)) || !clear(c.backgroundColor) || c.backgroundImage !== "none" || el.hasAttribute("data-stage"));
+      yes = c.visibility !== "hidden" && Number(c.opacity) > 0.3 && ((parseFloat(c.borderTopWidth) > 0 && !clear(c.borderTopColor)) || !clear(c.backgroundColor) || c.backgroundImage !== "none" || el.hasAttribute("data-stage") || el.getAttribute("data-ledge") === "roof");
       this.seen.set(el, yes);
     }
     return yes;

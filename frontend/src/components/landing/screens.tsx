@@ -20,7 +20,7 @@ import { feel } from "@/store/fennecStore";
 
 function Screen({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <div className="w-full rounded-dialog border border-line bg-surface text-ink shadow-dialog" data-ledge>
+    <div className="w-full rounded-dialog border border-line bg-surface text-ink shadow-dialog">
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
         <p className="font-bold">{title}</p>
         <p className="text-caption text-ink-muted">{note ?? "بيانات تجريبية"}</p>
