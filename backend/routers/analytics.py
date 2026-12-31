@@ -35,6 +35,7 @@ DATA INTEGRITY GUARANTEES (do NOT remove):
 """
 
 import logging
+import math
 import re
 from collections import OrderedDict
 
@@ -255,8 +256,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
 
-# Standard course-load assumed for the target-GPA projection.
-NEXT_HOURS = 15
 # Official UQU grading ceiling on the 4.00 scale — a required GPA above
 # this is mathematically impossible regardless of remaining course load.
 UQU_GPA_SCALE = 4.0
@@ -282,9 +281,13 @@ async def dashboard_analytics(
     try:
         radar = _build_strengths_radar(body.completed_courses)
         chart_data = _build_chart_series(body.completed_courses)
+        graded_hours = _graded_hours(body.completed_courses) or body.earned_hours
         return AnalyticsResponse(
             target_analysis=_compute_target_analysis(
-                body.current_gpa, body.earned_hours, body.target_gpa
+                body.current_gpa,
+                graded_hours,
+                body.target_gpa,
+                max(0, body.plan_hours - body.earned_hours) if body.plan_hours else None,
             ),
             chart_data=chart_data,
             advisor_recommendation=_advise_hour_load(body.current_gpa),
@@ -292,7 +295,7 @@ async def dashboard_analytics(
             high_roi_courses=_compute_high_roi_courses(
                 body.current_courses,
                 current_gpa=body.current_gpa,
-                earned_hours=body.earned_hours,
+                graded_hours=graded_hours,
                 top_n=2,
             ),
             agentic_action=_maybe_emit_agentic_action(
@@ -318,80 +321,55 @@ async def dashboard_analytics(
 # ══════════════════════════════════════════════════════════════════
 
 
+def _graded_hours(courses: list[CourseItem]) -> int:
+    """Hours the cumulative GPA is an average over: every graded attempt, failed
+    and repeated ones too (the regulation's definition of the cumulative GPA,
+    and services/advisor/profile.py). A row sent twice counts once."""
+    rows = {(c.code, c.semester, c.grade): c.credits for c in courses if _is_gpa_bearing(c)}
+    return sum(rows.values())
+
+
 def _compute_target_analysis(
-    current_gpa: float, earned_hours: int, target_gpa: float
+    current_gpa: float, graded_hours: int, target_gpa: float, remaining_hours: int | None
 ) -> TargetAnalysis:
-    """Port of computeRequiredNextGpa() from the React dashboard.
+    """The average the rest of the plan needs for the target.
 
-    Math:
-        current_points  = current_gpa * earned_hours
-        desired_points  = target_gpa * (earned_hours + NEXT_HOURS)
-        required        = (desired_points - current_points) / NEXT_HOURS
+    The same sum as requiredToGraduate() in frontend/src/lib/graduation.ts, so
+    a target never gets two verdicts:
+
+        required = (target * (graded + remaining) - gpa * graded) / remaining
     """
-    # No target set → distinct status so the frontend can hide the
-    # "required next GPA" callout without faking a feasible projection.
+    remaining = remaining_hours or 0
+
+    def verdict(status: str, required: float, message: str) -> TargetAnalysis:
+        return TargetAnalysis(required=required, status=status, remaining_hours=remaining, message=message)
+
     if target_gpa <= 0:
-        return TargetAnalysis(
-            required=0.0,
-            status="no_target",
-            next_hours=NEXT_HOURS,
-            message="حدّد معدلاً مستهدفاً من صفحة البروفايل لرؤية المطلوب لتحقيقه.",
+        return verdict("no_target", 0.0, "حدّد معدلاً مستهدفاً ونحسب لك المطلوب.")
+    if remaining_hours is None:
+        return verdict("no_plan", 0.0, "أضف عدد ساعات خطتك ونحسب لك المطلوب.")
+
+    there = graded_hours > 0 and round(current_gpa, 2) >= round(target_gpa, 2)
+    if remaining <= 0:
+        return verdict(
+            "achieved" if there else "complete",
+            round(current_gpa, 2),
+            f"خلّصت ساعات خطتك بمعدل {current_gpa:.2f}.",
         )
 
-    # Target set but no transcript yet → use the target itself as the
-    # required baseline (you'd need to score exactly the target).
-    if earned_hours <= 0:
-        return TargetAnalysis(
-            required=round(target_gpa, 2),
-            status="feasible",
-            next_hours=NEXT_HOURS,
-            message="ارفع سجلك الأكاديمي حتى نحسب لك المطلوب بدقة بناءً على ساعاتك المكتسبة.",
-        )
-
-    current_points = current_gpa * earned_hours
-    desired_points = target_gpa * (earned_hours + NEXT_HOURS)
-    required = (desired_points - current_points) / NEXT_HOURS
-
-    if required <= current_gpa or required <= 0:
-        return TargetAnalysis(
-            required=round(max(current_gpa, 0.0), 2),
-            status="achieved",
-            next_hours=NEXT_HOURS,
-            message=f"وصلت لهدفك ({target_gpa:.2f}) بالفعل — حافظ على مستواك.",
-        )
-
-    required_rounded = round(required, 2)
-
-    if required > UQU_GPA_SCALE:
-        return TargetAnalysis(
-            required=required_rounded,
-            status="impossible",
-            next_hours=NEXT_HOURS,
-            message=(
-                f"المطلوب {required_rounded:.2f} يتجاوز سقف 4.00 — "
-                "غيّر الهدف أو وزّعه على فصلين."
-            ),
-        )
-
-    if required > UQU_GPA_SCALE - 0.5:
-        return TargetAnalysis(
-            required=required_rounded,
-            status="stretch",
-            next_hours=NEXT_HOURS,
-            message=(
-                f"تحتاج معدل {required_rounded:.2f} في الـ{NEXT_HOURS} ساعة القادمة — "
-                "هدف طموح يتطلب أداءً ممتازًا."
-            ),
-        )
-
-    return TargetAnalysis(
-        required=required_rounded,
-        status="feasible",
-        next_hours=NEXT_HOURS,
-        message=(
-            f"للوصول لهدفك {target_gpa:.2f}، تحتاج معدل {required_rounded:.2f} "
-            f"في الـ{NEXT_HOURS} ساعة القادمة."
-        ),
+    raw = (target_gpa * (graded_hours + remaining) - current_gpa * graded_hours) / remaining
+    # rounded up: reaching the number shown is always enough
+    up = math.ceil(raw * 100 - 1e-6) / 100
+    if there:
+        keep = max(1.0, min(target_gpa, up))
+        return verdict("achieved", keep, f"وصلت لهدفك ({target_gpa:.2f}). متوسط {keep:.2f} في الباقي يحافظ عليه.")
+    if raw > UQU_GPA_SCALE + 1e-9:
+        return verdict("impossible", up, f"الـ{remaining} ساعة الباقية ما تكفي لهدف {target_gpa:.2f}. اختر هدفاً أقرب.")
+    need = max(1.0, up)
+    return verdict(
+        "stretch" if raw > UQU_GPA_SCALE - 0.5 else "feasible",
+        need,
+        f"للوصول لهدفك {target_gpa:.2f}، تحتاج متوسط {need:.2f} في الـ{remaining} ساعة الباقية.",
     )
 
 
@@ -622,7 +600,7 @@ def _compute_high_roi_courses(
     current_courses: list[CurrentCourseItem],
     *,
     current_gpa: float,
-    earned_hours: int,
+    graded_hours: int,
     top_n: int = 2,
 ) -> list[HighRoiCourse]:
     """Rank in-progress courses by their potential lift on the cumulative GPA.
@@ -633,8 +611,8 @@ def _compute_high_roi_courses(
 
     We ALSO compute `projected_delta`: the actual jump in cumulative GPA
     if the student aces the course (scores 4.0), given their CURRENT
-    earned hours and GPA. Same credits don't always mean same leverage —
-    a 4-credit course matters more for a student with 30 earned hours
+    graded hours and GPA. Same credits don't always mean same leverage —
+    a 4-credit course matters more for a student with 30 graded hours
     than for one with 130.
 
     Returns top `top_n` courses; courses with zero credits are dropped.
@@ -642,7 +620,7 @@ def _compute_high_roi_courses(
     if not current_courses:
         return []
 
-    current_points = current_gpa * earned_hours
+    current_points = current_gpa * graded_hours
 
     ranked: list[HighRoiCourse] = []
     for c in current_courses:
@@ -650,8 +628,8 @@ def _compute_high_roi_courses(
             continue
         max_contribution = round(c.credits * 4.0, 2)
         # Projected GPA if this course scores 4.0:
-        #   new_gpa = (current_points + credits * 4.0) / (earned_hours + credits)
-        new_hours = earned_hours + c.credits
+        #   new_gpa = (current_points + credits * 4.0) / (graded_hours + credits)
+        new_hours = graded_hours + c.credits
         if new_hours <= 0:
             projected_delta = 0.0
         else:

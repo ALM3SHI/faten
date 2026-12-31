@@ -271,6 +271,7 @@ async def run_agent_loop(
     tools_override: list | None = None,
     on_token=None,
     on_status=None,
+    on_step=None,
 ) -> dict:
     """Run the agentic loop with tool calling.
 
@@ -503,6 +504,12 @@ async def run_agent_loop(
                 "args": args,
                 "result": result,
             })
+            if on_step is not None:
+                # how it went, so the page never ticks a step that failed
+                try:
+                    await on_step(tool_name, not (isinstance(result, dict) and result.get("success") is False))
+                except Exception as step_err:
+                    logger.debug("[AGENT] on_step failed: %s", step_err)
 
             all_messages.append({
                 "role": "tool",

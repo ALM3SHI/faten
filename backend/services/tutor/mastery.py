@@ -238,20 +238,36 @@ def add_days(day: str, n: int) -> str:
     return (dt.date.fromisoformat(day) + dt.timedelta(days=n)).isoformat()
 
 
-def schedule_after_review(topic: dict, correct: bool, today: str) -> dict:
+#: The last days before an exam: every mastered topic is recalled once in them.
+LAST_DAYS = 3
+
+
+def before_exam(due: str, today: str, exam: str | None) -> str:
+    """A review that would fall on the exam or after it moves to the day before.
+
+    How long to wait depends on when it must be remembered (Cepeda et al. 2008):
+    a memory due the week after the exam is no use in it. A review already done in
+    the last days is not asked for again.
+    """
+    if not exam or due < exam or today >= add_days(exam, -LAST_DAYS):
+        return due
+    return add_days(exam, -1)
+
+
+def schedule_after_review(topic: dict, correct: bool, today: str, exam: str | None = None) -> dict:
     """Leitner step: right → longer wait, wrong → back to the first box."""
     box = int(topic.get("reviewBox") or 0)
     box = min(len(REVIEW_INTERVALS), box + 1) if correct else 1
     topic["reviewBox"] = box
     # its concepts' memory decides when, when we know it (FSRS, below)
-    topic["reviewDue"] = _concept_review_day(topic, today) or add_days(today, REVIEW_INTERVALS[box - 1])
+    topic["reviewDue"] = before_exam(_concept_review_day(topic, today) or add_days(today, REVIEW_INTERVALS[box - 1]), today, exam)
     topic["lastReviewedAt"] = today
     return topic
 
 
-def start_review_schedule(topic: dict, today: str) -> dict:
+def start_review_schedule(topic: dict, today: str, exam: str | None = None) -> dict:
     topic["reviewBox"] = 1
-    topic["reviewDue"] = _concept_review_day(topic, today) or add_days(today, REVIEW_INTERVALS[0])
+    topic["reviewDue"] = before_exam(_concept_review_day(topic, today) or add_days(today, REVIEW_INTERVALS[0]), today, exam)
     topic["lastReviewedAt"] = today
     return topic
 
@@ -270,9 +286,15 @@ def status_of(topic: dict, today: str) -> str:
     return "mastered"
 
 
-def due_reviews(topics: dict[str, dict], today: str) -> list[str]:
-    """Topic ids whose spaced review is due, most overdue first."""
+def due_reviews(topics: dict[str, dict], today: str, exam: str | None = None) -> list[str]:
+    """Topic ids whose spaced review is due, most overdue first. With an exam in
+    the next days, also what was mastered and not recalled since they began (an
+    exam can be added after the review was scheduled)."""
     due = [(t.get("reviewDue") or "", tid) for tid, t in topics.items() if status_of(t, today) == "review_due"]
+    if exam and add_days(exam, -LAST_DAYS) <= today < exam:
+        began = add_days(exam, -LAST_DAYS)
+        seen = {tid for _, tid in due}
+        due += [(t.get("reviewDue") or "", tid) for tid, t in topics.items() if tid not in seen and status_of(t, today) == "mastered" and (t.get("lastReviewedAt") or "") < began]
     return [tid for _, tid in sorted(due)]
 
 

@@ -500,6 +500,8 @@ def apply_modify_study_session(
         try:
             d = datetime.fromisoformat(str(args["new_date"])[:10])
             task["suggestedDay"] = _AR_WEEKDAYS[d.weekday()]
+            if task.get("targetDate"):  # a dated item stands on its date, not on a weekday
+                task["targetDate"] = d.date().isoformat()
         except (ValueError, TypeError):
             pass
     if args.get("new_time"):

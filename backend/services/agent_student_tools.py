@@ -91,6 +91,17 @@ def record_absence(args: dict, user_id: str, db) -> dict:
 
     records = _load_attendance(db, user_id)
     rec = dict(records.get(course["code"]) or {"entries": [], "totalOverride": None})
+    # asked twice, or sent again after the reply was lost: one absence, not two
+    already = next((e for e in rec.get("entries") or [] if e.get("date") == day.isoformat()), None)
+    if already:
+        status = _status_rows([course], records, st.current_term())[0]
+        return {
+            "success": True,
+            "already": True,
+            "recorded": {"course": course["name"], "code": course["code"], **already},
+            "status": status,
+            "message": "هذا الغياب مسجّل من قبل، ولم يُضف مرة ثانية.",
+        }
     entry = {"id": secrets.token_hex(6), "date": day.isoformat(), "excused": bool(args.get("excused"))}
     rec["entries"] = sorted([*(rec.get("entries") or []), entry], key=lambda e: e.get("date") or "", reverse=True)
     records[course["code"]] = rec
@@ -112,7 +123,8 @@ def get_day_schedule(args: dict, user_id: str, db) -> dict:
     day = st.resolve_day(str(args.get("day") or "today"))
     wd = st.js_weekday(day)
     day_name = st.AR_WEEKDAYS[wd]
-    slots = [s for s in _load_schedule(db, user_id) if st.weekday_index(str(s.get("day") or "")) == wd]
+    held = st.teaches_on(day)
+    slots = [s for s in (_load_schedule(db, user_id) if held else []) if st.weekday_index(str(s.get("day") or "")) == wd]
     slots.sort(key=lambda s: st.to_minutes(str(s.get("start_time") or "00:00")))
     prayers = st.prayer_times(day)
     lectures = []
@@ -130,19 +142,32 @@ def get_day_schedule(args: dict, user_id: str, db) -> dict:
             "end": end,
             "type": s.get("type"),
             "location": " / ".join(x for x in (s.get("building"), s.get("room")) if x) or None,
+            "room": s.get("room") or None,
             "prayer_during": during,
         })
-    holiday = st.any_holiday(day)
+    pause = st.pause_on(day)
     return {
         "success": True,
         "date": day.isoformat(),
         "weekday": day_name,
-        "holiday": holiday,
+        "holiday": st.any_holiday(day),
+        "no_lectures_because": pause if not held else None,
         "weekend": wd in (5, 6),
         "lectures": lectures,
         "prayer_times_makkah": {st.PRAYER_AR[k]: v for k, v in prayers.items()},
-        "note": None if slots else ("لا توجد محاضرات في هذا اليوم حسب الجدول المحفوظ." if _load_schedule(db, user_id) else "لا يوجد جدول محفوظ للطالب."),
+        "note": f"{pause or 'خارج الفصل الدراسي'}: ما فيه محاضرات في هذا اليوم." if not held else None if slots else ("لا توجد محاضرات في هذا اليوم حسب الجدول المحفوظ." if _load_schedule(db, user_id) else "لا يوجد جدول محفوظ للطالب."),
     }
+
+
+def plan_hours(udata: dict, rec: dict):
+    """The whole plan's hours as the student typed them; None when unknown."""
+    plan = (udata.get("basic") or {}).get("totalPlanHours") or (udata.get("profile") or {}).get("totalPlanHours")
+    # UQU transcripts never print the plan total; a stored record `planHours` is the
+    # attempted-hours footer (older uploads also copied it into the profile).
+    legacy = rec.get("planHours")
+    if plan and legacy and float(plan) == float(legacy):
+        return None
+    return plan or None
 
 
 def get_graduation_progress(args: dict, user_id: str, db) -> dict:
@@ -150,14 +175,8 @@ def get_graduation_progress(args: dict, user_id: str, db) -> dict:
     udata = (user.to_dict() or {}) if user.exists else {}
     rec_snap = _record_ref(db, user_id, "main").get()
     rec = (rec_snap.to_dict() or {}) if rec_snap.exists else {}
-    basic = udata.get("basic") or {}
     profile = udata.get("profile") or {}
-    # UQU transcripts never print the plan total; a stored record `planHours` is the
-    # attempted-hours footer (older uploads also copied it into the profile).
-    legacy = rec.get("planHours")
-    plan = basic.get("totalPlanHours") or profile.get("totalPlanHours")
-    if plan and legacy and float(plan) == float(legacy):
-        plan = None
+    plan = plan_hours(udata, rec)
     earned = rec.get("earnedHours") if rec.get("earnedHours") is not None else profile.get("earnedHours")
     current = sum(
         float(c.get("creditHours") or c.get("credit_hours") or 0) for c in (rec.get("currentCourses") or [])

@@ -176,7 +176,7 @@ TOOLS_SCHEMA: list[dict] = [
         "type": "function",
         "function": {
             "name": "create_study_plan",
-            "description": "أنشئ خطة دراسية أو جدول مراجعة للطالب. يظهر في صفحة الخطة الدراسية.",
+            "description": "اقترح أسبوع مذاكرة للطالب: 'سوّ لي خطة'، 'نظّم مذاكرتي'، 'وزّع لي المراجعة'، 'خطة لاختبار كذا'. لا يحفظ شيئًا: يظهر الاقتراح في بطاقة ويعتمده الطالب بنفسه. الأوقات يختارها النظام بعيدًا عن المحاضرات، فلا تحددها. اترك tasks فارغة لأسبوع متوازن لكل المواد.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -199,7 +199,7 @@ TOOLS_SCHEMA: list[dict] = [
                     },
                     "deadline": {"type": "string", "description": "الموعد النهائي للخطة YYYY-MM-DD"}
                 },
-                "required": ["title", "tasks"]
+                "required": []
             }
         }
     },
@@ -385,7 +385,7 @@ TOOLS_SCHEMA: list[dict] = [
         "type": "function",
         "function": {
             "name": "predict_gpa_pathway",
-            "description": "احسب المسار الدقيق للوصول للمعدل المستهدف. يقرأ السجل الأكاديمي ومواد الفصل الحالي ويخبر الطالب بالتحديد ما الدرجات التي يحتاجها في كل مادة. استخدمها عند سؤال: 'أحتاج معدل 3.5 وش الدرجات المطلوبة؟' أو 'كيف أوصل معدلي لـ 4؟'",
+            "description": "احسب المتوسط الذي يحتاجه الطالب في باقي ساعات خطته ليصل للمعدل المستهدف، وأعلى معدل يقدر يوصله هذا الفصل، والدرجة الكافية في كل مادة حالية. نفس حساب صفحة «معدّلي». استخدمها عند سؤال: 'أحتاج معدل 3.5 وش الدرجات المطلوبة؟' أو 'كيف أوصل معدلي لـ 4؟'",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -427,37 +427,6 @@ TOOLS_SCHEMA: list[dict] = [
                     }
                 },
                 "required": ["field", "value"]
-            }
-        }
-    },
-
-    # ── 13. Generate Semester Master Plan (Personalized Planner) ──
-    {
-        "type": "function",
-        "function": {
-            "name": "generate_semester_master_plan",
-            "description": "أنشئ خطة فصلية شاملة ومخصصة بالكامل للطالب. هذه ليست خطة عادية — هي خطة ذكية تقرأ: أسلوب التعلم (وقت الذروة، سرعة المذاكرة، مدة التركيز، مستوى التوتر)، نتائج السجل الأكاديمي (المواد الضعيفة تأخذ وقت أكثر)، وتواريخ الاختبارات. استخدمها عندما يطلب الطالب 'سوّ لي جدول فصلي' أو 'خطط لي الفصل كامل' أو 'نظّم مذاكرتي'.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "weeks": {
-                        "type": "number",
-                        "description": "عدد أسابيع الخطة (افتراضي: 16 أسبوع = فصل كامل)"
-                    },
-                    "daily_hours": {
-                        "type": "number",
-                        "description": "ساعات الدراسة اليومية (يؤخذ من الملف الشخصي إذا لم يُحدد)"
-                    },
-                    "include_weekends": {
-                        "type": "boolean",
-                        "description": "تضمين عطلة نهاية الأسبوع (الجمعة/السبت)"
-                    },
-                    "focus_mode": {
-                        "type": "string",
-                        "enum": ["balanced", "exam_focused", "weakness_recovery", "gpa_boost"],
-                        "description": "نمط التركيز: balanced=متوازن, exam_focused=تركيز على الاختبارات القريبة, weakness_recovery=تقوية الضعف, gpa_boost=رفع المعدل"
-                    }
-                }
             }
         }
     },
@@ -534,23 +503,6 @@ TOOLS_SCHEMA: list[dict] = [
                     "hours": {"type": "number", "description": "الساعات المعتمدة في هذا الفصل (اختياري)"}
                 },
                 "required": ["name", "gpa"]
-            }
-        }
-    },
-
-    # ── 18. Update Course Grade ──
-    {
-        "type": "function",
-        "function": {
-            "name": "update_course_grade",
-            "description": "حدّث درجة مادة في قائمة مواد الفصل الحالي. استخدمها عندما يخبرك الطالب بدرجته في مادة.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "course_name": {"type": "string", "description": "اسم المادة"},
-                    "grade":       {"type": "number", "description": "الدرجة الجديدة (من 4.00 على مقياس النقاط)"}
-                },
-                "required": ["course_name", "grade"]
             }
         }
     },

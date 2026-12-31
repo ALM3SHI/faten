@@ -151,6 +151,7 @@ def test_sse_endpoint(schedule_db, monkeypatch):
         main.app.dependency_overrides.clear()
     kinds = [e["type"] for e in events]
     assert kinds[0] == "status" and kinds[-1] == "done"
+    assert [(e["tool"], e["ok"]) for e in events if e["type"] == "step"] == [("get_day_schedule", True)]
     assert "".join(e["text"] for e in events if e["type"] == "token") == "بكرة عندك محاضرة."
     done = events[-1]["response"]
     assert done["message"] == "بكرة عندك محاضرة." and done["actions"][0]["tool"] == "get_day_schedule"

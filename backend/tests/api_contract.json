@@ -146,6 +146,7 @@
       "current_courses",
       "current_gpa",
       "earned_hours",
+      "plan_hours",
       "target_gpa"
     ],
     "response": [

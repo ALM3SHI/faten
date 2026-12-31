@@ -80,4 +80,5 @@ def test_general_question_can_use_schedule_tool(client):
     assert [a["tool"] for a in body["actions"]] == ["get_day_schedule"]
     agent_calls = [k for k in model.requests if not k.get("response_format")]
     offered = {t["function"]["name"] for t in agent_calls[0]["tools"]}
-    assert "get_day_schedule" in offered and "create_study_plan" not in offered
+    # reading, and what only proposes or can be undone; never the ones that rewrite the record
+    assert {"get_day_schedule", "create_study_plan", "add_upcoming_exam"} <= offered and "update_course_grade" not in offered

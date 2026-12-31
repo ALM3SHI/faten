@@ -55,6 +55,7 @@ async def chat(
 # ── Streaming variant (Server-Sent Events) ──────────────────────────
 # Same logic as /api/chat; events:
 #   {"type":"status","tool":"search_regulations","about":"الغياب"}   a tool is running, and on what
+#   {"type":"step","tool":"search_regulations","ok":true}             it has finished, and whether it worked
 #   {"type":"status","tool":"__reset__"}            drop text streamed so far
 #   {"type":"token","text":"…"}                     answer text delta
 #   {"type":"done","response":{…ChatResponse…}}     final, authoritative
@@ -68,6 +69,9 @@ async def chat_stream(
 
     async def on_token(text: str) -> None:
         await queue.put({"type": "token", "text": text})
+
+    async def on_step(tool: str, ok: bool) -> None:
+        await queue.put({"type": "step", "tool": tool, "ok": ok})
 
     async def on_status(tool: str, about: str = "") -> None:
         await queue.put({"type": "status", "tool": tool, **({"about": about} if about else {})})
@@ -84,7 +88,7 @@ async def chat_stream(
                     error_type="quota_exceeded",
                 )
             else:
-                resp = await _chat_logic(body, user_id, http_request.app.state.openai_client, on_token, on_status)
+                resp = await _chat_logic(body, user_id, http_request.app.state.openai_client, on_token, on_status, on_step)
             await queue.put({"type": "done", "response": resp.model_dump(mode="json")})
         except Exception as exc:  # never leave the client hanging
             logger.exception("[chat-stream] failed")
@@ -112,7 +116,7 @@ async def chat_stream(
     )
 
 
-async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOpenAI, on_token=None, on_status=None):
+async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOpenAI, on_token=None, on_status=None, on_step=None):
     """Main AI Agent logic — shared by both routes.
 
     Mirrors: exports.chat from index.js lines 164-230
@@ -177,45 +181,6 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
                 
                 return ChatResponse(
                     success=True, message=content, actions=[], client_actions=client_actions, conversationId=conv_id
-                )
-                
-            elif intent_info.get("source") == "heuristic_ambiguous":
-                # Do not load context, use a tiny prompt
-                from agent.prompts import NAVIGATION_AMBIGUOUS_PROMPT
-                system_prompt = NAVIGATION_AMBIGUOUS_PROMPT
-                
-                logger.info("[chat] Calling fast model for ambiguous navigation | cost=tiny")
-                result = await run_agent_loop(
-                    [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": last_user_text}
-                    ], 
-                    user_id, 
-                    db, 
-                    openai_client, 
-                    with_tools_enabled=False,
-                    override_model=get_settings().llm_fast_model
-                )
-                content = result["content"]
-                
-                # Assume the LLM might return a route (if it figures it out), but usually it asks a question.
-                # If it's a question, there's no tool call, so no client_actions.
-                # Just proceed to saving the message.
-                
-                user_ref = db.collection("users").document(user_id)
-                if last_user_msg:
-                    user_ref.collection("chat_history").document(conv_id).collection("messages").add({
-                        "role": "user", "content": last_user_msg.content, "timestamp": now_iso
-                    })
-                user_ref.collection("chat_history").document(conv_id).collection("messages").add({
-                    "role": "assistant", "content": content, "actions": [], "timestamp": now_iso
-                })
-                user_ref.collection("chat_history").document(conv_id).set({
-                    "lastMessage": content[:120], "updatedAt": now_iso, "messageCount": Increment(2)
-                }, merge=True)
-                
-                return ChatResponse(
-                    success=True, message=content, actions=[], client_actions=[], conversationId=conv_id
                 )
 
         if intent_info["direct_response"] and isinstance(intent_info["direct_response"], str):
@@ -335,6 +300,7 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
                     tools_override=tools_override,
                     on_token=on_token,
                     on_status=on_status,
+                    on_step=on_step,
                 )
                 content = result["content"]
                 actions_log = result["actions_log"]

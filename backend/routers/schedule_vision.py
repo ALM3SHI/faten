@@ -2,14 +2,14 @@
 ================================================================
 UQU Schedule Vision Router
 ================================================================
-Accepts a schedule PDF upload, hands it to the Gemini multimodal
+Accepts a schedule as a PDF or a photo, hands it to the Gemini multimodal
 extractor, and returns the parsed class slots.
 
 This is the SOLE endpoint for schedule extraction now. The
 previous text-based / geometric local parsers have been removed.
 
 HTTP status codes:
-    400  bad / empty / non-PDF / oversized file
+    400  bad / empty / oversized file, or neither a PDF nor a photo
     502  Gemini Vision failure (quota, model unavailable, bad JSON)
     500  truly unexpected internal error
 """
@@ -27,9 +27,13 @@ from services.schedule_vision import (
     ScheduleVisionAIError,
     ScheduleVisionReadError,
     analyze_schedule_vision,
+    validated_type,
 )
 
 logger = logging.getLogger(__name__)
+# The name is only a first sieve, before any credit is spent; the service checks the bytes.
+ACCEPTED_NAMES = (".pdf", ".jpg", ".jpeg", ".png", ".webp")
+
 router = APIRouter(prefix="/api/schedule", tags=["Schedule Vision"])
 
 
@@ -39,7 +43,7 @@ async def analyze_schedule_vision_endpoint(
     user_id: str = Depends(get_current_user),
 ) -> JSONResponse:
     """
-    Parse a weekly timetable PDF via Gemini multimodal (Vision).
+    Parse a weekly timetable (PDF, JPG, PNG or WebP) via Gemini multimodal (Vision).
 
     Returns:
         {
@@ -58,26 +62,27 @@ async def analyze_schedule_vision_endpoint(
           ]
         }
     """
-    require_ai_credits(user_id, COST_SCHEDULE_VISION)
     logger.info(
         "Schedule vision analyze: user=%s filename=%s content_type=%s",
         one_line(user_id), one_line(file.filename), one_line(file.content_type),
     )
 
-    if not file.filename or not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="يجب رفع ملف بصيغة PDF.")
+    if not file.filename or not file.filename.lower().endswith(ACCEPTED_NAMES):
+        raise HTTPException(status_code=400, detail="ارفع جدولك PDF أو صورة (JPG أو PNG أو WebP).")
 
     try:
         # Schedules are tiny (< 500 KB in practice). Read at most one byte
         # past the limit so an oversized upload is rejected (by the size
         # check in the service) without ever holding all of it in memory.
-        pdf_bytes = await file.read(MAX_PDF_BYTES + 1)
+        data = await file.read(MAX_PDF_BYTES + 1)
     except Exception as exc:
         logger.error("Failed to read schedule upload: %s", exc, exc_info=True)
         raise HTTPException(status_code=400, detail="تعذّر قراءة محتوى الملف.")
 
     try:
-        result = await analyze_schedule_vision(pdf_bytes)
+        validated_type(data)  # a wrong file costs the student nothing
+        require_ai_credits(user_id, COST_SCHEDULE_VISION)
+        result = await analyze_schedule_vision(data)
     except ScheduleVisionReadError as exc:
         logger.info("Schedule vision read rejected: %s", exc)
         raise HTTPException(status_code=400, detail=str(exc))

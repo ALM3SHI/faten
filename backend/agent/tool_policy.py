@@ -31,6 +31,13 @@ SAFE_TOOLS = frozenset({
     "get_graduation_progress",
     "get_academic_plan",
     "record_absence",
+    # what a student asks for in passing, whatever the message looks like it is
+    # about: each shows what it did with an undo, or only proposes
+    "add_upcoming_exam",
+    "create_study_plan",
+    "complete_task",
+    "modify_study_session",
+    "emit_client_action",
     "remember_fact",
     "forget_fact",
     "navigate_to_page",
