@@ -70,6 +70,8 @@ export const BotMarkdown = memo(function BotMarkdown({ content, onSlide }: { con
             </blockquote>
           ),
           hr: () => <hr className="my-3 border-line" />,
+          // the lesson and the cards show pictures; an answer's text has no business loading one from any site
+          img: ({ alt }) => (alt ? <span className="text-ink-muted">{alt}</span> : null),
           strong: ({ children }) => (
             <strong className="font-bold">{children}</strong>
           ),

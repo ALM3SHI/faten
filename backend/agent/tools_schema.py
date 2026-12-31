@@ -431,26 +431,6 @@ TOOLS_SCHEMA: list[dict] = [
         }
     },
 
-    # ── 14. Navigate to Page ──
-    {
-        "type": "function",
-        "function": {
-            "name": "navigate_to_page",
-            "description": "انتقل بالطالب إلى صفحة محددة في التطبيق. استخدمها عندما يطلب فتح صفحة: المعدل، الخطة، البومودورو، القاعات، الملف الشخصي، أو اللوحة.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "page": {
-                        "type": "string",
-                        "enum": ["dashboard", "gpa", "plan", "pomodoro", "locations", "profile", "chat"],
-                        "description": "dashboard=اللوحة, gpa=المعدل, plan=الخطة, pomodoro=بومودورو, locations=القاعات, profile=الملف الشخصي, chat=الدردشة"
-                    }
-                },
-                "required": ["page"]
-            }
-        }
-    },
-
     # ── 15. Change Theme ──
     {
         "type": "function",

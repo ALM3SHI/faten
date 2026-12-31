@@ -959,7 +959,7 @@ async def save_plan(user_id: str, db, payload: dict) -> dict:
 def save_chat_thread_sync(user_id: str, db, thread_id: str, payload: dict) -> dict:
     """Merge canonical chat thread onto users/{uid}/chats/{thread_id} (Phase 2E).
 
-    Does not write chat_history — audit path remains POST /api/chat only.
+    Does not write chat_history (an old copy, no longer written).
     """
     chat_ref = (
         db.collection("users").document(user_id).collection("chats").document(thread_id)
@@ -1004,14 +1004,15 @@ async def save_chat_thread(user_id: str, db, thread_id: str, payload: dict) -> d
 
 
 def delete_chat_thread_sync(user_id: str, db, thread_id: str) -> dict:
-    """Delete users/{uid}/chats/{thread_id} only (Phase 2E.1).
-
-    Does not read, write, or delete chat_history — audit path unchanged.
-    Idempotent: deleting a missing doc is success.
-    """
+    """Delete users/{uid}/chats/{thread_id}, and the copy older versions kept in
+    chat_history. Idempotent: deleting a missing doc is success."""
     chat_ref = (
         db.collection("users").document(user_id).collection("chats").document(thread_id)
     )
+    snap = chat_ref.get()
+    copy_id = ((snap.to_dict() or {}).get("conversationId") if snap.exists else None) or thread_id
+    if "/" not in copy_id:
+        db.recursive_delete(db.collection("users").document(user_id).collection("chat_history").document(copy_id))
     chat_ref.delete()
 
     chats_coll = db.collection("users").document(user_id).collection("chats")

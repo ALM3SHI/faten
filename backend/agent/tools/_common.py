@@ -163,27 +163,65 @@ def coerce_profile_field_value(field: str, value):
     return value
 
 
+LEARNING_STYLE_ALIASES = {
+    "بصري": "visual", "سمعي": "auditory", "عملي": "kinesthetic", "تطبيقي": "kinesthetic", "قراءة": "reading",
+}
+STUDY_SPEEDS = ("slow", "normal", "fast")
+STRESS_LEVELS = ("low", "normal", "high", "critical")
+
+
 def apply_learning_preference(preferences: dict, field: str, value) -> dict:
-    """Map agent study_preferences keys → canonical preferences (Phase 4C.5)."""
+    """What the agent calls a preference, saved under the site's own name for it.
+
+    A value the site does not know is refused (ValueError, with what is allowed):
+    saved as it came, it would be shown nowhere and break the week's plan.
+    """
     prefs = dict(preferences or {})
     raw = str(value).strip() if value is not None else ""
+    key = raw.lower()
+
+    def one_of(found, allowed) -> str:
+        if found not in allowed:
+            raise ValueError(f"قيمة غير معروفة: {raw}. المتاح: {'، '.join(allowed)}")
+        return found
+
+    def between(low: int, high: int) -> int:
+        n = to_int(value, -1)
+        if not low <= n <= high:
+            raise ValueError(f"القيمة لازم تكون رقم بين {low} و{high}")
+        return n
 
     if field == "best_time":
-        key = raw.lower()
-        prefs["energyPeak"] = ENERGY_PEAK_ALIASES.get(key, ENERGY_PEAK_ALIASES.get(raw, raw))
+        prefs["energyPeak"] = one_of(ENERGY_PEAK_ALIASES.get(key), ("morning", "afternoon", "night"))
     elif field == "method":
-        style = raw.lower()
-        if style in VALID_LEARNING_STYLES:
-            prefs["learningStyle"] = style
-        else:
-            prefs["learningStyle"] = raw
+        prefs["learningStyle"] = one_of(LEARNING_STYLE_ALIASES.get(key, key), sorted(VALID_LEARNING_STYLES))
     elif field == "focus_length":
-        prefs["pomodoroFocus"] = to_int(value, prefs.get("pomodoroFocus", 25))
-    else:
-        # study_hours, study_speed, stress_level — no canonical rename yet.
-        prefs[field] = to_int(value, value) if field == "study_hours" else value
-
+        prefs["pomodoroFocus"] = between(15, 120)
+    elif field == "study_hours":
+        prefs[field] = between(1, 16)
+    elif field == "study_speed":
+        prefs[field] = one_of(key, STUDY_SPEEDS)
+    elif field == "stress_level":
+        prefs[field] = one_of(key, STRESS_LEVELS)
     return prefs
+
+
+def preferences_for_agent(user_doc: dict | None) -> dict:
+    """The saved preferences under the names the agent's prompt uses.
+
+    `study_preferences` is where old accounts kept them; the site writes `preferences`.
+    """
+    doc = user_doc or {}
+    saved = doc.get("preferences") or {}
+    out = dict(doc.get("study_preferences") or {})
+    out.update({k: saved[k] for k in ("study_hours", "study_speed", "stress_level") if saved.get(k)})
+    for theirs, ours in (("best_time", "energyPeak"), ("focus_length", "pomodoroFocus"), ("day_off", "dayOff")):
+        if saved.get(ours):
+            out[theirs] = saved[ours]
+    # "visual" is what every account starts with and no page asks about it: not something the student said
+    if saved.get("learningStyle") not in (None, "", "visual"):
+        out["method"] = saved["learningStyle"]
+    return out
 
 
 # ──────────────────────────────────────────────────────────────────

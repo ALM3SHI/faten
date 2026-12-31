@@ -6,9 +6,13 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
+from starlette.exceptions import HTTPException
 
+import main
 from agent import tools_executor
-from agent.tools import gpa
+from agent.tools import _common as common, gpa, week_proposal
+from common.body_limit import MAX_REQUEST_BYTES, BodyLimit
 from services import push, quota, student_tools as st, workspace
 
 
@@ -95,3 +99,59 @@ def test_the_agent_does_not_read_every_conversation(monkeypatch, fake_db):
     monkeypatch.setattr(workspace, "fetch_notifications", lambda ref: pytest.fail("not needed"))
     monkeypatch.setattr(workspace, "normalize_chats", lambda *a: pytest.fail("not needed"))
     assert workspace.load_workspace_sync("u1", fake_db, with_chats=False)["chats"] == {"threads": []}
+
+
+def test_what_the_student_prefers_reaches_the_agent():
+    """The tool saved under one name and the prompt read another."""
+    prefs = common.apply_learning_preference({}, "best_time", "ليلي")
+    prefs = common.apply_learning_preference(prefs, "focus_length", "45")
+    prefs = common.apply_learning_preference(prefs, "method", "سمعي")
+    assert prefs == {"energyPeak": "night", "pomodoroFocus": 45, "learningStyle": "auditory"}
+    assert common.preferences_for_agent({"preferences": {**prefs, "dayOff": "friday"}}) == {
+        "best_time": "night", "focus_length": 45, "method": "auditory", "day_off": "friday"}
+    # what every account starts with was never said by the student
+    assert "method" not in common.preferences_for_agent({"preferences": {"learningStyle": "visual"}})
+    for field, value in (("method", "أي شي"), ("best_time", ""), ("focus_length", "طويل"), ("stress_level", "؟")):
+        with pytest.raises(ValueError):
+            common.apply_learning_preference({}, field, value)
+
+
+def test_one_bad_preference_does_not_cost_the_rest_day():
+    saved = {"dayOff": "sunday", "learningStyle": "بصري", "pomodoroFocus": 45}
+    got = week_proposal._preferences({"profile": {"preferences": saved}})
+    assert (got.dayOff, got.pomodoroFocus, got.learningStyle) == ("sunday", 45, "visual")
+
+
+def test_a_deleted_conversation_leaves_no_copy(fake_db):
+    user = fake_db.collection("users").document("u1")
+    user.collection("chats").document("t1").set({"id": "t1", "conversationId": "conv_1"})
+    for conv in ("conv_1", "conv_2"):
+        old = user.collection("chat_history").document(conv)
+        old.set({"lastMessage": "سر"})
+        old.collection("messages").document("m1").set({"content": "سر"})
+    workspace.delete_chat_thread_sync("u1", fake_db, "t1")
+    left = [p for p in fake_db.store if "chat_history" in p]
+    assert left and all("conv_2" in p for p in left)
+
+
+def test_a_body_that_hides_its_size_is_not_read_whole():
+    seen = []
+
+    async def app(scope, receive, send):
+        while True:
+            message = await receive()
+            seen.append(len(message["body"]))
+            if not message["more_body"]:
+                return
+
+    async def endless():
+        return {"type": "http.request", "body": b"x" * 10, "more_body": True}
+
+    with pytest.raises(HTTPException) as err:
+        asyncio.run(BodyLimit(app, 35)({"type": "http", "headers": []}, endless, None))
+    assert err.value.status_code == 413 and sum(seen) <= 35
+
+
+def test_a_body_too_large_is_refused_in_arabic():
+    r = TestClient(main.app).post("/api/chat", content=b"{}", headers={"Content-Length": str(MAX_REQUEST_BYTES + 1)})
+    assert r.status_code == 413 and "أكبر" in r.json()["detail"]

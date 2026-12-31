@@ -40,7 +40,6 @@ SAFE_TOOLS = frozenset({
     "emit_client_action",
     "remember_fact",
     "forget_fact",
-    "navigate_to_page",
     "change_theme",
 })
 

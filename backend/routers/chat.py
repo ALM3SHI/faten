@@ -9,11 +9,9 @@ import asyncio
 import json
 import time
 import logging
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from google.cloud.firestore_v1 import Increment
 from openai import AsyncOpenAI
 
 from common.log_text import one_line
@@ -162,7 +160,6 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
         actions_log = []
         
         conv_id = request.conversationId or f"conv_{int(time.time() * 1000)}"
-        now_iso = datetime.now(timezone.utc).isoformat()
         
         # ── Handle Navigation Fast Path ──
         if intent_info["intent"] == "NAVIGATION":
@@ -178,19 +175,6 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
                 
                 source = intent_info.get("source", "unknown")
                 logger.info(f"[chat] Direct navigation response | source={source} | route={route} | cost=0")
-                
-                # Persist directly and return early
-                user_ref = db.collection("users").document(user_id)
-                if last_user_msg:
-                    user_ref.collection("chat_history").document(conv_id).collection("messages").add({
-                        "role": "user", "content": last_user_msg.content, "timestamp": now_iso
-                    })
-                user_ref.collection("chat_history").document(conv_id).collection("messages").add({
-                    "role": "assistant", "content": content, "actions": [], "timestamp": now_iso
-                })
-                user_ref.collection("chat_history").document(conv_id).set({
-                    "lastMessage": content[:120], "updatedAt": now_iso, "messageCount": Increment(2)
-                }, merge=True)
                 
                 return ChatResponse(
                     success=True, message=content, actions=[], client_actions=client_actions, conversationId=conv_id
@@ -386,40 +370,9 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
                     error_type=error_type,
                 )
 
-        # ── Persist chat history (standard path) ──
+        # The site saves the conversation (users/{uid}/chats). No second copy is kept
+        # here: one the student could neither see nor delete.
         conv_id = request.conversationId or f"conv_{int(time.time() * 1000)}"
-        user_ref = db.collection("users").document(user_id)
-        now_iso = datetime.now(timezone.utc).isoformat()
-
-        def save_history() -> None:
-            # Save user message (reusing the one we already extracted)
-            # We handle this lower down because we need `last_user_msg`
-            if last_user_msg:
-                user_ref.collection("chat_history").document(conv_id) \
-                    .collection("messages").add({
-                        "role": "user",
-                        "content": last_user_msg.content,
-                        "timestamp": now_iso,
-                    })
-
-            # Save assistant message
-            if content:
-                user_ref.collection("chat_history").document(conv_id) \
-                    .collection("messages").add({
-                        "role": "assistant",
-                        "content": content,
-                        "actions": actions_log,
-                        "timestamp": now_iso,
-                    })
-
-                # Update conversation metadata
-                user_ref.collection("chat_history").document(conv_id).set({
-                    "lastMessage": content[:120],
-                    "updatedAt": now_iso,
-                    "messageCount": Increment(2),
-                }, merge=True)
-
-        await asyncio.to_thread(save_history)
 
         # ── Extract client-side actions emitted via emit_client_action ──
         # The frontend dispatcher (lib/chat-client-actions.ts) only needs the

@@ -347,7 +347,6 @@ The backend agent (`backend/agent/`) runs a **tool-augmented loop**:
 |------|---------|
 | `get_calendar_info` | Query UQU 1447/1448 academic calendar (date-aware context) |
 | `analyze_transcript` | Deep transcript insights |
-| `navigate_to_page` | Deep-link student to `/gpa`, `/locations`, etc. |
 | `emit_client_action` | Real-time Zustand mutations (tasks, GPA target, pomodoro) |
 | `get_course_info` | Course metadata lookup |
 

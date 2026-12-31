@@ -34,7 +34,12 @@ async def _read(request: Request) -> object | None:
         return None
     if not reports.limiter.allow(_client_ip(request)):
         return None
-    return reports.parse_body(await request.body())
+    raw = b""
+    async for chunk in request.stream():  # the length is only what the sender says
+        raw += chunk
+        if len(raw) > reports.MAX_BODY_BYTES:
+            return None
+    return reports.parse_body(raw)
 
 
 @router.post("/client-error", status_code=204)

@@ -11,6 +11,8 @@ from datetime import date, datetime
 from common.grade_scale import GRADE_POINTS
 from services.student_tools import AR_WEEKDAYS, today_riyadh
 from agent.prompt_texts import prompt_text
+from agent.tools._common import preferences_for_agent
+from services.plan_task_placement import DAY_EN_TO_AR
 
 
 def today_name_ar(day: date) -> str:
@@ -124,7 +126,7 @@ def build_system_prompt(
     if (basic.get("name") or "").strip():
         profile["name"] = str(basic["name"]).strip()
     display_name = _student_display_name(client_context, profile, academic_record)
-    prefs = user_data.get("study_preferences", {})
+    prefs = preferences_for_agent(user_data)
     analysis = user_data.get("analysis", {})
 
     # ══════════════════════════════════════════════════
@@ -300,7 +302,7 @@ def build_system_prompt(
     if prefs and intent not in ("GENERAL_QA", "PROFILE_QUERY", "GPA_QUERY"):
         prompt += "\n═══ شخصية التعلم ═══\n"
 
-        time_map = {"morning": "🌅 صباحي", "evening": "🌆 مسائي", "night": "🌙 ليلي"}
+        time_map = {"morning": "🌅 صباحي", "afternoon": "☀️ العصر", "evening": "🌆 مسائي", "night": "🌙 ليلي"}
         speed_map = {"slow": "🐢 بطيء ومتأنٍ", "normal": "🚶 معتدل", "fast": "🏃 سريع"}
         stress_map = {
             "low": "😌 مرتاح", "normal": "🙂 طبيعي",
@@ -309,6 +311,8 @@ def build_system_prompt(
 
         if prefs.get("best_time"):
             prompt += f"  • وقت الذروة: {time_map.get(prefs['best_time'], prefs['best_time'])}\n"
+        if prefs.get("day_off") and prefs["day_off"] != "none":
+            prompt += f"  • يوم راحته: {DAY_EN_TO_AR.get(prefs['day_off'], prefs['day_off'])}\n"
         if prefs.get("study_hours"):
             prompt += f"  • ساعات يومية: {prefs['study_hours']} ساعة\n"
         if prefs.get("method"):
@@ -664,9 +668,9 @@ def build_system_prompt(
                 prompt += "  📸 يفضل التعلم البصري: اقترح مخططات، رسوم، ألوان، وفيديوهات.\n"
             elif any(w in method_lower for w in ["قراءة", "reading", "كتب", "ملخص"]):
                 prompt += "  📖 يفضل القراءة: قدم ملخصات نصية منظمة ونقاط مراجعة.\n"
-            elif any(w in method_lower for w in ["سمعي", "audio", "شرح", "محاضرة"]):
+            elif any(w in method_lower for w in ["سمعي", "audio", "auditory", "شرح", "محاضرة"]):
                 prompt += "  🎧 يفضل السمع: اقترح محاضرات وبودكاست وشروحات صوتية.\n"
-            elif any(w in method_lower for w in ["تطبيق", "practice", "حل", "تمارين"]):
+            elif any(w in method_lower for w in ["تطبيق", "practice", "kinesthetic", "حل", "تمارين"]):
                 prompt += "  ✍️ يفضل التطبيق: ركز على حل مسائل وتمارين عملية.\n"
             else:
                 prompt += f"  📚 أسلوبه: {method}\n"

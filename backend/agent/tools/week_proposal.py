@@ -15,6 +15,8 @@ import json
 import logging
 from datetime import date
 
+from pydantic import ValidationError
+
 from agent.tools._common import coerce_task_dict, to_int
 from agent.tools.context import ToolContext
 from schemas.plan_ai import (
@@ -69,8 +71,10 @@ def _preferences(workspace: dict) -> PlanPreferencesInput:
     known = {k: saved[k] for k in PlanPreferencesInput.model_fields if saved.get(k) is not None}
     try:
         return PlanPreferencesInput(**known)
-    except ValueError:
-        return PlanPreferencesInput()
+    except ValidationError as err:
+        # one bad value must not cost the student the rest, the rest day among them
+        bad = {e["loc"][0] for e in err.errors()}
+        return PlanPreferencesInput(**{k: v for k, v in known.items() if k not in bad})
 
 
 def _match(subject: str, courses: list[PlanCourseInput]) -> PlanCourseInput | None:
