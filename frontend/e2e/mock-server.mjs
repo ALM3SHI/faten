@@ -55,7 +55,7 @@ export const WORKSPACE = {
 };
 
 const ANALYTICS = {
-  target_analysis: { required: 3.78, status: "feasible", message: "", next_hours: 15 },
+  target_analysis: { required: 3.78, status: "stretch", message: "", remaining_hours: 91 },
   chart_data: [
     { semester: "الفصل الأول 1444", term_gpa: 3.75, cumulative_gpa: 3.75 },
     { semester: "الفصل الثاني 1444", term_gpa: 3.43, cumulative_gpa: 3.6 },
@@ -107,6 +107,56 @@ const SOURCED_REPLIES = [
 // An answer that also changes the app: the agent sets the student's target GPA.
 SOURCED_REPLIES.push(["هدفي", "تم. جعلت معدلك المستهدف 3.90.", [], [{ type: "UPDATE_TARGET_GPA", payload: { target: 3.9 } }]]);
 
+// Work one can watch: three tools at the pace of the real agent, and a page to go to.
+SOURCED_REPLIES.push([
+  "كم باقي لي غياب",
+  "باقي لك **غيابين** في شبكات الحاسب، و4 في قواعد البيانات. الحد 15% من محاضرات المادة بدون عذر.\n\nلو غبت اليوم سجّلها، وأحسبها لك على طول.",
+  [
+    { tool: "get_day_schedule", args: { day: "today" }, result: { success: true, lectures: [] } },
+    { tool: "get_attendance_status", args: { course: "شبكات الحاسب" }, result: { success: true, courses: [] } },
+    { tool: "search_regulations", args: { query: "الغياب" }, result: { success: true, found: false, results: [] } },
+  ],
+  [{ type: "NAVIGATE", payload: { path: "/attendance" } }],
+  Number(process.env.MOCK_PACE ?? 600),
+]);
+
+// What the agent did, proposed or read, in the server's own result shapes: the
+// chat shows each as a card (src/lib/result-cards.ts).
+const near = { total_lectures: 28, excused: 0, unexcused: 3, max_unexcused: 4, max_total: 7, remaining_unexcused: 1, level: "warning", level_ar: "" };
+const absent = { id: "abs-mock", date: "2026-10-13", excused: false };
+SOURCED_REPLIES.push([
+  "سجّل غيابي",
+  "سجّلته.",
+  [{ tool: "record_absence", args: { course: "قواعد البيانات" }, result: { success: true, recorded: { course: "قواعد البيانات", code: "CS3302", ...absent }, status: { code: "CS3302", name: "قواعد البيانات", ...near }, attendance: { courses: { CS3302: { entries: [absent], totalOverride: null } }, lastUpdated: "2026-10-13T08:00:00.000Z" } } }],
+]);
+SOURCED_REPLIES.push([
+  "عندي ميد",
+  "سجّلته، وبالتوفيق.",
+  [{ tool: "add_upcoming_exam", args: { subject: "قواعد البيانات" }, result: { success: true, id: "exam-mock", message: "", warning: "تنبيه: في نفس اليوم اختبار الذكاء الاصطناعي أيضاً.",
+    exam: { id: "exam-mock", subject: "قواعد البيانات", course_code: "CS3302", date: "2027-05-19", time: "10:00", duration_minutes: 120, location: "B-204", exam_type: "midterm", notes: "", done: false } } }],
+]);
+SOURCED_REPLIES.push([
+  "سوّ لي خطة",
+  "جهّزت لك أسبوع على وقت فراغك. إذا عجبك اعتمده.",
+  [{ tool: "create_study_plan", args: {}, result: { success: true, proposed: true, sessions: 3, replaces: 0, message: "", plan: { overview: "", dailySummary: [], tasks: [
+    ["قواعد البيانات", "CS3302", "الأحد", "17:00", "high", "اختبارها بعد 4 أيام."], ["الذكاء الاصطناعي", "CS3301", "الثلاثاء", "18:00", "medium", ""], ["قواعد البيانات", "CS3302", "الأربعاء", "17:30", "high", "اختبارها بعد 4 أيام."],
+  ].map(([courseName, courseCode, suggestedDay, suggestedTime, priority, reason]) => ({ title: `مراجعة ${courseName}`, courseCode, courseName, durationMinutes: 60, suggestedDay, suggestedTime, priority, reason })) } } }],
+]);
+// The first tool fails, the second works: slow enough to see which.
+SOURCED_REPLIES.push([
+  "وش محاضراتي بكرة",
+  "عندك محاضرتين، وأولها الثمان.",
+  [
+    { tool: "get_calendar_info", args: { query: "بكرة" }, result: { success: false, message: "" } },
+    { tool: "get_day_schedule", args: { day: "tomorrow" }, result: { success: true, date: "2026-10-14", weekday: "الأربعاء", holiday: null, weekend: false, lectures: [
+      { course: "الذكاء الاصطناعي", code: "CS3301", start: "08:00", end: "09:40", type: "نظري", location: "12 / 13", room: "13", prayer_during: [] },
+      { course: "قواعد البيانات", code: "CS3302", start: "11:00", end: "12:40", type: "نظري", location: "B / B-204", room: "B-204", prayer_during: ["الظهر 12:05"] },
+    ] } },
+  ],
+  [],
+  Number(process.env.MOCK_PACE ?? 250) * 4,
+]);
+
 const ADMIN_OVERVIEW = {
   users: { total: 128, new_7d: 9, new_30d: 31 },
   usage: { active_today: 17, active_7d: 54, requests_today: 96 },
@@ -123,7 +173,7 @@ function chatReply(body) {
   const msgs = Array.isArray(body?.messages) ? body.messages : [];
   const q = String(body?.message ?? msgs.filter((m) => m?.role === "user").at(-1)?.content ?? "");
   const hit = SOURCED_REPLIES.find(([m]) => q.includes(m));
-  return hit ? { message: hit[1], actions: hit[2], client_actions: hit[3] ?? [] } : { message: CHAT_REPLY, actions: [], client_actions: [] };
+  return hit ? { message: hit[1], actions: hit[2], client_actions: hit[3] ?? [], pace: hit[4] } : { message: CHAT_REPLY, actions: [], client_actions: [] };
 }
 
 // ── Course reviews (in memory; /__reset clears them) ──
@@ -262,8 +312,16 @@ const server = http.createServer(async (req, res) => {
   if (p === "/api/chat/stream") {
     res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache" });
     const reply = chatReply(body);
-    res.write(`data: ${JSON.stringify({ type: "status", tool: reply.actions[0]?.tool ?? "get_upcoming_exams" })}\n\n`);
-    for (const word of reply.message.split(" ")) res.write(`data: ${JSON.stringify({ type: "token", text: word + " " })}\n\n`);
+    const steps = reply.actions.length ? reply.actions.map((a) => ({ tool: a.tool, about: a.args?.query ?? a.args?.course, ok: a.result?.success !== false })) : [{ tool: "get_upcoming_exams", ok: true }];
+    for (const { ok, ...s } of steps) {
+      res.write(`data: ${JSON.stringify({ type: "status", ...s })}\n\n`);
+      if (reply.pace) await new Promise((r) => setTimeout(r, reply.pace));
+      res.write(`data: ${JSON.stringify({ type: "step", tool: s.tool, ok })}\n\n`);
+    }
+    for (const word of reply.message.split(" ")) {
+      res.write(`data: ${JSON.stringify({ type: "token", text: word + " " })}\n\n`);
+      if (reply.pace) await new Promise((r) => setTimeout(r, reply.pace / 15));
+    }
     res.write(`data: ${JSON.stringify({ type: "done", response: { success: true, message: reply.message, conversationId: "conv-e2e", actions: reply.actions, client_actions: reply.client_actions } })}\n\n`);
     return res.end();
   }

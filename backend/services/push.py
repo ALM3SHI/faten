@@ -17,8 +17,9 @@ import hashlib
 import logging
 from typing import Any, Iterable
 
+from schemas.tutor import course_key
 from services import student_tools as st
-from services.exams import describe, load_exams, upcoming
+from services.exams import describe, load_exams, next_by_course, upcoming
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +125,7 @@ def attendance_reminders(rows: list[dict], today: dt.date) -> list[dict]:
 def lecture_reminders(slots: list[dict], now: dt.datetime, window: tuple[int, int] = (30, 90)) -> list[dict]:
     """'محاضرة بعد ساعة' for lectures starting `window` minutes from now (Riyadh time)."""
     today = now.date()
-    if st.any_holiday(today) or st.current_term(today) is None:
+    if not st.teaches_on(today):
         return []
     wd = st.js_weekday(today)
     now_min = now.hour * 60 + now.minute
@@ -171,9 +172,10 @@ def tutor_due(db, uid: str, today: dt.date) -> list[tuple[dict, list[str]]]:
     from services.tutor import mastery, store
 
     out = []
+    exams = next_by_course(db.collection("users").document(uid), today)
     for lec in store.list_lectures(db, uid):
         prog = store.load_progress(db, uid, lec["id"]) or {}
-        tids = mastery.due_reviews(prog.get("topics") or {}, today.isoformat())
+        tids = mastery.due_reviews(prog.get("topics") or {}, today.isoformat(), exams.get(course_key(lec.get("courseCode"))))
         if tids:
             out.append((lec, tids))
     return out

@@ -114,7 +114,7 @@ export function AskBar({
               ? "الأسئلة معطّلة أثناء الاختبار الشامل"
               : quotes.length
                 ? "وش تبي تعرف عن هذا؟ (أو أرسل مباشرة)"
-                : "اسأل عن الدرس — أو حدّد جملة منه لتسأل عنها"
+                : "اسأل عن الدرس، أو حدّد جملة منه"
           }
           aria-label="اسأل المعلم"
           className="flex-1 h-11 px-4 rounded-control border border-line-strong bg-surface text-body focus:outline-none focus:border-info-line disabled:opacity-60"

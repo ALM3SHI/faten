@@ -7,7 +7,7 @@
  */
 import { Actor } from "@/components/fennec/actor";
 import { coatOf, type Coat } from "@/components/fennec/draw";
-import { surge, through, type Face, type GaitName, type PoseName } from "@/lib/fennec-pose";
+import { ACTS, surge, through, type Face, type GaitName, type PoseName, type ActName } from "@/lib/fennec-pose";
 import { INSET, route, under, type Box, type Side, type Step } from "@/lib/terrain";
 
 const GRAVITY = 2600;
@@ -22,6 +22,9 @@ interface Place {
 }
 /** Boxes solid enough to stand on. */
 const SOLID = "main .rounded-card, main .rounded-dialog, main [data-slot=card], main [data-ledge], main .key, main [data-fennec], [data-fennec-home], [data-bottom-nav], main .border.rounded-control";
+/** A page that is read, like the conversation, marks itself: there he keeps to the places made for him. */
+const KEPT = "[data-fennec-kept]";
+const PLACES = "main [data-fennec-home], [data-bottom-nav]";
 const isLine = (el: Element) => el.hasAttribute("data-fennec-home") || el.hasAttribute("data-bottom-nav");
 
 export interface WalkerEvents {
@@ -85,12 +88,21 @@ export class Walker {
   private moods: { face: Face; until: number } | null = null;
   private pose: PoseName | null = null;
   private target: Element | null = null;
+  /** In the app he stays on the lines made for him (data-fennec-home) and leaves them only to show something. */
+  homeOnly = false;
+  /** A small thing he does for himself, and how far into it he is. */
+  private act: { name: ActName; t: number; now: number } | null = null;
   private off: (() => void)[] = [];
   resting: Face = "calm";
   napping = false;
   /** Holding still for a bubble or a menu. */
   hold = false;
-  chase: (() => number | null) | null = null;
+  /** How fast the ground goes by under him, pixels a second to the right: he walks it to stay where he is (the landing page's road). */
+  drift: (() => number) | null = null;
+  /** The part of the page he keeps to; none, and all of it is his. */
+  within: Element | null = null;
+  /** What he takes for solid there. */
+  solids = SOLID;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -179,10 +191,11 @@ export class Walker {
     const H = window.innerHeight;
     const out: Box[] = [];
     this.known.clear();
-    const all = new Set<Element>(document.querySelectorAll(SOLID));
+    const all = new Set<Element>(document.querySelectorAll(document.querySelector(KEPT) ? PLACES : this.solids));
     if (this.on) all.add(this.on.el);
     if (extra) all.add(extra);
     for (const el of all) {
+      if (this.within && !this.within.contains(el)) continue;
       const r = el.getBoundingClientRect();
       const line = isLine(el);
       if (r.width < 54 || (!line && r.height < 26) || r.bottom < -H || r.top > H * 2) continue;
@@ -202,7 +215,7 @@ export class Walker {
     if (yes === undefined) {
       const c = getComputedStyle(el);
       const clear = (v: string) => v === "transparent" || /^rgba\(.*, 0\)$|\/ ?0\)$/.test(v);
-      yes = c.visibility !== "hidden" && Number(c.opacity) > 0.3 && ((parseFloat(c.borderTopWidth) > 0 && !clear(c.borderTopColor)) || !clear(c.backgroundColor) || c.backgroundImage !== "none" || el.hasAttribute("data-stage"));
+      yes = c.visibility !== "hidden" && Number(c.opacity) > 0.3 && ((parseFloat(c.borderTopWidth) > 0 && !clear(c.borderTopColor)) || !clear(c.backgroundColor) || c.backgroundImage !== "none" || el.hasAttribute("data-stage") || el.getAttribute("data-ledge") === "roof");
       this.seen.set(el, yes);
     }
     return yes;
@@ -238,7 +251,8 @@ export class Walker {
   private hides(x: number, y: number) {
     const s = this.size;
     let n = 0;
-    for (const [dx, dy] of [[-0.3, 0.12], [0.3, 0.12], [0, 0.3], [-0.12, 0.6], [0.2, 0.6]]) {
+    // the whole of him, tail and ears too, on whichever side they are
+    for (const [dx, dy] of [[-0.5, 0.22], [-0.25, 0.12], [0.25, 0.12], [0.5, 0.22], [-0.1, 0.38], [0.15, 0.4], [-0.25, 0.68], [0.1, 0.68], [0.35, 0.68], [0.1, 0.92]]) {
       for (const el of document.elementsFromPoint(x + dx * s, y - dy * s)) {
         if (el === this.canvas || this.hit.parentElement?.contains(el)) continue;
         if (el.closest("a,button,input,select,textarea,label,[role=button],[role=tab]") && !el.matches("[type=range]")) n += 1.4;
@@ -253,17 +267,26 @@ export class Walker {
   }
 
   /** The best place to be now: home, else a clear top not far, nearer the middle of the window. */
-  private rest(boxes: Box[]): { box: Box; x: number } | null {
+  private rest(boxes: Box[], anywhere = false): { box: Box; x: number } | null {
     const home = this.home(boxes);
     if (home) return { box: home, x: home.left + this.spot(this.known.get(home.id)!, 0.2 + Math.random() * 0.6) };
-    let best: { box: Box; x: number; cost: number } | null = null;
+    if (this.homeOnly && !anywhere) return null;
+    const places: { box: Box; x: number; cost: number }[] = [];
     for (const box of boxes) {
       if (!this.inView(box) || box.right - box.left < this.size * 0.8) continue;
       for (const k of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
         const x = box.left + this.spot(this.known.get(box.id)!, k);
-        const cost = this.hides(x, box.top - 2) * 260 + Math.abs(box.top - window.innerHeight * 0.6) + Math.abs(x - this.x) * 0.25;
-        if (!best || cost < best.cost) best = { box, x, cost };
+        const cut = x < this.size * 0.62 || x > window.innerWidth - this.size * 0.62 ? 200 : 0;
+        places.push({ box, x, cost: cut + Math.abs(box.top - window.innerHeight * 0.6) + Math.abs(x - this.x) * 0.25 });
       }
+    }
+    // the nearest first, and no further once nothing nearer could be better
+    places.sort((a, b) => a.cost - b.cost);
+    let best: (typeof places)[number] | null = null;
+    for (const p of places) {
+      if (best && p.cost >= best.cost) break;
+      const cost = p.cost + this.hides(p.x, p.box.top - 2) * 260;
+      if (!best || cost < best.cost) best = { ...p, cost };
     }
     return best;
   }
@@ -281,9 +304,10 @@ export class Walker {
   }
 
   /** Come in: down from over the window onto something, or simply be there when nothing may move. */
-  enter(done?: () => void) {
+  /** `anywhere`: he was asked to show something on a page with no place of his own. */
+  enter(done?: () => void, anywhere = false) {
     if (this.state !== "away") return done?.();
-    const at = this.rest(this.boxes());
+    const at = this.rest(this.boxes(), anywhere);
     if (!at) {
       // nothing on the page to stand on yet
       this.waiting = done ?? (() => {});
@@ -583,8 +607,8 @@ export class Walker {
     return cost;
   }
 
-  /** Stand where he hides least, near an element, and show it. `done` when he is there. */
-  show(el: Element, done: () => void) {
+  /** Stand where he hides least, near an element, and show it. `done` when he is there. `on`: only on these. */
+  show(el: Element, done: () => void, on = "") {
     this.hold = true;
     this.quiet = 0;
     const r = el.getBoundingClientRect();
@@ -593,13 +617,14 @@ export class Walker {
     const mine = this.idOf(el);
     const options: { box: Box; x: number; cost: number; down: boolean }[] = [];
     for (const box of boxes) {
-      const on = box.id === mine;
-      if (!this.inView(box) || (!on && box.top < r.top - 10)) continue; // from above he cannot show it
+      const mineIsIt = box.id === mine;
       const at = this.known.get(box.id)!;
+      if (!this.inView(box) || (on ? !at.matches(on) : !mineIsIt && box.top < r.top - 10)) continue; // from above he cannot show it
+      const down = mineIsIt || box.top < r.top - 10;
       for (const k of box.right - box.left > this.size * 2.4 ? [0.08, 0.3, 0.5, 0.7, 0.92] : [0.5]) {
         const x = box.left + this.spot(at, k);
         const near = Math.hypot(x - mid, box.top - r.bottom) / 170;
-        options.push({ box, x, down: on, cost: this.covers(x, box.top, el) + (on ? 0 : near) + (box.line ? 0 : 0.6) });
+        options.push({ box, x, down, cost: this.covers(x, box.top, el) + (mineIsIt ? 0 : near) + (box.line ? 0 : 0.6) });
       }
     }
     options.sort((a, b) => a.cost - b.cost);
@@ -653,8 +678,28 @@ export class Walker {
     this.dropTo(place, to, done);
   }
 
-  /** Done showing: back to his own business. */
+  /** Do a small thing, where he is, unless he is on his way. */
+  perform(name: ActName, now = performance.now() / 1000) {
+    if (this.motion && this.state === "ground" && !this.on?.side && !this.walk && !this.wait) this.act = { name, t: 0, now };
+  }
+
+  /** There is a place for him on the screen now. */
+  get welcome() {
+    return this.home(this.boxes()) !== null;
+  }
+  /** He can be seen: not only here, but within the window. */
+  get onScreen() {
+    return this.here && this.y > this.high() - this.size * 0.3 && this.y < this.low() + this.size * 0.4;
+  }
+
+  /** Done showing: back to his own business, and to his own place. */
   relax() {
+    if (this.homeOnly && this.state === "ground" && this.on && !(this.on.el as HTMLElement).dataset?.fennecHome) {
+      const boxes = this.boxes();
+      const at = this.home(boxes);
+      if (at) this.reachFirst([{ box: at, x: at.left + this.spot(this.known.get(at.id)!, 0.5) }], boxes, () => {});
+      else this.leave();
+    }
     this.target = null;
     this.pose = null;
     this.hold = false;
@@ -778,6 +823,8 @@ export class Walker {
     }
     const { actor } = this;
     let speed = 0;
+    const drift = this.drift?.() ?? 0;
+    if (Math.abs(drift) > 60) this.keepToTheRoad();
     if (this.wait > 0) {
       this.wait -= dt;
       if (this.wait <= 0) {
@@ -938,6 +985,15 @@ export class Walker {
             }
             done?.();
           } else this.along += Math.sign(to - this.along) * d;
+        } else if (this.state === "ground" && Math.abs(drift) > 24 && isLine(this.on.el)) {
+          speed = Math.abs(drift) / this.scale;
+          actor.dir = drift > 0 ? -1 : 1;
+          actor.gait = speed < 110 ? "walk" : speed < 260 ? "trot" : "run";
+          actor.posture = "stand";
+          this.idle = 0;
+          this.quiet = 0;
+          // his legs have a top speed; past it the ground helps
+          speed = Math.min(speed, 460);
         } else {
           actor.gait = null;
           this.pace *= 1 - Math.min(1, dt * 10);
@@ -1004,6 +1060,20 @@ export class Walker {
     actor.gaze = at && !this.walk ? { x: (at.x - head.x) / this.scale, y: (at.y - head.y) / this.scale } : null;
 
     if (this.walk || this.wait) return;
+    if (this.act) {
+      // left in the middle (picked up, called, sent somewhere), it is over
+      const act = this.act;
+      if (this.hold || this.pose || now - act.now > 0.25 || (act.t += dt) > ACTS[act.name].last) {
+        this.act = null;
+        actor.shape = null;
+        actor.posture = "sit";
+      } else {
+        act.now = now;
+        actor.shape = ACTS[act.name].at(act.t);
+        actor.gaze = null;
+        return;
+      }
+    }
     if (this.pose) {
       actor.posture = this.pose;
       if (this.target && !this.target.isConnected) this.relax();
@@ -1016,13 +1086,11 @@ export class Walker {
       return this.climb(el, side, () => {});
     }
     if (this.keepUp(now)) return;
-    const wanted = this.chase?.() ?? null;
-    if (wanted !== null && isLine(this.on.el)) {
-      const w = this.on.el.getBoundingClientRect().width;
-      const to = Math.max(this.size * 0.4, Math.min(w - this.size * 0.4, wanted * w));
-      if (Math.abs(to - this.along) > 26) return this.walkTo(to, Math.abs(to - this.along) > 130 ? "run" : "trot");
-      actor.posture = "sit";
-      return;
+    // come to his place at its wrong end: to the part of it that is his, so he stands over nothing
+    if (this.motion && !this.hold && !this.target && (this.on.el as HTMLElement).dataset?.fennecHome) {
+      const [least, most] = [this.spot(this.on.el, 0), this.spot(this.on.el, 1)];
+      const to = Math.max(least, Math.min(most, this.along));
+      if (Math.abs(to - this.along) > 8) return this.walkTo(to, "trot");
     }
     this.idle += dt;
     if (this.hold) {
@@ -1055,7 +1123,7 @@ export class Walker {
       const at = this.rest(boxes);
       if (at && this.travel(at.box, at.x, boxes)) return;
     }
-    const roll = Math.random();
+    const roll = this.homeOnly ? [0.1, 0.65, 0.68, 0.7, 0.8, 0.85, 0.95][Math.floor(Math.random() * 7)] : Math.random();
     if (roll < 0.3) this.walkTo(this.spot(el, Math.random()), Math.random() < 0.2 ? "trot" : "walk");
     else if (roll < 0.55) {
       // somewhere else on the page, by the ways it has
@@ -1064,10 +1132,10 @@ export class Walker {
       const near = boxes.filter((b) => this.inView(b) && b.id !== this.idOf(el) && b.right - b.left > this.size).map((box) => ({ box, x: box.left + this.spot(this.known.get(box.id)!, Math.random()) })).filter(({ box, x }) => this.clear(x, box.top - 2));
       const pick = home && home.id !== this.idOf(el) && Math.random() < 0.6 ? { box: home, x: home.left + this.spot(this.known.get(home.id)!, Math.random()) } : near[Math.floor(Math.random() * near.length)];
       if (pick) this.travel(pick.box, pick.x, boxes);
-    } else if (roll < 0.62) {
-      actor.posture = "bow";
-      this.pause(1.1, () => (actor.posture = "sit"));
-    } else if (roll < 0.78) actor.posture = actor.posture === "lie" ? "sit" : "lie";
+    } else if (roll < 0.74) {
+      const own: ActName[] = this.resting === "sleepy" ? ["yawn", "yawn", "stretch"] : ["scratch", "stretch", "groom", "sniff", "yawn"];
+      this.perform(own[Math.floor(Math.random() * own.length)], now);
+    } else if (roll < 0.82) actor.posture = actor.posture === "lie" ? "sit" : "lie";
     else if (roll < 0.9) {
       this.look = { x: this.x + (Math.random() - 0.5) * 900, y: this.y - Math.random() * 420, until: now + 1.8 };
       if (Math.sign(this.look.x - this.x) !== actor.dir) actor.dir = actor.dir === 1 ? -1 : 1;
@@ -1080,7 +1148,7 @@ export class Walker {
    * leaves by the bottom.
    */
   private keepUp(now: number): boolean {
-    if (now - this.checked < 0.12 || !this.on) return false;
+    if (this.homeOnly || now - this.checked < 0.12 || !this.on) return false;
     this.checked = now;
     const top = this.y;
     if (top >= this.high() && top <= this.low()) return false;
@@ -1116,6 +1184,21 @@ export class Walker {
       this.hurry = false;
       this.walkTo(at.x - el.getBoundingClientRect().left, "trot");
     });
+  }
+
+  /** The box he is on is being carried off: down onto the road, where he walks. */
+  private keepToTheRoad() {
+    if (this.state !== "ground" || !this.on || isLine(this.on.el)) return;
+    const road = [...document.querySelectorAll("[data-fennec-home]")].find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > this.size && r.top > this.high() && r.top <= this.low();
+    });
+    if (!road) return;
+    this.relax();
+    this.steps = [];
+    this.walk = this.arrive = null;
+    this.hurry = true;
+    this.jump({ el: road, side: 0 }, this.spot(road, 0.5), () => (this.hurry = false));
   }
 
   private centre(el: Element) {

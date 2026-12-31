@@ -17,6 +17,7 @@ import {
   type Room,
 } from "@/data/mapData";
 import { RouteGuide } from "@/components/map/route-guide";
+import { PlaceNames, RoomNames, RoomPatches } from "@/components/map/names";
 
 /**
  * IndoorMap — React port of the legacy `assets/floorplan.js`.
@@ -67,8 +68,7 @@ export interface IndoorMapProps {
   routeStart?: { x: number; y: number } | null;
   routeEnd?: { x: number; y: number } | null;
   onRoomClick?: (room: Room) => void;
-  onMapClick?: (e: React.MouseEvent<SVGSVGElement>) => void;
-  /** Override the default `/base-map.webp` if needed. */
+  /** Override the default `/floor-plan.webp` if needed. */
   baseImageSrc?: string;
   className?: string;
 }
@@ -80,13 +80,15 @@ const DRAG_THRESHOLD = 5;
 const WHEEL_FACTOR_IN = 1.1;
 const WHEEL_FACTOR_OUT = 0.9;
 const DOUBLE_CLICK_ZOOM = 2;
+/** Pixels to one unit of the plan from which a room's number can be read. */
+const NAMES_FROM = 6;
 
 // ──────────────────────────────────────────────────────────────────
 // Component
 // ──────────────────────────────────────────────────────────────────
 
 /** The floor plan shipped in /public (dimensions in pixels). */
-const DEFAULT_MAP = { src: "/base-map.webp", width: 2048, height: 2050 } as const;
+const DEFAULT_MAP = { src: "/floor-plan.webp", width: 2048, height: 2050 } as const;
 
 export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function IndoorMap(
   {
@@ -95,7 +97,6 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
     routeStart,
     routeEnd,
     onRoomClick,
-    onMapClick,
     baseImageSrc = DEFAULT_MAP.src,
     className,
   },
@@ -148,6 +149,8 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
       }, 450);
     }
     w.style.setProperty("--zoom", String(scale));
+    // the rooms' numbers appear once they are big enough to be read
+    w.dataset.near = String((stateRef.current.displayW / 100) * scale >= NAMES_FROM);
     w.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
   }, []);
 
@@ -459,7 +462,6 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="xMidYMid meet"
-          onClick={onMapClick}
           style={{
             position: "absolute",
             top: 0,
@@ -483,7 +485,8 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
             </linearGradient>
           </defs>
 
-          {/* Rooms layer — corridors are non-interactive per legacy. */}
+          <RoomPatches />
+
           {/* Rooms layer — corridors are non-interactive per legacy. */}
           <g>
             {MAP_DATA.map((room) => {
@@ -523,6 +526,8 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
               );
             })}
           </g>
+
+          <RoomNames />
 
           {/* Route layer */}
           {routePath && (
@@ -600,6 +605,7 @@ export const IndoorMap = forwardRef<IndoorMapHandle, IndoorMapProps>(function In
             </g>
           )}
         </svg>
+        <PlaceNames selectedId={selectedRoomId ?? null} />
         {routePath && <RouteGuide path={routePath} />}
       </div>
 

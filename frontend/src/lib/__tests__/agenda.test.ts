@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAgenda, formatClock, nextUp, nextUpWhen, roomHref, weekDates } from "@/lib/agenda";
+import { buildAgenda, formatClock, nextUp, nextUpWhen, weekDates } from "@/lib/agenda";
 import type { Exam } from "@/lib/exams";
 import type { PlanTask } from "@/store/planStore";
 import type { ScheduleSlot } from "@/store/scheduleStore";
@@ -59,14 +59,10 @@ describe("agenda", () => {
     expect(items.filter((i) => i.kind === "prayer").map((i) => (i.kind === "prayer" ? i.name : ""))).toEqual(["الظهر"]);
   });
 
-  it("formats clock times and room links", () => {
+  it("formats clock times", () => {
     expect(formatClock("13:05")).toBe("1:05 م");
     expect(formatClock("09:00")).toBe("9:00 ص");
     expect(formatClock("00:30")).toBe("12:30 ص");
-    expect(roomHref("قاعة 12")).toBe("/locations?target=Room_12");
-    // another building's code never opens this plan's room of the same number
-    for (const code of ["3B-112", "C-015", "A-101"]) expect(roomHref(code)).toBe(`/locations?room=${code}`);
-    expect(roomHref(undefined)).toBe("/locations");
   });
 });
 
@@ -83,10 +79,8 @@ describe("next up", () => {
     const a = nextUp(at(10, 30), input)!;
     expect(a.item.kind).toBe("lecture");
     expect(a.now).toBe(true);
-    expect(nextUpWhen(a, at(10, 30))).toBe("الآن");
     const b = nextUp(at(13, 35), input)!;
     expect(b.item.kind).toBe("task");
-    expect(nextUpWhen(b, at(13, 35))).toBe("بعد 25 د");
   });
 
   it("skips done sessions and looks into the coming days", () => {
@@ -95,7 +89,7 @@ describe("next up", () => {
     // Thursday → Sunday is three days ahead
     expect(n.dayOffset).toBe(3);
     expect(n.item.kind).toBe("lecture");
-    expect(nextUpWhen(n, at(12))).toBe("الأحد 8:00 ص");
+    expect(nextUpWhen(n)).toBe("الأحد 8:00 ص");
   });
 
   it("is empty with nothing planned", () => {

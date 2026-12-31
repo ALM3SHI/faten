@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectCourses, courseHref, courseKey, courseOfFile, creditsLabel, examsOf, findCourse, gpaAfter, packsOf, tasksOf } from "@/lib/courses";
+import { collectCourses, courseHref, courseKey, courseOfFile, creditsLabel, examsOf, findCourse, packsOf, tasksOf, termCourses } from "@/lib/courses";
 import type { Exam } from "@/lib/exams";
 import type { EnrichedCourse } from "@/lib/transcript-parser";
 import type { PlanTask } from "@/store/planStore";
@@ -74,12 +74,18 @@ describe("the course a file name states", () => {
 });
 
 describe("numbers", () => {
-  it("the GPA after one course", () => {
-    expect(gpaAfter(3, 30, 3, 4)).toBeCloseTo(102 / 33);
-    expect(gpaAfter(0, 30, 3, 4)).toBeNull();
-    expect(gpaAfter(3, 0, 3, 4)).toBeNull();
-  });
   it("hours in words", () => {
     expect([1, 2, 3].map(creditsLabel)).toEqual(["ساعة", "ساعتين", "3 ساعات"]);
+  });
+});
+
+describe("termCourses", () => {
+  const slot = (course_code: string, course_name: string) => ({ course_code, course_name, day: "الأحد", start_time: "08:00", end_time: "09:40", type: "نظري" });
+  it("a timetable typed by hand is enough to plan a week, with no record", () => {
+    expect(termCourses([slot("", "مقدمة في البرمجة"), slot("", "مقدمة في البرمجة")] as never, []).map((c) => [c.code, c.nameAr])).toEqual([["مقدمة في البرمجة", "مقدمة في البرمجة"]]);
+  });
+  it("one course in both is one course, as the record has it", () => {
+    const [c, ...rest] = termCourses([slot("cs 2352", "شبكات")] as never, [{ code: "CS2352", name: "شبكات الحاسب", nameAr: "شبكات الحاسب", nameEn: "", creditHours: 4 }] as never);
+    expect([c.nameAr, c.creditHours, rest.length]).toEqual(["شبكات الحاسب", 4, 0]);
   });
 });

@@ -16,7 +16,7 @@ import dynamic from "next/dynamic";
 import { EmptyState } from "@/components/ds/states";
 import { Button } from "@/components/ds/button";
 import { useRouter } from "next/navigation";
-import { BookOpenCheck, Brain, CalendarClock, FileText, GraduationCap, Loader2, RefreshCw, Upload, X } from "lucide-react";
+import { BookOpenCheck, CalendarClock, FileText, GraduationCap, Loader2, RefreshCw, Upload, X } from "lucide-react";
 import { useLatch } from "@/lib/use-latch";
 import { LectureRow, PackRow } from "@/components/study/file-rows";
 import { fetchWithAuth } from "@/lib/api";
@@ -39,6 +39,8 @@ import { useCurrentCourses } from "@/lib/use-courses";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { studyFile } from "@/lib/study-file";
+import { studyToday } from "@/lib/study-today";
+import { TodayStudy, WhatComesOut } from "@/components/study/today-study";
 import { useStudyStore } from "@/store/studyStore";
 import { useExamsStore } from "@/store/examsStore";
 import { dayKey, daysBetween, upcomingExams, whenLabel } from "@/lib/exams";
@@ -239,15 +241,16 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
     }
   };
 
-  const dueToday = (lectures ?? []).filter((l) => l.reviewDue > 0);
   const nothingYet = lectures !== null && lectures.length === 0 && packs.length === 0;
   const exams = useExamsStore((s) => s.exams);
   const today = dayKey(new Date());
   const nextExam = upcomingExams(exams, today)[0];
+  // known only once the lectures are in: before that it would ask for a file they may have
+  const picks = lectures === null ? [] : studyToday(lectures, packs, exams);
 
   return (
     <div className="space-y-6">
-      {nextExam && (
+      {nextExam && (!picks.length || file) && (
         <p className="flex items-center gap-3 rounded-card border border-info-line bg-info-soft px-4 py-3 text-body">
           <CalendarClock className="size-5 shrink-0 text-info-ink" aria-hidden />
           <span>
@@ -255,33 +258,8 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
           </span>
         </p>
       )}
-      {dueToday.length > 0 && (
-        <section className="rounded-card border border-info-line bg-info-soft p-5 space-y-3" aria-label="مراجعة اليوم">
-          <div className="flex items-center gap-2 font-bold">
-            <Brain className="w-5 h-5 text-info-ink" aria-hidden /> مراجعة اليوم
-          </div>
-          <p className="text-small text-ink-muted leading-7">
-            موضوعات أتقنتها وحان موعد مراجعتها — سؤال واحد من كل موضوع يكفي.
-          </p>
-          <ul className="space-y-2">
-            {dueToday.map((l) => (
-              <li key={l.id} className="flex items-center gap-3">
-                <span className="flex-1 min-w-0">
-                  <span className="block font-bold text-body truncate" dir="auto">{l.title}</span>
-                  <span className="block text-small text-ink-muted truncate" dir="auto">{(l.dueTopics ?? []).map((t) => t.title).join("، ")}</span>
-                </span>
-                <Button variant="bare"
-                  type="button"
-                  onClick={() => router.push(`/tutor?lecture=${encodeURIComponent(l.id)}&review=1`)}
-                  className="h-10 px-4 key rounded-control border border-transparent bg-brand text-on-brand text-small font-bold shrink-0"
-                >
-                  راجع ({l.reviewDue})
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* a file in hand is what they came for */}
+      {picks.length > 0 && !file && <TodayStudy picks={picks} exam={nextExam ? `أقرب اختبار عندك ${nextExam.subject} ${whenLabel(daysBetween(today, nextExam.date))}` : null} onPack={onOpenPack} />}
 
       {/* lectures being prepared in the background */}
       {preps.map(({ job, attempt }) => (
@@ -299,6 +277,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
       {/* 1 · the file */}
       <section aria-label="ملف المحاضرة" className="space-y-3">
         {!file ? (
+          <div className="grid gap-4 md:grid-cols-[1fr_1.1fr]">
           <label
             htmlFor="study-file"
             data-fennec="study-drop"
@@ -322,6 +301,8 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
             <span className="text-caption text-ink-muted">أو اسحبه هنا · حتى {MAX_PDF_MB} ميجابايت · يقرأ العربي والإنجليزي والرسومات</span>
             <input id="study-file" type="file" accept=".pdf,application/pdf" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
           </label>
+          <WhatComesOut />
+          </div>
         ) : (
           <div className="flex items-center gap-3 p-4 rounded-card border border-info-line bg-info-soft">
             <FileText className="w-6 h-6 text-info-ink shrink-0" aria-hidden />
@@ -401,7 +382,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
       </section>
 
       {/* 3 · everything uploaded before */}
-      <section aria-label="ملفاتك" className="space-y-3">
+      <section aria-label="ملفاتك" data-fennec={nothingYet ? undefined : "study-files"} className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-bold">ملفاتك</h2>
           {listError && (

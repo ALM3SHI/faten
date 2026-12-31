@@ -128,7 +128,7 @@ function step(s, action, payload) {
       { id: "t1c1", name: "مبدأ LIFO", level: "unknown", attempts: 0, due: null, recall: null },
       { id: "t1c2", name: "عمليتا push و pop", level: "unknown", attempts: 0, due: null, recall: null },
     ];
-    out.push(say(s, "tutor", [{ type: "goal", topicId: "t1", index: 1, total: 2, title: "المكدس (Stack)", why: "أساس لفهم استدعاء الدوال.", objectives: ["يطبّق عمليات push و pop"], prerequisites: "لا يحتاج إلى معرفة سابقة من هذه المحاضرة", weakPrerequisites: [], pages: [1, 3], estMinutes: 15, concepts }], [{ id: "next", label: "ابدأ الشرح" }, { id: "test_out", label: "أعرف هذا الموضوع — اختبرني مباشرة" }]));
+    out.push(say(s, "tutor", [{ type: "goal", topicId: "t1", index: 1, total: 2, title: "المكدس (Stack)", why: "أساس لفهم استدعاء الدوال.", objectives: ["يطبّق عمليات push و pop"], prerequisites: "لا يحتاج إلى معرفة سابقة من هذه المحاضرة", weakPrerequisites: [], pages: [1, 3], estMinutes: 15, concepts }], [{ id: "next", label: "ابدأ الشرح" }, { id: "test_out", label: "أعرف هذا الموضوع، اختبرني مباشرة" }]));
   } else if (action === "next" && st.stage === "goal" && st.currentTopicId === "t2") {
     // a one-part lesson with a step-by-step simulation and the lesson's video (visuals.py)
     st.stage = "explain";

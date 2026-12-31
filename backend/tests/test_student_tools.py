@@ -150,3 +150,13 @@ def test_graduation_tool_reads_profile_and_record(fake_db):
     fake_db.store[("users", UID)] = {}
     del fake_db.store[("users", UID, "academic_record", "main")]
     assert run("get_graduation_progress", {}, fake_db)["success"] is False
+
+
+def test_no_lectures_in_a_holiday_or_in_finals():
+    import datetime as dt
+
+    from services import student_tools as st
+
+    held = {dt.date(2026, 11, 15): True, dt.date(2026, 11, 22): False, dt.date(2026, 12, 31): False, dt.date(2027, 1, 12): False, dt.date(2027, 1, 17): True, dt.date(2027, 9, 5): True}
+    assert {d: st.teaches_on(d) for d in held} == held
+    assert (st.pause_on(dt.date(2026, 11, 22)), st.pause_on(dt.date(2026, 12, 31))) == ("إجازة الخريف", "الاختبارات النهائية")

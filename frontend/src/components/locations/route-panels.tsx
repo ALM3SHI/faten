@@ -5,8 +5,9 @@ import { Button as DsButton } from "@/components/ds/button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { PlaceLabel } from "@/components/map/names";
 import { cn } from "@/lib/utils";
-import { DEFAULT_START_ROOM_ID, type Room, type RoomGroup } from "@/data/mapData";
+import { DEFAULT_START_ROOM_ID, hasWay, type Room, type RoomGroup } from "@/data/mapData";
 import { GroupedList, SearchResults, roomTypeAr } from "@/components/locations/room-list";
 
 export function SelectedRoomCard({
@@ -44,7 +45,7 @@ export function SelectedRoomCard({
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="font-bold text-subheading leading-tight truncate">
-              {room.label}
+              <PlaceLabel label={room.label} />
             </h3>
             <p className="text-caption text-info-ink font-bold font-mono mt-0.5">
               {roomTypeAr(room.type)}
@@ -52,6 +53,10 @@ export function SelectedRoomCard({
           </div>
         </div>
 
+        {!hasWay(room) ? (
+          <p className="text-small text-ink">مكانها معلّم على الخريطة. وما عندنا بابها، فما نقدر نرسم لك الطريق.</p>
+        ) : (
+        <>
         {/* Start point chip — matches Tile styling above */}
         <div className="p-2.5 rounded-control bg-surface-sunken border border-line">
           <div className="text-caption text-ink-muted mb-0.5 font-bold uppercase tracking-wider">
@@ -59,7 +64,7 @@ export function SelectedRoomCard({
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-small font-bold truncate">
-              {startRoom?.label || "—"}
+              {startRoom ? <PlaceLabel label={startRoom.label} /> : "—"}
             </span>
             <DsButton variant="bare"
               onClick={onChangeStart}
@@ -83,6 +88,8 @@ export function SelectedRoomCard({
           <Navigation2 className="w-5 h-5" />
           ابدأ
         </Button>
+        </>
+        )}
       </Card>
     </div>
   );
@@ -110,9 +117,9 @@ export function ActiveRoutePanel({
         <h3 className="shrink-0 font-bold text-success-ink">المسار</h3>
         <p className="min-w-0 truncate text-small">
           <span className="text-ink-muted">من </span>
-          <span className="font-bold">{startRoom?.label || "—"}</span>
+          <span className="font-bold">{startRoom ? <PlaceLabel label={startRoom.label} /> : "—"}</span>
           <span className="text-ink-muted"> إلى </span>
-          <span className="font-bold">{selectedRoom?.label || "—"}</span>
+          <span className="font-bold">{selectedRoom ? <PlaceLabel label={selectedRoom.label} /> : "—"}</span>
         </p>
       </div>
 

@@ -78,6 +78,6 @@ test("dashboard shows the next exam", async ({ page }) => {
   await signIn(page);
   await page.goto("/dashboard/");
   const row = page.getByRole("link", { name: /أقرب اختبار.*الذكاء الاصطناعي/ });
-  await expect(row).toContainText("غداً");
+  await expect(row).toContainText("بكرة");
   await expect(row).toHaveAttribute("href", /\/exams\/?$/);
 });

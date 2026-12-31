@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button as DsButton } from "@/components/ds/button";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Flag, Loader2, MessageSquareQuote, Search, Star, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { Flag, Loader2, MessageSquareQuote, Search, Star, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
+import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +15,7 @@ import { VerifyRecordCard } from "@/components/community/verify-record";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { api, fetchWithAuth } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { count } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { SubjectCover } from "@/components/course/subject-cover";
 import { PAGE } from "@/components/ds/page";
@@ -116,7 +118,7 @@ export default function CommunityPage() {
 
   if (!authLoading && !user) {
     return (
-      <Shell onBack={() => router.back()}>
+      <Shell>
         <Card className="border border-line bg-surface shadow-card rounded-card p-10 text-center space-y-4">
           <p className="text-subheading font-bold">سجّل دخولك لتشاهد تقييمات الطلاب وتشارك تجربتك.</p>
           <Button onClick={() => router.push("/login")} className="rounded-control bg-brand hover:bg-brand-hover">
@@ -128,7 +130,7 @@ export default function CommunityPage() {
   }
 
   return (
-    <Shell onBack={() => router.back()}>
+    <Shell search={selected ? undefined : { value: query, onChange: setQuery }}>
       {selected ? (
         <CourseView
           course={selected}
@@ -151,7 +153,7 @@ export default function CommunityPage() {
                     className="px-3 py-1.5 rounded-control border border-line bg-surface shadow-card text-small hover:border-info-line transition-colors flex items-center gap-2"
                   >
                     {loadingCourse === c.code && <Loader2 className="w-3 h-3 animate-spin" />}
-                    <span className="font-mono text-caption text-info-ink">{c.code}</span>
+                    <span className="text-caption text-info-ink">{c.code}</span>
                     <span>{c.name}</span>
                   </DsButton>
                 ))}
@@ -163,16 +165,6 @@ export default function CommunityPage() {
               </div>
             </section>
           )}
-
-          <div className="relative">
-            <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ابحث برمز المادة أو اسمها…"
-              className="h-11 pr-9 rounded-control"
-            />
-          </div>
 
           {courses === null ? (
             <div className="flex justify-center py-16">
@@ -201,17 +193,14 @@ export default function CommunityPage() {
                   <div className="flex items-start gap-3">
                     <SubjectCover name={c.name || ""} code={c.code} className="h-14 w-24 shrink-0 rounded-control" />
                     <div className="min-w-0 flex-1">
-                      <p className="font-mono text-caption text-info-ink">{c.code}</p>
+                      <p className="text-caption text-info-ink">{c.code}</p>
                       <h3 className="font-bold">{c.name || c.code}</h3>
                     </div>
-                    <Badge variant="outline" className="shrink-0">{c.count} تقييم</Badge>
+                    <Badge variant="outline" className="shrink-0">{reviews(c.count)}</Badge>
                   </div>
                   <RatingBars averages={c.averages} />
                   {c.recommend_pct !== null && (
-                    <p className="text-caption text-ink-muted">
-                      <ThumbsUp className="w-3 h-3 inline ml-1 text-success-ink" />
-                      {c.recommend_pct}% ينصحون بها
-                    </p>
+                    <Recommended pct={c.recommend_pct} className="text-small text-ink-muted" />
                   )}
                 </Card>
               ))}
@@ -224,19 +213,45 @@ export default function CommunityPage() {
 }
 
 // ── Layout shell ──────────────────────────────────────────────────────
-function Shell({ children, onBack }: { children: React.ReactNode; onBack: () => void }) {
+function Shell({ children, search }: { children: React.ReactNode; /** The page's one task: finding a course. */ search?: { value: string; onChange: (v: string) => void } }) {
   return (
     <div className="ds-page min-h-screen bg-canvas text-ink pb-20" dir="rtl">
       <Navbar />
       <main className={cn(PAGE, "space-y-8")}>
-        <Stage art="reviews" title="تقييمات المواد" text="وش قالوا عنها اللي درسوها قبلك." >
-          <DsButton variant="picture" onClick={onBack}>
-            <ArrowRight className="size-4" aria-hidden /> رجوع
-          </DsButton>
+        <SectionTabs />
+        <Stage art="reviews" title="تقييمات المواد" text="وش قالوا عنها اللي درسوها قبلك.">
+          {search && (
+            <div className="relative max-w-md">
+              <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-[#4b4880]" aria-hidden />
+              <input
+                type="search"
+                value={search.value}
+                onChange={(e) => search.onChange(e.target.value)}
+                aria-label="ابحث عن مادة"
+                placeholder="ابحث برمز المادة أو اسمها…"
+                className="h-12 w-full rounded-control border-0 bg-white ps-10 pe-4 text-body text-[#1b1845] outline-none placeholder:text-[#5d5a85] focus-visible:ring-3 focus-visible:ring-white/60"
+              />
+            </div>
+          )}
         </Stage>
         {children}
       </main>
     </div>
+  );
+}
+
+/** Hard and heavy are warnings, not merits: they do not share a colour with useful. */
+const barTone = (k: RatingKey, v: number) => (k === "usefulness" ? "bg-success-ink" : v >= 4 ? "bg-warning-ink" : "bg-ink-muted");
+const reviews = (n: number) => (n === 1 ? "تقييم واحد" : count(n, "تقييم", "تقييمات", "تقييمين"));
+
+function Recommended({ pct, className }: { pct: number; className?: string }) {
+  const most = pct >= 50;
+  const Icon = most ? ThumbsUp : ThumbsDown;
+  return (
+    <p className={cn("flex items-center gap-1.5", className)}>
+      <Icon className={cn("size-4 shrink-0", most ? "text-success-ink" : "text-danger-ink")} aria-hidden />
+      {pct === 0 ? "ولا أحد ينصح فيها" : `${pct}% ينصحون فيها`}
+    </p>
   );
 }
 
@@ -249,9 +264,9 @@ function RatingBars({ averages }: { averages: Averages }) {
           <div key={k} className="flex items-center gap-3 text-caption">
             <span className="w-28 text-ink-muted">{RATING_LABELS[k].label}</span>
             <div className="flex-1 h-2 rounded-full bg-surface-sunken overflow-hidden">
-              <div className="h-full rounded-full bg-brand" style={{ width: `${((v ?? 0) / 5) * 100}%` }} />
+              <div className={cn("h-full rounded-full", barTone(k, v ?? 0))} style={{ width: `${((v ?? 0) / 5) * 100}%` }} />
             </div>
-            <span className="w-8 text-left font-mono">{v ?? "—"}</span>
+            <span className="w-8 text-left">{v ?? "—"}</span>
           </div>
         );
       })}
@@ -278,19 +293,16 @@ function CourseView({
       <Card className="border border-line bg-surface shadow-card rounded-card p-6 space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="font-mono text-small text-info-ink">{course.code}</p>
+            <p className="text-small text-info-ink">{course.code}</p>
             <h2 className="text-heading font-bold">{course.name || course.my_course_name || course.code}</h2>
           </div>
-          <Badge variant="outline">{course.count} تقييم</Badge>
+          <Badge variant="outline">{reviews(course.count)}</Badge>
         </div>
         {course.count > 0 ? (
           <>
             <RatingBars averages={course.averages} />
             {course.recommend_pct !== null && (
-              <p className="text-small">
-                <ThumbsUp className="w-4 h-4 inline ml-1 text-success-ink" />
-                {course.recommend_pct}% من الطلاب ينصحون بها
-              </p>
+              <Recommended pct={course.recommend_pct} className="text-body" />
             )}
           </>
         ) : (

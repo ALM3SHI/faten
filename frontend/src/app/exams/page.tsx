@@ -13,9 +13,9 @@ import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { ExamCard, formatExamDate } from "@/components/exams/exam-card";
 import { NextExam } from "@/components/exams/next-exam";
-import { ExamStudyPlanCard } from "@/components/exams/study-plan";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useLatch } from "@/lib/use-latch";
+import { useNow } from "@/lib/use-now";
 import { dayKey, findConflicts, sortExams, upcomingExams, type Exam } from "@/lib/exams";
 import { loadSync } from "@/lib/firebase/lazy";
 import { toggleSession } from "@/lib/study-session";
@@ -27,6 +27,7 @@ import { Stage } from "@/components/look/stage";
 import { cn } from "@/lib/utils";
 import { Button as DsButton } from "@/components/ds/button";
 
+const ExamStudyPlanCard = dynamic(() => import("@/components/exams/study-plan").then((m) => m.ExamStudyPlanCard), { ssr: false });
 const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
 const ExamFormDialog = dynamic(() => import("@/components/exams/exam-form").then((m) => m.ExamFormDialog), { ssr: false });
 
@@ -51,7 +52,18 @@ export default function ExamsPage() {
     loadSync().then((m) => m.refreshExams()).catch((err) => console.warn("[exams] refresh failed:", err));
   }, []);
 
-  const today = mounted ? dayKey(new Date()) : "";
+  // «/exams?add=1» (from «وقتي») opens the form at once; the address is cleaned so going back does not open it again
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("add")) return;
+    url.searchParams.delete("add");
+    window.history.replaceState(window.history.state, "", url);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is only known in the browser
+    setFormOpen(true);
+  }, []);
+
+  const now = useNow();
+  const today = now ? dayKey(now) : "";
   const upcoming = useMemo(() => (today ? upcomingExams(exams, today) : []), [exams, today]);
   const past = useMemo(
     () => (today ? sortExams(exams.filter((e) => e.done || e.date < today)).reverse() : []),
@@ -74,7 +86,7 @@ export default function ExamsPage() {
         <div className="space-y-4">
           <SectionTabs />
           <Stage art="exams" title="الاختبارات" text={upcoming.length === 0 && mounted ? "أضف مواعيدك، وأنا أحسب لك كم باقي وأوزّع مراجعتك قبلها." : undefined}>
-            {mounted && upcoming.length > 0 && <NextExam exam={upcoming[0]} />}
+            {mounted && upcoming.length > 0 && <NextExam exam={upcoming[0]} coverage={view.exams.coverage.find((c) => c.examId === upcoming[0].id)} />}
             <DsButton data-fennec="add-exam" onClick={openNew} variant="picture" className="mt-5">
               <Plus aria-hidden /> إضافة اختبار
             </DsButton>

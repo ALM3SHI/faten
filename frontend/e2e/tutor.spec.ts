@@ -167,11 +167,11 @@ test("a new lecture is prepared in the background with live progress, then opens
 test("asking and studying are the two separate modes of فطن", async ({ page }) => {
   await asNewStudent(page, "modes");
   await page.goto("/chat/");
-  const modes = page.getByRole("navigation", { name: "وضع فطن" });
+  const modes = page.getByRole("navigation", { name: /^(وضع فطن|صفحات فطن)$/ });
   await expect(modes.getByRole("link", { name: "اسأل" })).toHaveAttribute("aria-current", "page");
   await modes.getByRole("link", { name: "ذاكر محاضرة" }).click();
   await expect(page).toHaveURL(/\/study\/$/);
-  await expect(page.getByRole("navigation", { name: "وضع فطن" }).getByRole("link", { name: "ذاكر محاضرة" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: /^(وضع فطن|صفحات فطن)$/ }).getByRole("link", { name: "ذاكر محاضرة" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("لم ترفع محاضرة بعد")).toBeVisible();
   // the study mode never writes into the chat history
   const chats = await page.evaluate(() => localStorage.getItem("uqu_chat_history_v1"));
@@ -331,7 +331,7 @@ test("new question types: put steps in order, match pairs, fill the blank — ea
   await page.locator("#study-file").setInputFiles({ name: "ds.pdf", mimeType: "application/pdf", buffer: TINY_PDF });
   await page.getByRole("button", { name: "ابدأ الدرس" }).click();
   await page.getByRole("button", { name: "ابدأ الموضوع الأول" }).click();
-  await page.getByRole("button", { name: "أعرف هذا الموضوع — اختبرني مباشرة" }).click();
+  await page.getByRole("button", { name: "أعرف هذا الموضوع، اختبرني مباشرة" }).click();
 
   // order: shown shuffled; moved with buttons (fingers, mouse, keyboard, screen readers alike)
   const steps = page.getByRole("list", { name: "رتّب الخطوات من الأولى إلى الأخيرة" });

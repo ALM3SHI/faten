@@ -6,14 +6,13 @@
 import type { PlanPriority } from "@/store/planStore";
 import { ApiError } from "@/lib/api";
 
-/** Target status as the cards show it ("no_target" folds into "unknown"). */
-export type TargetCalloutStatus = "achieved" | "feasible" | "stretch" | "impossible" | "unknown";
-
 type TargetStatus =
   | "achieved"
   | "feasible"
   | "stretch"
   | "impossible"
+  | "complete"
+  | "no_plan"
   | "no_target";
 
 type RadarCourseRef = {
@@ -37,7 +36,7 @@ type RadarPoint = {
   courses: RadarCourseRef[];
 };
 
-export type HighRoiCourse = {
+type HighRoiCourse = {
   code: string;
   name: string;
   credits: number;
@@ -79,7 +78,7 @@ export type AnalyticsData = {
     required: number;
     status: TargetStatus;
     message: string;
-    next_hours: number;
+    remaining_hours: number;
   };
   chart_data: { semester: string; term_gpa: number; cumulative_gpa: number }[];
   advisor_recommendation: {

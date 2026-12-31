@@ -3,6 +3,8 @@ import { signIn } from "./helpers";
 
 /** فطن on the page: he finds what matters, points at it, and leaves when he is told to. */
 
+/** A page with a place for him at every size. */
+const HIS = "/dashboard/";
 const fox = (page: Page) => page.getByRole("button", { name: "كلّم فطن" });
 /** Tuesday 13 October, half an hour before «قواعد البيانات» at 10:00 in B-204. */
 const BEFORE_LECTURE = new Date("2026-10-13T09:30:00+03:00");
@@ -19,33 +21,35 @@ async function pull(page: Page, dx: number, dy: number, steps: number, gap: numb
   await page.mouse.up();
 }
 
-test("he says the lecture is near, shows the button, and his button does what it says", async ({ page }) => {
-  await page.clock.install({ time: BEFORE_LECTURE });
-  await signIn(page, undefined, { fennec: true });
-  await page.goto("/dashboard/");
-  const words = page.locator("[data-companion]").getByRole("status");
-  await expect(words).toContainText("محاضرة قواعد البيانات بعد", { timeout: 15_000 });
-  await page.locator("[data-companion]").getByRole("button", { name: "ورّني القاعة" }).click();
-  await expect(page).toHaveURL(/\/locations/, { timeout: 15_000 });
-});
-
-test("waved away, he does not say it again", async ({ page }) => {
+test("he brings up a near lecture where the page does not say it, at its foot, once in a visit", async ({ page }) => {
   test.slow();
   await page.clock.install({ time: BEFORE_LECTURE });
   await signIn(page, undefined, { fennec: true });
-  await page.goto("/dashboard/");
   const layer = page.locator("[data-companion]");
-  await layer.getByRole("button", { name: "مو الحين" }).click({ timeout: 15_000 });
-  await expect(layer.getByRole("button", { name: "مو الحين" })).toHaveCount(0);
-  await page.reload();
+  // «اليوم» says it itself, in its card: there he keeps quiet
+  await page.goto("/dashboard/");
   await expect(fox(page)).toBeVisible();
+  await page.waitForTimeout(6000);
+  await expect(layer.getByText("محاضرة قواعد البيانات بعد")).toHaveCount(0);
+  await page.goto("/community/");
+  await expect(layer.getByRole("status")).toContainText("محاضرة قواعد البيانات بعد", { timeout: 15_000 });
+  await expect(layer.locator("[data-docked]")).toBeVisible();
+  // no way is offered to a room our plan does not have
+  await expect(layer.getByRole("button", { name: "ورّني القاعة" })).toHaveCount(0);
+  await layer.getByRole("button", { name: "فهمت" }).click();
+  await expect(layer.getByRole("status")).toBeHidden();
+  await page.waitForTimeout(6000);
+  await expect(layer.getByRole("status")).toBeHidden();
+  // nor after a reload: he was heard
+  await page.reload();
+  await expect(fox(page).or(page.getByRole("button", { name: "ناد فطن" }))).toBeVisible();
   await page.waitForTimeout(6000);
   await expect(layer.getByText("محاضرة قواعد البيانات بعد")).toHaveCount(0);
 });
 
 test("pressed, he sums the day up, and can be sent to rest and called back", async ({ page }) => {
   await signIn(page, undefined, { fennec: true });
-  await page.goto("/profile/");
+  await page.goto(HIS);
   await expect(fox(page)).toBeVisible();
   await fox(page).press("Enter");
   const layer = page.locator("[data-companion]");
@@ -58,7 +62,7 @@ test("pressed, he sums the day up, and can be sent to rest and called back", asy
 
 test("thrown off the page he is gone, on the next page too", async ({ page }) => {
   await signIn(page, undefined, { fennec: true });
-  await page.goto("/profile/");
+  await page.goto(HIS);
   await expect(fox(page)).toBeVisible();
   // he comes in on his feet: catch him once he stands still
   let before = "";
@@ -77,27 +81,65 @@ test("thrown off the page he is gone, on the next page too", async ({ page }) =>
   await expect(fox(page)).toBeHidden();
 });
 
+test("asked where something is, he goes there and points at its button; a question goes to the chat", async ({ page }) => {
+  test.slow();
+  await signIn(page, undefined, { fennec: true });
+  await page.goto(HIS);
+  const layer = page.locator("[data-companion]");
+  const box = layer.getByRole("textbox", { name: "اسأل فطن أو اطلب مكان شي" });
+  await expect(fox(page)).toBeVisible();
+  await fox(page).press("Enter");
+  await box.fill("وين أضيف اختبار؟");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/exams/, { timeout: 15_000 });
+  await expect(layer.getByRole("status")).toContainText("هنا تضيف اختبارك", { timeout: 20_000 });
+  await layer.getByRole("button", { name: "فهمت" }).click();
+  await fox(page).press("Enter");
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/chat/, { timeout: 15_000 });
+  await expect(page.getByText(/27 ديسمبر 2026/).first()).toBeVisible({ timeout: 15_000 });
+});
+
+test("after a lecture he asks if they were there, and writes the absence down himself", async ({ page }) => {
+  test.slow();
+  await page.clock.install({ time: new Date("2026-10-13T12:20:00+03:00") });
+  await signIn(page, undefined, { fennec: true });
+  await page.goto("/dashboard/");
+  const layer = page.locator("[data-companion]");
+  await expect(layer.getByRole("status")).toContainText("خلصت محاضرة قواعد البيانات. حضرتها؟", { timeout: 20_000 });
+  await layer.getByRole("button", { name: "لا، سجّل غيابي" }).click();
+  await expect(layer.getByRole("status")).toContainText("سجّلتها");
+  const day = page.getByRole("region", { name: "اليوم", exact: true });
+  await expect(day.getByText("سجّلتها بدون عذر")).toBeVisible();
+  // and it can be taken back where it shows
+  await day.getByRole("button", { name: "تراجع" }).click();
+  await expect(day.getByText("سجّلتها بدون عذر")).toHaveCount(0);
+});
+
 test("the profile decides how much of him there is", async ({ page }) => {
   await signIn(page);
   await page.goto("/profile/#notifications");
   await expect(fox(page)).toHaveCount(0);
   const card = page.getByRole("region", { name: "فطن معك في الصفحات" });
   await card.getByRole("button", { name: /^معك دايم/ }).click();
-  await expect(fox(page)).toBeVisible();
+  // this far down the page he is under its top: his ears are at the edge, to call him
+  await expect(fox(page).or(page.getByRole("button", { name: "ناد فطن" }))).toBeVisible();
   await card.getByRole("button", { name: /^مرتاح/ }).click();
   await expect(fox(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "ناد فطن" })).toHaveCount(0);
 });
 
 test("with reduced motion he does not walk, and still speaks", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page, undefined, { fennec: true });
-  await page.goto("/profile/");
+  await page.goto(HIS);
   await expect(fox(page)).toBeVisible();
   const first = await fox(page).boundingBox();
   await page.waitForTimeout(1200);
   expect((await fox(page).boundingBox())!.x).toBe(first!.x);
   await fox(page).click();
-  await expect(page.locator("[data-companion]").getByRole("button", { name: "أبي أسألك" })).toBeVisible();
+  await expect(page.locator("[data-companion]").getByRole("textbox", { name: "اسأل فطن أو اطلب مكان شي" })).toBeVisible();
 });
 
 test("he is never on thin air: whenever he is not mid-hop, his feet are on a box of the page", async ({ page }) => {
@@ -120,7 +162,9 @@ test("he is never on thin air: whenever he is not mid-hop, his feet are on a box
       }
       return best;
     });
-  for (const path of ["/time/", "/transcript/"]) {
+  // a phone keeps his place to «اليوم» and the chat
+  const paths = page.viewportSize()!.width < 640 ? ["/dashboard/", "/chat/"] : ["/community/", "/transcript/"];
+  for (const path of paths) {
     await page.goto(path);
     await expect(fox(page)).toBeVisible();
     for (const dy of [0, 500, 500, -700]) {

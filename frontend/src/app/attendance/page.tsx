@@ -14,8 +14,8 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { getCurrentTerm } from "@/lib/academic-term";
 import { absenceStatus, coursesFromSchedule, estimateSessions, type TrackedCourse } from "@/lib/attendance";
 import { courseKey } from "@/lib/courses";
+import { PageHeader } from "@/components/ds/layout";
 import { PAGE } from "@/components/ds/page";
-import { Stage } from "@/components/look/stage";
 import { count } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { useAttendanceStore } from "@/store/attendanceStore";
@@ -48,8 +48,15 @@ export default function AttendancePage() {
     const extra = (currentCourses ?? [])
       .filter((c) => c.code && !known.has(courseKey(c.code)))
       .map((c) => ({ code: c.code, name: c.nameAr || c.name || c.code, sessionsPerWeek: 0, weekdays: [] }));
-    return [...fromSchedule, ...extra];
-  }, [schedule, currentCourses]);
+    // the one closest to its limit first, as things stood when the page opened: a card does not jump while it is used
+    const records = useAttendanceStore.getState().courses;
+    const left = (c: TrackedCourse) => {
+      const st = absenceStatus(records[c.code]?.entries ?? [], records[c.code]?.totalOverride ?? estimateSessions(c, term));
+      return st.level === "deprived" ? -1 : st.maxUnexcused > 0 ? st.remaining : 99;
+    };
+    return [...fromSchedule, ...extra].sort((a, b) => left(a) - left(b));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `mounted`: the records are read from the device after it
+  }, [schedule, currentCourses, term, mounted]);
 
   return (
     <div className="ds-page min-h-screen bg-canvas text-ink" dir="rtl">
@@ -57,7 +64,10 @@ export default function AttendancePage() {
       <main className={cn(PAGE, "space-y-6")}>
         <div className="space-y-4">
           <SectionTabs />
-          <Stage art="attendance" title="الغياب" text={mounted && courses.length > 0 ? <Closest courses={courses} term={term} /> : "كل فانوس غياب مسموح. خلّها مولّعة."} />
+          <div>
+            <PageHeader title="الغياب" />
+            <p className="mt-1 max-w-2xl text-body text-ink">{mounted && courses.length > 0 && <><Closest courses={courses} term={term} /> </>}<span className="text-ink-muted">كل فانوس غياب باقي لك.</span></p>
+          </div>
         </div>
 
         {/* The rule in one line; the full text opens on demand. */}
@@ -96,7 +106,7 @@ export default function AttendancePage() {
             </Link>
           </Card>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-3">
             {courses.map((c) => (
               <AttendanceCard key={c.code} course={c} estimated={estimateSessions(c, term)} />
             ))}

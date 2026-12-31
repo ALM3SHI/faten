@@ -15,7 +15,7 @@ import { count } from "@/lib/format-date";
 const LEVEL_UI: Record<AbsenceLevel, { label: string; ink: string; bar: string }> = {
   safe: { label: "وضعك آمن", ink: "text-success-ink", bar: "bg-success-ink" },
   warning: { label: "انتبه", ink: "text-warning-ink", bar: "bg-warning-ink" },
-  danger: { label: "آخر حد", ink: "text-warning-ink", bar: "bg-warning-ink" },
+  danger: { label: "آخر حد", ink: "text-danger-ink", bar: "bg-danger-ink" },
   deprived: { label: "حرمان", ink: "text-danger-ink", bar: "bg-danger-ink" },
 };
 
@@ -58,35 +58,32 @@ export function AttendanceCard({ course, estimated, titled = true }: { course: T
   const totalFill = st.maxTotal ? Math.min(100, ((st.excused + st.unexcused) / st.maxTotal) * 100) : 0;
 
   return (
-    <Card data-fennec={st.level === "danger" || st.level === "deprived" ? "absence" : undefined} className="gap-0 rounded-card border border-line bg-surface p-5 shadow-none">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="min-w-0 text-subheading font-bold">{titled ? <CourseLink code={course.code}>{course.name}</CourseLink> : "الغياب"}</h2>
-        {st.level !== "safe" && <span className={cn("shrink-0 text-small font-bold", ui.ink)}>{ui.label}</span>}
-      </div>
-
-      {st.level === "deprived" ? (
-        <p className="mt-1 text-small text-ink">
-          تجاوزت النسبة المسموحة. راجع أستاذ المقرر أو الكلية الحين. رفع الحرمان ممكن بعذر مقبول إذا ما قل حضورك عن 65%.
-        </p>
-      ) : (
-        <p className="mt-1 text-body">
-          {st.remaining === 0 ? "ما بقى لك غياب بدون عذر" : <>باقي لك <b>{count(st.remaining, "غياب", "غيابات", "غيابين")}</b> بدون عذر</>}
-        </p>
-      )}
-      <Lanterns allowed={st.maxUnexcused} used={st.unexcused} />
-
-      <div className="mt-4 flex items-center gap-2">
-        <DsButton data-fennec="absence-add" size="sm" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
-          سجّل غياب
-        </DsButton>
-        <DsButton size="sm" variant="quiet" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-ink-muted">
-          {entries.length > 0 ? `السجل (${entries.length})` : "التفاصيل"}
-          <ChevronDown className={cn("transition-transform", open && "rotate-180")} aria-hidden />
-        </DsButton>
+    <Card data-fennec={st.level === "danger" || st.level === "deprived" ? "absence" : undefined} className={cn("gap-0 rounded-card border bg-surface px-5 py-4 shadow-none", st.level === "danger" || st.level === "deprived" ? "border-danger-line" : "border-line")}>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-36 sm:basis-52">
+          <h2 className="text-subheading font-bold">{titled ? <CourseLink code={course.code}>{course.name}</CourseLink> : "الغياب"}</h2>
+          {st.level === "deprived" ? (
+            <p className="mt-0.5 text-small font-semibold text-danger-ink">تجاوزت النسبة المسموحة. راجع أستاذ المقرر أو الكلية الحين. رفع الحرمان ممكن بعذر مقبول إذا ما قل حضورك عن 65%.</p>
+          ) : (
+            <p className={cn("mt-0.5 text-body", st.remaining === 0 && st.total > 0 && "font-semibold text-danger-ink")}>
+              {st.remaining === 0 ? "ما بقى لك غياب بدون عذر" : <>باقي لك <b>{st.remaining === 1 ? "غياب واحد" : count(st.remaining, "غياب", "غيابات", "غيابين")}</b> بدون عذر</>}
+            </p>
+          )}
+        </div>
+        <Lanterns allowed={st.maxUnexcused} left={st.remaining} />
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <DsButton data-fennec="absence-add" size="sm" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
+            سجّل غياب
+          </DsButton>
+          <DsButton size="sm" variant="quiet" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-ink-muted">
+            {entries.length > 0 ? `السجل (${entries.length})` : "التفاصيل"}
+            <ChevronDown className={cn("transition-transform", open && "rotate-180")} aria-hidden />
+          </DsButton>
+        </div>
       </div>
 
       {adding && (
-        <div className="mt-3 grid grid-cols-2 gap-2 rounded-control bg-surface-sunken p-3">
+        <div className="mt-3 grid max-w-md grid-cols-2 gap-2 rounded-control bg-surface-sunken p-3">
           <Input
             type="date"
             value={date}
@@ -200,15 +197,15 @@ export function AttendanceCard({ course, estimated, titled = true }: { course: T
   );
 }
 
-/** What is left, at a glance: a lantern for every absence allowed, out once it is used. */
-function Lanterns({ allowed, used }: { allowed: number; used: number }) {
+/** What is left, at a glance: a lantern for every absence allowed, lit for each one that is still left (excused ones count to their own limit, so they can put them out too). */
+function Lanterns({ allowed, left }: { allowed: number; left: number }) {
   if (allowed < 1 || allowed > 12) return null;
   return (
-    <div className="mt-2.5 flex flex-wrap gap-1.5" aria-hidden>
+    <div className="flex flex-wrap gap-1.5" aria-hidden>
       {Array.from({ length: allowed }, (_, i) => {
-        const lit = i < allowed - used;
+        const lit = i < left;
         return (
-          <svg key={i} viewBox="0 0 20 28" className={cn("h-7 w-5 transition-colors", lit ? "text-lamp" : "text-line-strong")}>
+          <svg key={i} viewBox="0 0 20 28" className={cn("h-9 w-6 transition-colors", lit ? "text-lamp" : "text-line-strong")}>
             <path d="M6 7c0-5 8-5 8 0" fill="none" stroke="currentColor" strokeWidth="1.6" />
             <path d="M5 7h10l1.5 3h-13z" fill="currentColor" />
             <path d="M4.500 10h11l-1 12h-9z" fill="currentColor" opacity={lit ? 0.28 : 0.12} />

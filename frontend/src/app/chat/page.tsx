@@ -2,7 +2,7 @@
 
 import { Navbar } from "@/components/navbar";
 import { useHydrated } from "@/lib/use-hydrated";
-import { User as UserIcon, History, Settings, Paperclip, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
+import { History, Settings, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
 import { useState, useRef, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -17,10 +17,14 @@ const BotMarkdown = dynamic(() => import("@/components/bot-markdown").then((m) =
   loading: () => null,
 });
 import { SourceCards } from "@/components/chat/source-cards";
-import { toolStatusLabel } from "@/lib/sse";
+import { askChat } from "@/lib/ask-chat";
+import { CARD_PATHS, cardsOf } from "@/lib/result-cards";
+import { followUps, isWork, stepsOf, type Step } from "@/lib/work";
+import { shownAt } from "@/lib/companion";
+import { useCompanion } from "@/store/companionStore";
+import { usePlanStore } from "@/store/planStore";
 import { useBackendStatus } from "@/lib/backend-status";
 import { api, ApiError, NETWORK_ERROR_MESSAGE } from "@/lib/api";
-import { SmartLoadingIndicator } from "@/components/smart-loading-indicator";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, IconButton, buttonClass } from "@/components/ds/button";
@@ -42,13 +46,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useWorkspaceStore, ChatMessage as Message } from "@/store/workspaceStore";
 import { useChatHistoryStore } from "@/store/chatHistoryStore";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { toast } from "@/lib/toast";
 import { handoffFor } from "@/lib/faten-handoff";
-import { useScheduleStore } from "@/store/scheduleStore";
-import { useTranscriptStore } from "@/store/transcriptStore";
-import { Fennec } from "@/components/fennec/fennec";
 import { FennecHome } from "@/components/fennec/home";
+
+// the opening is only for a new chat, and a card comes with the first answer that did or found something
+const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
+const ChatOpening = dynamic(() => import("@/components/chat/chat-opening").then((m) => m.ChatOpening), { ssr: false });
+const WorkCard = dynamic(() => import("@/components/chat/work-card").then((m) => m.WorkCard), { ssr: false });
+const WorkTrace = dynamic(() => import("@/components/chat/work-card").then((m) => m.WorkTrace), { ssr: false });
+const ResultCard = dynamic(() => import("@/components/chat/result-card").then((m) => m.ResultCard), { ssr: false });
 
 export default function ChatPage() {
   return (
@@ -88,17 +95,6 @@ const NAV_PATH_META: Record<string, { label: string }> = {
 
 /** Older agent replies (and saved threads) may still point at retired paths. */
 const LEGACY_PATHS: Record<string, string> = { "/map": "/locations" };
-
-/** Starter questions shown on an empty conversation — one per thing the
- *  assistant is genuinely good at, phrased the way students ask. */
-const STARTER_PROMPTS = [
-  "وش عندي محاضرات بكرة؟",
-  "كم باقي لي غياب قبل الحرمان؟",
-  "كم نسبة الغياب اللي تحرمني من الاختبار؟",
-  "حلّل سجلي الأكاديمي ووش أركّز عليه",
-  "متى الاختبارات النهائية هذا الفصل؟",
-  "سوّ لي خطة مذاكرة لهذا الأسبوع",
-];
 
 /** Translate an in-app path into an Arabic CTA label + glyph. Falls
  *  back to the raw path so unknown destinations still render a usable
@@ -162,14 +158,27 @@ function withHandoff(actions: SuggestedNavigation[], question: string): Suggeste
 /** Sleek inline CTA row. Uses Next.js <Link> for client-side SPA
  *  transition — no full page reload, the user just lands on the page
  *  with the chat history intact in localStorage / Firestore. */
-function NavigationCTA({ actions }: { actions: SuggestedNavigation[] }) {
+/** Cards that say what was done. */
+const RECEIPTS = new Set(["absence", "exam", "session", "goal"]);
+
+/** Down with the answer, until its question reaches the top: a long answer is read from its beginning. */
+function follow(box: HTMLElement, behavior: ScrollBehavior) {
+  const asked = [...box.querySelectorAll("[data-asked]")].at(-1);
+  const end = box.scrollHeight - box.clientHeight;
+  const top = asked ? box.scrollTop + asked.getBoundingClientRect().top - box.getBoundingClientRect().top - 8 : end;
+  box.scrollTo({ top: Math.min(end, top), behavior });
+}
+
+function NavigationCTA({ actions, latest }: { actions: SuggestedNavigation[]; /** Under the newest answer: فطن points at it, and on that page at what they came for. */ latest: boolean }) {
   if (!actions.length) return null;
   return (
-    <div className="mt-2 flex flex-wrap gap-2" dir="rtl">
-      {actions.map((a) => (
+    <div className="mt-1 flex flex-wrap gap-2" dir="rtl">
+      {actions.map((a, i) => (
         <Link
           key={a.path}
           href={a.path}
+          data-fennec={latest && i === 0 ? "chat-next" : undefined}
+          onClick={() => useCompanion.setState({ pointTo: shownAt(a.path, Boolean(usePlanStore.getState().plan?.tasks.length)) })}
           className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-info-line bg-info-soft px-4 text-small font-semibold text-info-ink motion-fast transition-colors hover:border-info-ink focus-ring"
         >
           <span>{a.label}</span>
@@ -216,8 +225,6 @@ function ChatPageContent() {
   // ── A transcript or timetable given in the chat ──
   const fileRef = useRef<HTMLInputElement>(null);
   const pickFile = () => fileRef.current?.click();
-  const hasRecord = useTranscriptStore((s) => s.completedCourses.length > 0);
-  const hasSchedule = useScheduleStore((s) => s.schedule.length > 0);
   const { upload, receive: receiveFile, answer: answerUpload, study: studyUpload, answerTyped, clear: clearUpload } = useChatUpload(
     (user, bot, paths) => {
       const now = new Date();
@@ -259,12 +266,7 @@ function ChatPageContent() {
 
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTo({
-        top: scrollRef.current.scrollHeight,
-        behavior: "smooth",
-      });
-    }
+    if (scrollRef.current) follow(scrollRef.current, "smooth");
   }, [messages]);
 
   // ── Server wake-up (free hosting sleeps when idle) ──
@@ -282,7 +284,8 @@ function ChatPageContent() {
 
   // ── Live streaming state (text arrives token by token) ──
   const [streamText, setStreamText] = useState("");
-  const [streamStatus, setStreamStatus] = useState<string | null>(null);
+  /** What the agent has done for this answer so far, as the server says it. */
+  const [steps, setSteps] = useState<Step[]>([]);
   const streamBufRef = useRef("");
   const flushRef = useRef<number | null>(null);
   const scheduleStreamFlush = () => {
@@ -290,7 +293,6 @@ function ChatPageContent() {
     flushRef.current = requestAnimationFrame(() => {
       flushRef.current = null;
       setStreamText(streamBufRef.current);
-      if (streamBufRef.current) setStreamStatus(null);
     });
   };
   const resetStream = () => {
@@ -298,13 +300,11 @@ function ChatPageContent() {
     flushRef.current = null;
     streamBufRef.current = "";
     setStreamText("");
-    setStreamStatus(null);
+    setSteps([]);
   };
 
   useEffect(() => {
-    if (streamText && scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    if (streamText && scrollRef.current) follow(scrollRef.current, "auto");
   }, [streamText]);
 
   // `base`: the conversation to continue from (a retry drops the failed turn first)
@@ -343,13 +343,17 @@ function ChatPageContent() {
           streamBufRef.current += t;
           scheduleStreamFlush();
         },
-        onStatus: (tool) => {
+        onStatus: (tool, about) => {
           // Text streamed before a tool call (or before a retry) is a
           // preamble — clear it and show what the agent is doing instead.
           streamBufRef.current = "";
           setStreamText("");
-          setStreamStatus(tool === "__reset__" ? null : toolStatusLabel(tool));
+          if (isWork(tool)) setSteps((cur) => [...cur, { tool, about }]);
         },
+        onStep: (tool, ok) => setSteps((cur) => {
+          const i = cur.findIndex((s) => s.tool === tool && s.ok === undefined);
+          return cur.map((s, j) => (j === i ? { ...s, ok } : s));
+        }),
       });
       resetStream();
       if (response.conversationId) setConversationId(response.conversationId);
@@ -404,24 +408,40 @@ function ChatPageContent() {
       setIsLoading(false);
     }
   };
-  // Auto-send a query passed in the URL (?q=...) once, after handleSend exists.
+  // A question from another page is asked once, on arrival: handed over
+  // (lib/ask-chat.ts), or in the address, from where it is then taken off.
   useEffect(() => {
-    if (initialQuery && !hasInitialized) {
+    if (hasInitialized) return;
+    const question = askChat.take() ?? initialQuery;
+    if (question) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot guard for the URL query
       setHasInitialized(true);
+      if (initialQuery) window.history.replaceState(window.history.state, "", window.location.pathname);
       setTimeout(() => {
-        handleSend(initialQuery);
+        void handleSend(question);
       }, 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQuery, hasInitialized]);
+
+  const askNow = useRef(handleSend);
+  useEffect(() => {
+    askNow.current = handleSend;
+  });
+  // فطن is asked while this page is open: here and now
+  useEffect(() => askChat.whenOpen((q) => void askNow.current(q)), []);
+
+  /** Nothing asked yet: the page opens with the day instead of a greeting. */
+  const fresh = !messages.some((m) => m.role === "user");
+  const firstAsked = messages.findIndex((m) => m.role === "user");
 
   return (
     <LazyMotion features={motionFeatures}>
     <div className="ds-page flex h-[calc(100dvh-var(--bottom-nav-h))] flex-col overflow-hidden bg-canvas text-ink" dir="rtl">
       <Navbar />
 
-      <main className="flex-1 flex overflow-hidden w-full p-4 pt-20 gap-4">
+      {/* a page to read: فطن keeps to the places made for him */}
+      <main data-fennec-kept className="flex-1 flex overflow-hidden w-full p-4 pt-20 gap-4">
 
         {/* CHAT CENTER */}
         <motion.div
@@ -437,9 +457,9 @@ function ChatPageContent() {
         >
           <h1 className="sr-only">اسأل فطن</h1>
           {/* Control bar: history, the three modes of فطن, settings. */}
-          <div className="mb-2 flex shrink-0 items-center justify-between gap-2 px-1 pb-2">
+          <div className="mb-2 flex shrink-0 items-center justify-between gap-1 pb-2 sm:gap-2 sm:px-1">
             {/* Right: History */}
-            <Button variant="quiet" size="sm" onClick={() => setIsHistoryOpen(true)} className="text-ink-muted hover:text-ink">
+            <Button variant="quiet" size="sm" onClick={() => setIsHistoryOpen(true)} className="text-ink-muted hover:text-ink max-sm:size-11 max-sm:px-0">
               <History aria-hidden />
               {/* Visible on wider screens; always the button's name. */}
               <span className="sr-only sm:not-sr-only">سجل الدردشات</span>
@@ -450,7 +470,7 @@ function ChatPageContent() {
 
             {/* Left: Settings dropdown (Task 2) */}
             <DropdownMenu>
-              <DropdownMenuTrigger className={buttonClass({ variant: "quiet", size: "sm", className: "text-ink-muted hover:text-ink" })}>
+              <DropdownMenuTrigger className={buttonClass({ variant: "quiet", size: "sm", className: "text-ink-muted hover:text-ink max-sm:size-11 max-sm:px-0" })}>
                 <span className="sr-only sm:not-sr-only">الإعدادات</span>
                 <Settings aria-hidden />
               </DropdownMenuTrigger>
@@ -469,7 +489,7 @@ function ChatPageContent() {
           {/* Messages Container */}
           <div
             ref={scrollRef}
-            className="flex flex-1 flex-col gap-5 overflow-y-auto px-2 pb-32 sm:px-6"
+            className="flex flex-1 flex-col gap-7 overflow-y-auto px-2 pb-32 *:mx-auto *:w-full *:max-w-3xl sm:px-6"
             dir="rtl"
           >
             {(backendStatus === "waking" || backendStatus === "down") && (
@@ -481,51 +501,47 @@ function ChatPageContent() {
               )}
             <AnimatePresence initial={false}>
               {messages.map((msg, idx) => {
+                // a greeting before the first question says nothing once it is asked
+                if (idx < firstAsked || fresh) return null;
                 const isBot = msg.role === "bot";
                 const isError = Boolean(isBot && msg.errorType);
+                const newest = idx === messages.length - 1;
+                const cards = isBot && !isError ? cardsOf(msg.actions) : [];
+                const ways = (msg.suggestedActions ?? []).filter((a) => !cards.some((c) => CARD_PATHS[c.kind].includes(a.path.split(/[?#]/)[0])));
                 return (
                   <motion.div
                     key={idx}
+                    data-asked={isBot ? undefined : ""}
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2 }}
                     className={cn(
-                      "flex gap-3 items-start w-full",
-                      isBot ? "flex-row" : "flex-row-reverse"
+                      "flex w-full",
+                      isBot ? "justify-start" : "justify-end"
                     )}
                   >
-                    {/* Avatar — switches to a warning-tinted disk for
-                        error bubbles so the eye lands on it first. */}
-                    {isBot ? (
-                      isError ? (
-                        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-warning-line bg-warning-soft text-warning-ink" aria-hidden>
-                          <AlertTriangle className="size-4" />
-                        </div>
-                      ) : (
-                        /* the latest answer's فطن is awake; the ones above it are still */
-                        <Fennec still={idx !== messages.length - 1} className="-mt-1 size-11 shrink-0" />
-                      )
-                    ) : (
-                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-info-line bg-info-soft text-info-ink" aria-hidden>
-                        <UserIcon className="size-4" />
-                      </div>
-                    )}
-
                     {/* Bubble */}
                     <div className={cn(
-                      "flex max-w-[85%] flex-col gap-1.5 sm:max-w-[75%]",
-                      isBot ? "items-start" : "items-end"
+                      "flex min-w-0 flex-col gap-2",
+                      isBot ? "w-full items-start" : "max-w-[85%] items-end sm:max-w-[75%]"
                     )}>
+                      {/* a receipt says by itself what was done: only work beyond it is named */}
+                      {isBot && !isError && stepsOf(msg.actions).length > cards.filter((c) => RECEIPTS.has(c.kind)).length && <WorkTrace steps={stepsOf(msg.actions)} />}
+                      {/* The student's words in a bubble; the answer is the page's own text. There is one
+                          فطن, by the box, not a portrait beside every line. */}
                       <div className={cn(
-                        "rounded-card px-4 py-3 text-body",
-                        !isBot && "rounded-tr-sm bg-brand text-start text-on-brand",
-                        isBot && !isError && "rounded-tl-sm border border-line bg-surface text-start text-ink shadow-card",
+                        "max-w-full text-start text-body",
+                        !isBot && "rounded-dialog rounded-tl-sm bg-info-soft px-4 py-2.5 text-ink",
+                        isBot && !isError && "text-ink",
                         // A system notice, not an answer to act on.
-                        isBot && isError && "rounded-tl-sm border border-warning-line bg-warning-soft text-start text-ink"
+                        isBot && isError && "rounded-card border border-warning-line bg-warning-soft px-4 py-3 text-ink"
                       )}>
                         {isBot ? (
                           isError ? (
-                            <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                            <p className="flex gap-2 whitespace-pre-wrap break-words">
+                              <AlertTriangle className="mt-1 size-4 shrink-0 text-warning-ink" aria-hidden />
+                              <span>{msg.content}</span>
+                            </p>
                           ) : (
                             <BotMarkdown content={msg.content} />
                           )
@@ -548,6 +564,9 @@ function ChatPageContent() {
                           <RotateCcw aria-hidden /> أعد السؤال
                         </Button>
                       )}
+                      {cards.map((card, i) => (
+                        <ResultCard key={`${card.kind}-${i}`} card={card} at={msg.timestamp} latest={newest && !isLoading} />
+                      ))}
                       {isBot && !isError && <SourceCards content={msg.content} actions={msg.actions} />}
                       {isBot && !isError && idx > 0 && messages[idx - 1]?.role === "user" && (
                         <ReplyFeedback
@@ -562,8 +581,9 @@ function ChatPageContent() {
                       {/* Manual navigation CTAs — only rendered if the
                           agent suggested a destination. Click is the
                           ONLY way the page changes. */}
-                      {isBot && msg.suggestedActions && msg.suggestedActions.length > 0 && (
-                        <NavigationCTA actions={msg.suggestedActions} />
+                      {isBot && <NavigationCTA actions={ways} latest={newest} />}
+                      {isBot && !isError && newest && !isLoading && (
+                        <FollowUps questions={followUps(msg.actions, messages.filter((m) => m.role === "user").map((m) => m.content))} onAsk={(q) => void handleSend(q)} />
                       )}
                       <span className="nums px-1 text-caption text-ink-muted" suppressHydrationWarning>
                         {mounted
@@ -583,23 +603,15 @@ function ChatPageContent() {
                   key="loading"
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="flex gap-3 items-start w-full flex-row"
+                  className="w-full"
                 >
-                  <Fennec mood={streamText ? "neutral" : "think"} className="-mt-1 size-11 shrink-0" />
                   {streamText ? (
-                    <div className="max-w-[85%] rounded-card rounded-tl-sm border border-line bg-surface px-4 py-3 text-start text-body text-ink shadow-card sm:max-w-[75%]">
+                    <div className="space-y-2 text-start text-body text-ink">
+                      <WorkTrace steps={steps.filter((s) => s.ok !== false)} />
                       <BotMarkdown content={streamText} />
-                      <span aria-hidden className="inline-block h-4 w-1.5 rounded-sm bg-brand align-middle motion-safe:animate-pulse" />
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-1.5 items-start">
-                      <SmartLoadingIndicator />
-                      {(streamStatus || slowReply) && (
-                        <span className="px-2 text-small text-ink-muted" aria-live="polite">
-                          {streamStatus ?? "فطن يصحى… أول رد بعد فترة هدوء ياخذ لين دقيقة."}
-                        </span>
-                      )}
-                    </div>
+                    <WorkCard steps={steps} waking={slowReply && steps.length === 0} />
                   )}
                 </motion.div>
               )}
@@ -613,37 +625,18 @@ function ChatPageContent() {
                 onStudy={() => studyUpload()}
               />
             )}
-          {/* Starter prompts — only on a fresh conversation */}
-            {!isLoading && !upload && !messages.some((m) => m.role === "user") && (
-              <div className="mt-auto pt-6">
-                {/* he waits, and his ears go up when the question starts */}
-                <div className="relative mx-auto mb-3 h-32 w-60 [@media(max-height:760px)]:hidden">
-                  <FennecHome from={0.45} to={0.55} />
-                </div>
-                <p className="mb-3 text-center text-small font-semibold text-ink-muted">جرّب تسأل:</p>
-                <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
-                  {mounted && (!hasRecord || !hasSchedule) && (
-                    <Button size="sm" onClick={pickFile} className="h-auto min-h-11 whitespace-normal rounded-full py-2 text-start font-medium">
-                      <Paperclip aria-hidden />
-                      {!hasRecord && !hasSchedule ? "أرسل لي سجلك أو جدولك (PDF)" : hasRecord ? "أرسل لي جدول محاضراتك (PDF)" : "أرسل لي سجلك الأكاديمي (PDF)"}
-                    </Button>
-                  )}
-                  {STARTER_PROMPTS.map((q) => (
-                    <Button key={q} size="sm" onClick={() => handleSend(q)} className="h-auto min-h-11 whitespace-normal rounded-full py-2 text-start font-medium max-sm:nth-[n+4]:hidden">
-                      {q}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {!isLoading && !upload && fresh && <ChatOpening onAsk={(q) => void handleSend(q)} onPick={pickFile} />}
 
           </div>
 
           {/* Floating Input Pill */}
           <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-canvas from-60% to-transparent px-2 pt-6 pb-4 sm:px-4">
-            {/* once they talk, he sits on the box */}
-            <div className="relative mx-auto h-0 max-w-3xl">
-              <FennecHome from={0.03} to={0.1} />
+            {/* his place: beside the box where there is room, on it where there is none */}
+            <div className="pointer-events-none absolute bottom-4 left-0 hidden h-0 w-[calc((100%-48rem)/2)] min-[84rem]:block">
+              <FennecHome from={0.4} to={0.6} />
+            </div>
+            <div className="relative mx-auto h-0 max-w-3xl min-[84rem]:hidden">
+              <FennecHome from={0} to={0.02} />
             </div>
             <input
               ref={fileRef}
@@ -705,6 +698,20 @@ function ChatPageContent() {
       )}
     </div>
     </LazyMotion>
+  );
+}
+
+/** What is worth asking next, from what the answer was made of. */
+function FollowUps({ questions, onAsk }: { questions: string[]; onAsk: (q: string) => void }) {
+  if (!questions.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label="أسئلة تكمّل">
+      {questions.map((q) => (
+        <Button key={q} size="sm" onClick={() => onAsk(q)} className="h-auto min-h-9 max-w-full whitespace-normal rounded-full py-1.5 text-start font-medium">
+          {q}
+        </Button>
+      ))}
+    </div>
   );
 }
 

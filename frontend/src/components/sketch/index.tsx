@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Hand-drawn marks in the "student notebook" style: an underline, a loop
- * around a word, an arrow, a tick. Each is an SVG stroke that draws itself
+ * Hand-drawn marks in the "student notebook" style: a loop
+ * around a word, a tick. Each is an SVG stroke that draws itself
  * once, the first time it scrolls into view (styles in globals.css, `.sketch`).
  *
  * - The static HTML ships every stroke fully drawn: no JS, no hidden content.
@@ -44,25 +44,6 @@ const STROKE = {
   pathLength: 1,
 };
 
-/** A wobbly highlighter line under its children. Colour via `className` (text-*). */
-export function SketchUnderline({ children, className }: { children: ReactNode; className?: string }) {
-  const ref = useDrawOnView<SVGSVGElement>();
-  return (
-    <span className="relative inline-block">
-      {children}
-      <svg
-        ref={ref}
-        aria-hidden
-        className={cn("sketch pointer-events-none absolute inset-x-0 -bottom-[0.18em] h-[0.32em] w-full text-brand", className)}
-        viewBox="0 0 200 12"
-        preserveAspectRatio="none"
-      >
-        <path {...STROKE} strokeWidth={4} vectorEffect="non-scaling-stroke" d="M3 8 C 40 3, 90 11, 130 6 S 185 4, 197 7" />
-      </svg>
-    </span>
-  );
-}
-
 /** A loose hand-drawn loop around its children (a number, a word). */
 export function SketchCircle({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useDrawOnView<SVGSVGElement>();
@@ -85,22 +66,6 @@ export function SketchCircle({ children, className }: { children: ReactNode; cla
         />
       </svg>
     </span>
-  );
-}
-
-/** A curved arrow. Points left by default (reading direction is RTL). */
-export function SketchArrow({ className, flip = false }: { className?: string; flip?: boolean }) {
-  const ref = useDrawOnView<SVGSVGElement>();
-  return (
-    <svg
-      ref={ref}
-      aria-hidden
-      className={cn("sketch h-8 w-16 text-brand", flip && "-scale-x-100", className)}
-      viewBox="0 0 80 40"
-    >
-      <path {...STROKE} strokeWidth={2.5} d="M76 8 C 60 30, 30 34, 8 24" />
-      <path {...STROKE} strokeWidth={2.5} d="M18 16 L 7 24 L 19 31" />
-    </svg>
   );
 }
 

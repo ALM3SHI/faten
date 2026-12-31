@@ -1,0 +1,56 @@
+/* the morning after the road's night */
+.care { background: linear-gradient(#e3e8ff, var(--ds-surface) 85%); }
+:global([data-look="desert"]) .care { background: linear-gradient(#ffe9cf, var(--ds-surface) 85%); }
+:global(.dark) .care { background: linear-gradient(#1a1940, var(--ds-surface) 85%); }
+:global(.dark[data-look="desert"]) .care { background: linear-gradient(#33211a, var(--ds-surface) 85%); }
+.said { margin-top: 1rem; font-family: var(--font-voice); font-size: clamp(1.5rem, 3.6vw, 2.5rem); font-weight: 700; line-height: 1.75; text-wrap: pretty; }
+.number { color: var(--ds-info-ink); font-weight: 800; font-family: var(--font-plex-arabic), var(--font-cairo), sans-serif; font-size: 1.28em; line-height: 1; padding-inline: 0.06em; font-variant-numeric: tabular-nums; }
+
+/* The regulations: painted spines (public/landing), the titles on them real
+   text. A spine's two ends keep their gold; its middle is as long as it needs. */
+.library {
+  --b1: url(/landing/campus/book-1.webp); --b2: url(/landing/campus/book-2.webp); --b3: url(/landing/campus/book-3.webp); --b4: url(/landing/campus/book-4.webp); --end: 128; --thick: 119;
+  --plant: url(/landing/campus/plant.webp); --lamp: url(/landing/campus/lamp.webp); --plank: url(/landing/campus/shelf.webp); --gold: #fff1cf; --c1: #4d5074; --c2: #725d77; --c3: #3d6c7d; --c4: #e9dcc1;
+  display: grid; align-items: end; gap: 0; max-width: 72rem; margin-inline: auto; padding: 5rem 1.25rem 0;
+}
+:global([data-look="desert"]) .library {
+  --b1: url(/landing/road/book-1.webp); --b2: url(/landing/road/book-2.webp); --b3: url(/landing/road/book-3.webp); --b4: url(/landing/road/book-4.webp); --end: 160; --thick: 116;
+  --plant: url(/landing/road/pots.webp); --lamp: url(/landing/road/lantern.webp); --gold: #ffefc9; --c1: #9b4835; --c2: #834e2b; --c3: #2d5455; --c4: #682f33;
+}
+.reader { position: relative; z-index: 1; margin: 1.75rem auto -5px; }
+.pile { width: 100%; max-width: 30rem; margin-inline: auto; }
+.book {
+  display: flex; align-items: center; justify-content: center; width: var(--w); height: var(--h); margin-inline-start: var(--x); padding-bottom: 1px;
+  border: solid transparent; border-width: 0 calc(var(--h) * var(--end) / var(--thick)); border-image: var(--b1) 0 var(--end) fill stretch;
+  /* its own colour under the picture: the title reads without it too */
+  background: var(--c1) content-box; color: var(--gold); font-family: var(--font-voice); font-size: clamp(0.8125rem, 0.6rem + 0.7vw, 1rem); font-weight: 700; white-space: nowrap; text-shadow: 0 1px 1px rgb(20 10 30 / 0.55);
+  transition: translate 0.25s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.book + .book { margin-top: -2px; }
+.book:hover { translate: 0.9rem; }
+.book[data-book="2"] { border-image-source: var(--b2); background-color: var(--c2); }
+.book[data-book="3"] { border-image-source: var(--b3); background-color: var(--c3); }
+.book[data-book="4"] { border-image-source: var(--b4); background-color: var(--c4); }
+:global(html:not([data-look="desert"])) .book[data-book="4"] { color: #3a2d5c; text-shadow: none; }
+.things { display: none; }
+.shelf { height: 1.75rem; background: url(/landing/campus/shelf.webp) 50% 0 / auto 100% repeat-x; box-shadow: 0 8px 14px -6px rgb(20 14 60 / 0.35); position: relative; z-index: 1; }
+:global([data-look="desert"]) .shelf { background-image: url(/landing/road/shelf.webp); }
+:global(.dark) .shelf { filter: brightness(0.72); }
+:global(.dark) .book { filter: brightness(0.92); }
+/* one pile on a phone, he on top of it */
+.tall .pile { margin-top: -1px; }
+
+@media (min-width: 900px) {
+  .library { grid-template-columns: 1fr 1fr; gap: clamp(2rem, 6vw, 6rem); padding-top: 6rem; }
+  .pile { max-width: none; }
+  .tall .pile { margin-top: 0; }
+  .things { display: flex; align-items: flex-end; justify-content: space-between; padding-inline: 24% 22%; margin-bottom: -3px; }
+  .things > span { background: var(--plant) 50% 100% / contain no-repeat; width: 6rem; height: 6.2rem; }
+  .things > .lit { position: relative; width: 3rem; height: 3rem; background-image: var(--lamp); }
+  :global([data-look="desert"]) .things > .plant { height: 3.4rem; }
+  :global([data-look="desert"]) .things > .lit { height: 4.6rem; }
+  .lit::after { content: ""; position: absolute; left: 50%; top: 45%; width: 9rem; height: 9rem; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, rgb(255 214 140 / 0.55), rgb(255 214 140 / 0.16) 34%, transparent 66%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book { transition: none; }
+}

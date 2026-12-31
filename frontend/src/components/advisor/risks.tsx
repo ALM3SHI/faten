@@ -1,47 +1,13 @@
 "use client";
 
-import { AlertOctagon, Database, FileCheck2, Info, ShieldAlert } from "lucide-react";
+import { AlertOctagon, Database, FileCheck2, Info } from "lucide-react";
 import { CONFIDENCE_LABEL, VERIFICATION_LABEL, type AdvisorRun } from "@/lib/advisor";
 import { DocumentsList, RulesByKind, UncertaintyList } from "@/components/advisor/evidence";
 
-const SEVERITY = {
-  high: { label: "مرتفع", cls: "border-danger-line bg-danger-soft" },
-  medium: { label: "متوسط", cls: "border-warning-line bg-warning-soft" },
-  low: { label: "منخفض", cls: "border-line bg-surface-sunken" },
-} as const;
-
-export function RisksPanel({ run }: { run: AdvisorRun }) {
+/** What the advice rests on, and what is not known. */
+export function EvidencePanel({ run }: { run: AdvisorRun }) {
   return (
     <div className="space-y-6">
-      <section aria-labelledby="risks-title" className="space-y-3">
-        <h3 id="risks-title" className="font-bold flex items-center gap-2">
-          <ShieldAlert className="w-5 h-5 text-info-ink" aria-hidden />
-          المخاطر
-        </h3>
-        {run.risks.length === 0 ? (
-          <p className="text-small text-ink-muted">ما فيه شي يقلق في بياناتك الحين.</p>
-        ) : (
-          <ul className="space-y-2">
-            {run.risks.map((r) => (
-              <li key={r.kind + r.message} className={`rounded-card border p-3 text-small ${SEVERITY[r.severity].cls}`}>
-                <p className="flex flex-wrap items-center gap-2 font-bold">
-                  <span>خطر {SEVERITY[r.severity].label}</span>
-                  <span className="rounded-full border border-line-strong px-2 text-caption">
-                    {r.basis === "fact" ? "حقيقة من سجلك" : "تقدير وليس يقيناً"}
-                  </span>
-                </p>
-                <p className="mt-1 leading-7">{r.message}</p>
-                {r.evidence.length > 0 && (
-                  <p className="mt-1 text-caption text-ink-muted" dir="auto">
-                    {r.evidence.join(" · ")}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       <UncertaintyList run={run} />
 
       <section aria-labelledby="gaps-title" className="space-y-3">

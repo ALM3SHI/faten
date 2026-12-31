@@ -213,11 +213,8 @@ export const CHAT_SERVER_MUTATING_TOOLS = new Set([
   "update_profile",
   "update_learning_preferences",
   "add_course",
-  "create_study_plan",
   "complete_task",
   "modify_study_session",
-  "generate_semester_master_plan",
-  "update_course_grade",
   "add_semester_gpa",
 ]);
 
@@ -337,10 +334,11 @@ export function applyWorkspaceToStores(
  * Hydrate stores from GET /api/workspace with sync paused.
  * Returns true on success, false when the caller should fall back to Firestore.
  */
-export async function hydrateWorkspaceFromApi(): Promise<boolean> {
+export async function hydrateWorkspaceFromApi(beforeApply?: () => void): Promise<boolean> {
   setStoreSyncEnabled(false);
   try {
     const data = await fetchWorkspace();
+    beforeApply?.();
     applyWorkspaceToStores(data);
     return true;
   } catch (err) {

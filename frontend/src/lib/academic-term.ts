@@ -19,6 +19,8 @@ export interface TermWindow {
   start: Date;
   /** Last teaching day, inclusive (day before final exams). */
   lastTeachingDay: Date;
+  /** The last day of its final exams. */
+  end: Date;
   holidays: CalendarEvent[];
 }
 
@@ -42,18 +44,19 @@ export function getTermWindows(): TermWindow[] {
       term: t.term,
       start: parseISODate(startEv.start),
       lastTeachingDay: addDays(parseISODate(finals.start), -1),
+      end: eventEnd(finals),
       holidays: t.events.filter((e) => e.type === "holiday"),
     });
   }
   return out;
 }
 
-/** The term in progress on `on`, else the next one, else the last one. */
+/** The term in progress on `on`, its final exams with it, else the next one, else the last one. */
 export function getCurrentTerm(on: Date = new Date()): TermWindow | null {
   const terms = getTermWindows();
   const day = startOfDay(on);
   return (
-    terms.find((t) => day >= t.start && day <= t.lastTeachingDay) ??
+    terms.find((t) => day >= t.start && day <= t.end) ??
     terms.find((t) => day < t.start) ??
     terms[terms.length - 1] ??
     null

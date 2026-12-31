@@ -45,29 +45,29 @@ describe("resolvePlanHours", () => {
 describe("maxAchievableGpa", () => {
   it("assumes A+ in every remaining hour and rounds down", () => {
     // (2.0×100 + 32×4) / 132 = 2.4848…
-    expect(maxAchievableGpa({ currentGpa: 2, earnedHours: 100, planHours: 132 })).toBe(2.48);
+    expect(maxAchievableGpa({ currentGpa: 2, gradedHours: 100, remainingHours: 32 })).toBe(2.48);
   });
   it("is 4.00 for new students or unknown plans", () => {
-    expect(maxAchievableGpa({ currentGpa: 0, earnedHours: 0, planHours: 132 })).toBe(4);
-    expect(maxAchievableGpa({ currentGpa: 2.5, earnedHours: 60, planHours: null })).toBe(4);
+    expect(maxAchievableGpa({ currentGpa: 0, gradedHours: 0, remainingHours: 132 })).toBe(4);
+    expect(maxAchievableGpa({ currentGpa: 2.5, gradedHours: 60, remainingHours: null })).toBe(4);
   });
   it("is the current GPA once the plan is complete", () => {
-    expect(maxAchievableGpa({ currentGpa: 3.1, earnedHours: 132, planHours: 132 })).toBe(3.1);
+    expect(maxAchievableGpa({ currentGpa: 3.1, gradedHours: 132, remainingHours: 0 })).toBe(3.1);
   });
 });
 
 describe("requiredToGraduate", () => {
-  const base = { planHours: 132, projectedHours: 100, projectedPoints: 300 }; // 3.00 so far
+  const base = { gradedHours: 100, points: 300, remainingHours: 32 }; // 3.00 so far
   it("reports missing target / plan", () => {
     expect(requiredToGraduate({ ...base, targetGpa: 0 }).status).toBe("no_target");
-    expect(requiredToGraduate({ ...base, targetGpa: 3.5, planHours: null }).status).toBe("no_plan");
+    expect(requiredToGraduate({ ...base, targetGpa: 3.5, remainingHours: null }).status).toBe("no_plan");
   });
-  it("computes the GPA needed over the remaining hours", () => {
+  it("computes the GPA needed over the remaining hours, rounded up so that reaching it is enough", () => {
     const r = requiredToGraduate({ ...base, targetGpa: 3.2 });
     // (3.2×132 − 300) / 32 = 3.825
     expect(r.raw).toBeCloseTo(3.825);
+    expect(r.value).toBe(3.83);
     expect(r.status).toBe("stretch");
-    expect(r.remainingHours).toBe(32);
     expect(requiredToGraduate({ ...base, targetGpa: 3.1 }).status).toBe("feasible");
   });
   it("flags impossible targets and clamps the display value", () => {
@@ -75,8 +75,19 @@ describe("requiredToGraduate", () => {
     expect(r.status).toBe("impossible");
     expect(r.value).toBe(4);
   });
-  it("handles achieved and complete plans", () => {
-    expect(requiredToGraduate({ ...base, targetGpa: 2.5 }).status).toBe("achieved");
-    expect(requiredToGraduate({ targetGpa: 3.5, planHours: 132, projectedHours: 132, projectedPoints: 396 }).status).toBe("complete");
+  it("counts failed hours: they are in the average though not in the plan", () => {
+    // 2.00 over 50 graded hours, 41 of them passed, 91 to go
+    const r = requiredToGraduate({ targetGpa: 3, gradedHours: 50, points: 100, remainingHours: 91 });
+    expect(r.raw).toBeCloseTo((3 * 141 - 100) / 91);
+  });
+  it("past the target, says what keeps it", () => {
+    const r = requiredToGraduate({ targetGpa: 3.75, gradedHours: 41, points: 3.9 * 41, remainingHours: 91 });
+    expect(r.status).toBe("achieved");
+    expect(r.value).toBe(3.69);
+  });
+  it("handles complete plans", () => {
+    const over = { gradedHours: 132, points: 396, remainingHours: 0 };
+    expect(requiredToGraduate({ targetGpa: 3.5, ...over }).status).toBe("complete");
+    expect(requiredToGraduate({ targetGpa: 3, ...over }).status).toBe("achieved");
   });
 });

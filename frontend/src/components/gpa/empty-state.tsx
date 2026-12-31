@@ -9,11 +9,11 @@ export function EmptyTranscriptState() {
     <EmptyState
       mood="think"
       title="ما عندنا سجلك للحين"
-      text="ارفع سجلك الأكاديمي (PDF) من معالج الإعداد لاستيراد المواد المكتملة والمسجّلة تلقائياً، ثم ابدأ المحاكاة هنا."
+      text="ملف PDF من البوابة، ونحسب منه معدلك وساعاتك، وتجرّب هنا درجات فصلك."
       className="bg-surface py-12"
       action={
-        <Link href="/profile" className={buttonClass({ variant: "primary" })}>
-          ارفع بياناتك
+        <Link href="/transcript" className={buttonClass({ variant: "primary" })}>
+          ارفع سجلك
         </Link>
       }
     />

@@ -1,10 +1,10 @@
-﻿"use client";
+"use client";
 
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Upload, FileText, CheckCircle2, AlertCircle, BarChart3, ArrowLeft, Sparkles, Loader2 } from "lucide-react";
+import { CheckCircle2, AlertCircle, BarChart3, ArrowLeft, Sparkles, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -16,9 +16,13 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { saveRecord } from "@/lib/record";
 import { safeNextPath } from "@/lib/routes";
 import { count as countNoun, formatDay } from "@/lib/format-date";
-import { FennecFigure } from "@/components/fennec/figure";
+import Link from "next/link";
+import { Button as DsButton } from "@/components/ds/button";
+import { FileDrop } from "@/components/ds/field";
 import { PAGE } from "@/components/ds/page";
+import dynamic from "next/dynamic";
 import { Stage } from "@/components/look/stage";
+import { gradePoints } from "@/lib/grade-scale";
 import { cn } from "@/lib/utils";
 
 // What the UI works with: the parsed transcript + optional AI analysis
@@ -49,8 +53,22 @@ function byTerm<C extends { semester?: string }>(courses: C[]): { term: string; 
   return [...terms].map(([term, list]) => ({ term, courses: list })).reverse();
 }
 
+const DeskCanvas = dynamic(() => import("@/components/fennec/desk-canvas"), { ssr: false });
+
+/** A term's own GPA, from the grades that count; null when none does. */
+function termGpa(courses: { grade?: string | null; creditHours?: number | null }[]): number | null {
+  let hours = 0;
+  let points = 0;
+  for (const c of courses) {
+    const p = gradePoints(c.grade);
+    if (p === null || !c.creditHours) continue;
+    hours += c.creditHours;
+    points += p * c.creditHours;
+  }
+  return hours ? points / hours : null;
+}
+
 export default function TranscriptParserPage() {
-  const [file, setFile] = useState<File | null>(null);
   const [isParsing, setIsParsing] = useState(false);
   const [parsedData, setParsedData] = useState<UIState>(null);
   const router = useRouter();
@@ -58,23 +76,15 @@ export default function TranscriptParserPage() {
   const [replacing, setReplacing] = useState(false);
   const record = useTranscriptStore();
   const saved = useMemo<RecordView | null>(
-    () => (record.completedCourses.length > 0 ? { ...record, registeredCourses: record.currentCourses } : null),
+    () => (record.completedCourses.length + record.currentCourses.length > 0 ? { ...record, registeredCourses: record.currentCourses } : null),
     [record],
   );
   // A file just parsed wins; otherwise the record already in the account.
   const shown: UIState = parsedData ?? (replacing ? null : saved);
   const isSaved = !!shown && !("error" in shown) && !shown.fresh;
 
-  const pickFile = (picked: File | undefined) => {
-    if (picked) setFile(picked);
-  };
   const startOver = () => {
     setParsedData(null);
-    setFile(null);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    pickFile(e.target.files?.[0]);
   };
 
   const analyze = async (view: Exclude<UIState, { error: string } | null>) => {
@@ -136,9 +146,7 @@ export default function TranscriptParserPage() {
     }
   };
 
-  const parseTranscript = async () => {
-    if (!file) return;
-
+  const parseTranscript = async (file: File) => {
     setIsParsing(true);
     try {
       // Step 1 — Local parse via pdfjs. Deterministic, fast, accurate.
@@ -178,45 +186,28 @@ export default function TranscriptParserPage() {
             text={
               isSaved
                 ? `سجلك محفوظ في حسابك${record.lastUpdated ? `، آخر تحديث ${formatDay(record.lastUpdated)}` : ""}.`
-                : "ارفع سجلك من البوابة الأكاديمية (PDF)، ونستخرج منه موادك ودرجاتك."
+                : "ارفع سجلك من البوابة الأكاديمية، وأعرف منه موادك ومعدلك وكم باقي لك."
             }
           />
         </div>
 
         {!shown && !isParsing ? (
-          <Card data-fennec="upload-record" className="border border-line bg-surface shadow-card border-dashed rounded-card p-12 text-center flex flex-col items-center gap-6 group hover:border-info-line transition-all cursor-pointer relative overflow-hidden" onClick={() => document.getElementById('file-upload')?.click()}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files?.[0]); }}
-          >
-            <div className="w-24 h-24 rounded-card bg-info-soft flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Upload className="w-10 h-10 text-info-ink" />
+          <div data-fennec="upload-record" className="space-y-4">
+            <FileDrop title="ارفع سجلك الأكاديمي (PDF)" hint="الملف ينقرأ على جهازك، وتراجعه قبل ما ينحفظ" accept="application/pdf,.pdf" onFile={(f) => void parseTranscript(f)} className="py-12" />
+            {saved ? (
+              <DsButton variant="quiet" onClick={() => setReplacing(false)}>رجوع لسجلي المحفوظ</DsButton>
+            ) : (
+              <p className="px-1 text-small text-ink-muted">أول فصل لك؟ ما تحتاجه الحين. <Link href="/schedule" prefetch={false} className="font-semibold text-info-ink underline underline-offset-4">أضف جدولك</Link> ويكفي.</p>
+            )}
+          </div>
+        ) : isParsing ? (
+          <div role="status" className="flex flex-col items-center gap-4 rounded-card border border-line bg-surface px-6 py-10 text-center shadow-card">
+            <div className="h-36">
+              <DeskCanvas tool="leaf" done={0} size={132} />
             </div>
             <div>
-              <h2 className="text-heading font-bold mb-2">ارفع سجلك الأكاديمي (PDF)</h2>
-              <p className="text-ink-muted max-w-sm mx-auto">
-                اسحبه هنا أو اضغط لاختياره من جهازك.
-              </p>
-            </div>
-            <input type="file" id="file-upload" className="hidden" accept=".pdf" onChange={handleFileChange} />
-            {file && (
-              <div className="flex items-center gap-2 px-4 py-2 rounded-control bg-surface-sunken border border-line animate-in zoom-in-95">
-                <FileText className="w-4 h-4 text-info-ink" />
-                <span className="text-small font-medium">{file.name}</span>
-                <Button onClick={(e) => { e.stopPropagation(); void parseTranscript(); }} className="mr-4 rounded-control bg-brand hover:bg-brand-hover">اقرأ السجل</Button>
-              </div>
-            )}
-            {saved && (
-              <Button variant="outline" onClick={(e) => { e.stopPropagation(); setFile(null); setReplacing(false); }} className="rounded-control">
-                رجوع لسجلي المحفوظ
-              </Button>
-            )}
-          </Card>
-        ) : isParsing ? (
-          <div className="border border-line bg-surface shadow-card rounded-card p-20 text-center flex flex-col items-center gap-8">
-            <FennecFigure mood="think" />
-            <div className="space-y-2">
-              <h2 className="text-heading font-bold">نقرأ سجلك…</h2>
-              <p className="text-ink-muted">نطلّع موادك وتقديراتك ومعدلك. لحظات.</p>
+              <h2 className="text-heading font-bold">أقرأ سجلك…</h2>
+              <p className="mt-1 text-body text-ink-muted">موادك وتقديراتك ومعدلك. لحظات.</p>
             </div>
           </div>
         ) : (
@@ -237,24 +228,19 @@ export default function TranscriptParserPage() {
             {shown && !("error" in shown) && (
               <>
                 <RecordStatusNote assessment={assessRecord(shown)} />
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                  <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-                    <div className="text-small text-ink-muted">المعدل التراكمي</div>
-                    <div className="nums text-title font-extrabold text-ink">{shown.gpa?.toFixed(2) || "0.00"}</div>
-                  </div>
-                  <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-                    <div className="text-small text-ink-muted">الساعات المكتسبة</div>
-                    <div className="nums text-title font-extrabold text-ink">{shown.earnedHours ?? "0"}</div>
-                  </div>
-                  <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-                    <div className="text-small text-ink-muted">{isSaved ? "مواد هذا الفصل" : "الساعات المعتمدة (المسجلة)"}</div>
-                    <div className="nums text-title font-extrabold text-ink">{isSaved ? shown.registeredCourses.length : (shown.attemptedHours ?? "---")}</div>
-                  </div>
-                  <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-                    <div className="text-small text-ink-muted">عدد المواد</div>
-                    <div className="nums text-title font-extrabold text-ink">{shown.completedCourses?.length || 0}</div>
-                  </div>
-                </div>
+                <dl className="grid grid-cols-2 rounded-card border border-line bg-surface shadow-card md:grid-cols-4">
+                  {[
+                    ["المعدل التراكمي", shown.gpa?.toFixed(2) || "0.00"],
+                    ["الساعات المكتسبة", shown.earnedHours ?? "0"],
+                    [isSaved ? "مواد هذا الفصل" : "الساعات المعتمدة (المسجلة)", isSaved ? shown.registeredCourses.length : (shown.attemptedHours ?? "---")],
+                    ["مواد خلّصتها", shown.completedCourses?.length || 0],
+                  ].map(([label, value], i) => (
+                    <div key={String(label)} className={cn("flex flex-col-reverse px-5 py-4", i % 2 === 1 && "border-s border-line", i > 1 && "border-t border-line md:border-t-0", i === 2 && "md:border-s")}>
+                      <dt className="text-small text-ink-muted">{label}</dt>
+                      <dd className="nums text-title font-extrabold">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
 
                 <div className={cn("grid gap-4", shown.analysis && "md:grid-cols-2")}>
                   <Card className="rounded-card border border-info-line bg-info-soft p-5 shadow-none sm:p-6">
@@ -298,7 +284,7 @@ export default function TranscriptParserPage() {
                       </div>
                     ) : !shown.analysis ? (
                       <div className="space-y-3">
-                        <p className="text-small text-ink-muted leading-relaxed">نحلّل سجلك المحفوظ ونطلع لك نقاط قوتك وما يحتاج تركيز، بدون ما ترفعه مرة ثانية.</p>
+                        <p className="text-small text-ink-muted leading-relaxed">أطلّع لك نقاط قوتك واللي يحتاج تركيز، من سجلك المحفوظ.</p>
                         <Button onClick={() => void analyze(shown)} className="rounded-control bg-brand hover:bg-brand-hover">حلّل سجلي</Button>
                       </div>
                     ) : (
@@ -381,7 +367,10 @@ export default function TranscriptParserPage() {
                         <section key={term} aria-label={term}>
                           <h4 className="mb-3 flex items-baseline justify-between gap-3">
                             <span className="font-bold">{term}</span>
-                            <span className="text-caption text-ink-muted">{countNoun(courses.length, "مادة", "مواد", "مادتان")}</span>
+                            <span className="text-small text-ink-muted">
+                              {countNoun(courses.length, "مادة", "مواد", "مادتين")}
+                              {termGpa(courses) !== null && <>، معدل الفصل <b className="nums text-ink">{termGpa(courses)!.toFixed(2)}</b></>}
+                            </span>
                           </h4>
                           <ul className="divide-y divide-line rounded-card border border-line">
                             {/* A retaken course appears once per attempt (same code, other

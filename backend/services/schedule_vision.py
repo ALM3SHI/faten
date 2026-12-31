@@ -9,7 +9,8 @@ hidden bidi controls, merged cells, hamza inconsistencies), so
 no amount of regex/coordinate gymnastics extracts every course.
 
 This module flips the strategy:
-  • Hand the raw PDF bytes to Gemini multimodal (v1beta).
+  • Hand the raw PDF bytes, or a photo / screenshot of the table,
+    to Gemini multimodal (v1beta).
   • The model "sees" the visual table — exactly what a human
     would when they open the PDF — and emits structured JSON.
 
@@ -18,7 +19,7 @@ The chat agent (NVIDIA NIM) and the transcript Geometric parser
 schedule's complex Arabic table.
 
 Failure modes raise typed exceptions so the router maps cleanly:
-    ScheduleVisionReadError → 400 (file is corrupt / not a PDF)
+    ScheduleVisionReadError → 400 (file is corrupt / not a PDF or a photo)
     ScheduleVisionAIError   → 502 (Gemini failure or bad JSON)
 """
 
@@ -72,6 +73,9 @@ Strict formatting rules — output is rejected unless these hold:
   • Skip headers, prayer breaks ("صلاة"), recess rows ("استراحة"),
     and any cell that is not an actual class meeting.
   • Do NOT invent classes that aren't visible in the document.
+  • A photo may be tilted, cropped or blurred: skip a class whose day or
+    start time you cannot read, rather than guess it. If the picture is not
+    a weekly timetable at all, return {"schedule": []}.
 
 You may also include optional `room` and `building` fields per slot if
 they're clearly visible. Omit them otherwise.
@@ -121,7 +125,7 @@ TYPE_ALIASES = {
 
 # ── Typed exceptions (router maps these to HTTP codes) ──────────────────
 class ScheduleVisionReadError(Exception):
-    """File is unreadable / not a PDF."""
+    """File is unreadable / neither a PDF nor a photo."""
 
 
 class ScheduleVisionAIError(Exception):
@@ -129,35 +133,35 @@ class ScheduleVisionAIError(Exception):
 
 
 # ── Public entrypoint ──────────────────────────────────────────────────
-async def analyze_schedule_vision(pdf_bytes: bytes) -> Dict[str, Any]:
+async def analyze_schedule_vision(data: bytes) -> Dict[str, Any]:
     """
-    Send a schedule PDF (raw bytes) to Gemini multimodal and return:
+    Send a schedule PDF or photo (raw bytes) to Gemini multimodal and return:
         { "schedule": [ {course_code, course_name, day, start_time, end_time, type, ...}, ... ] }
 
     Raises:
-        ScheduleVisionReadError — corrupt / non-PDF / oversized
+        ScheduleVisionReadError — corrupt / not a PDF or photo / oversized
         ScheduleVisionAIError   — downstream LLM failure / non-JSON
     """
-    _validate_pdf_bytes(pdf_bytes)
+    mime_type = validated_type(data)
 
     logger.info(
-        "Sending schedule to Gemini Vision: %d bytes, max_output_tokens=%d",
-        len(pdf_bytes), GEMINI_MAX_OUTPUT_TOKENS,
+        "Sending schedule to Gemini Vision: %s, %d bytes, max_output_tokens=%d",
+        mime_type, len(data), GEMINI_MAX_OUTPUT_TOKENS,
     )
 
     async def read(model: str | None) -> Any:
         return await call_gemini(
             system_prompt=SYSTEM_PROMPT,
             user_content=(
-                "Analyze the attached UQU schedule PDF and return the JSON "
+                "Analyze the attached UQU schedule and return the JSON "
                 "object described in the system instructions. Include EVERY "
                 "visible class meeting. Day strings MUST be the canonical "
                 "Arabic forms listed in the rules above."
             ),
             temperature=0.1,
             response_mime_type="application/json",
-            file_data=pdf_bytes,
-            mime_type="application/pdf",
+            file_data=data,
+            mime_type=mime_type,
             max_output_tokens=GEMINI_MAX_OUTPUT_TOKENS,
             timeout_seconds=GEMINI_TIMEOUT_SECONDS,
             model=model,
@@ -196,17 +200,30 @@ async def analyze_schedule_vision(pdf_bytes: bytes) -> Dict[str, Any]:
 
 
 # ── Internal helpers ──────────────────────────────────────────────────
-def _validate_pdf_bytes(data: bytes) -> None:
+def _sniff(data: bytes) -> str | None:
+    """What the file really is, by its first bytes: its name and the type the browser claims prove nothing."""
+    if data.lstrip()[:5] == b"%PDF-":
+        return "application/pdf"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def validated_type(data: bytes) -> str:
     if not data:
         raise ScheduleVisionReadError("الملف المرفوع فارغ.")
     if len(data) > MAX_PDF_BYTES:
         raise ScheduleVisionReadError(
             f"حجم الملف يتجاوز الحد الأقصى {MAX_PDF_BYTES // (1024 * 1024)} ميجابايت."
         )
-    if not data.lstrip().startswith(b"%PDF-"):
-        raise ScheduleVisionReadError(
-            "الملف ليس بصيغة PDF صالحة. الرجاء رفع جدول محاضرات من بوابة الجامعة."
-        )
+    mime_type = _sniff(data)
+    if mime_type is None:
+        raise ScheduleVisionReadError("ما قدرنا نفتح الملف. ارفع جدولك PDF أو صورة (JPG أو PNG أو WebP).")
+    return mime_type
 
 
 _TIME_RE = re.compile(r"^([0-1]?\d|2[0-3]):([0-5]\d)$")

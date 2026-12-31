@@ -175,11 +175,13 @@ def classify_intent_heuristic(messages: list) -> dict:
     if msg_cleaned in greeting_exact_matches:
         return {"intent": "GREETING", "source": "heuristic"}
 
-    nav_verbs = [
-        "افتح", "فتح", "خذني", "وديني", "روح", "انتقل", 
-        "شغل", "ابدأ", "وريني", "اعرض", "show", "open", "go to"
-    ]
-    has_nav_verb = any(v in msg_cleaned for v in nav_verbs)
+    # Whole words: «فتح» is inside «يفتح باب التسجيل», which is a question.
+    nav_verbs = {
+        "افتح", "افتحي", "خذني", "وديني", "ودني", "روح", "انتقل",
+        "شغل", "ابدأ", "وريني", "اعرض", "show", "open"
+    }
+    words = msg_cleaned.split()
+    has_nav_verb = len(words) <= 5 and (bool(nav_verbs & set(words[:2])) or "go to" in msg_cleaned)
     if has_nav_verb:
         # The four spaces first, so «افتح معدّلي» doesn't fall through to a
         # generic keyword of a detail page.
@@ -214,14 +216,7 @@ def classify_intent_heuristic(messages: list) -> dict:
                 "needs_tools": False,
                 "direct": True
             }
-        else:
-            return {
-                "intent": "NAVIGATION",
-                "source": "heuristic_ambiguous",
-                "required_blocks": [],
-                "needs_tools": False,
-                "direct": False
-            }
+        # A verb and no page we know: not ours to guess, the model has its tools.
 
 
     general_qa_patterns = [

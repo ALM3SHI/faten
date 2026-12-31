@@ -10,11 +10,15 @@
  */
 
 import { AR_WEEKDAYS } from "@/lib/academic-term";
+import { teachesOn } from "@/lib/teaching-days";
 import { courseKey, courseOfExam, type Course } from "@/lib/courses";
 import { buildStudyPlan, dayKey, daysBetween, parseDay, whenLabel, type Exam, type ExamStudyPlan, type StudySession } from "@/lib/exams";
 import { reviewKey } from "@/lib/review-key";
 import { parseTimeToMinutes } from "@/lib/schedule-grid";
-import { isDatedEvent, type PlanTask } from "@/store/planStore";
+import { DAY_END, DAY_START, type Span } from "@/lib/gaps";
+import { movedKeys } from "@/lib/agenda";
+import { prayerSpans } from "@/lib/prayer-times";
+import { doneKey, isDatedEvent, weekOf, type PlanTask } from "@/store/planStore";
 import type { ScheduleSlot } from "@/store/scheduleStore";
 
 export interface Review {
@@ -25,8 +29,10 @@ export interface Review {
   code: string;
   name: string;
   minutes: number;
-  /** Minutes after midnight. */
+  /** Minutes after midnight: the hour the student gave it, else one that suits it. */
   start: number;
+  /** The student gave it that hour, and it is not over without it. */
+  placed: boolean;
   done: boolean;
   finalReview: boolean;
   /** The same shape as a weekly session, so every list shows it the same way. */
@@ -63,12 +69,8 @@ export interface StudyPlanInput {
   oldTicks?: Record<string, true>;
 }
 
-const DAY_START = 7 * 60;
-const DAY_END = 23 * 60 + 30;
 const GAP = 10;
 const PEAK_START: Record<string, number> = { morning: 9 * 60, afternoon: 16 * 60, night: 20 * 60 };
-
-type Span = [start: number, end: number];
 
 /** The first free time of this length from `from` on, then earlier in the day (not before `earliest`); a shorter gap when none is long enough. */
 export function freeStart(minutes: number, busy: Span[], from: number, earliest = DAY_START): number | null {
@@ -115,14 +117,25 @@ export function buildStudyPlanView(input: StudyPlanInput): StudyPlanView {
   const reviews = new Map<string, Review[]>();
   for (const [date, sessions] of byDate) {
     const busy = busyOn(date, input);
+    // an hour given to it that is over without it is no longer its hour: it is open again
+    const given = (s: StudySession) => {
+      const start = parseTimeToMinutes(exams.find((e) => e.id === s.examId)?.placed?.[date] ?? "");
+      return start !== null && (s.done || date !== today || start + s.minutes > (input.nowMin ?? 0)) ? start : null;
+    };
+    for (const s of sessions) {
+      const start = given(s);
+      if (start !== null) busy.push([start, start + s.minutes]);
+    }
     reviews.set(
       date,
       sessions.map((s) => {
         const exam = exams.find((e) => e.id === s.examId)!;
+        const placed = given(s);
+        if (placed !== null) return toReview(s, placed, true, exam, courseOf.get(s.examId) ?? null);
         const now = date === today && !s.done ? Math.ceil((input.nowMin ?? 0) / 15) * 15 : 0;
         const start = freeStart(s.minutes, busy, from, Math.max(DAY_START, now)) ?? freeStart(s.minutes, busy, from) ?? from;
         busy.push([start, start + s.minutes]);
-        return toReview(s, start, exam, courseOf.get(s.examId) ?? null);
+        return toReview(s, start, false, exam, courseOf.get(s.examId) ?? null);
       }),
     );
   }
@@ -145,20 +158,24 @@ function busyOn(date: string, { schedule, tasks, exams }: StudyPlanInput): Span[
     const start = parseTimeToMinutes(from ?? "");
     if (start !== null) spans.push([start, start + minutes]);
   };
-  for (const s of schedule) {
+  for (const s of teachesOn(parseDay(date)) ? schedule : []) {
     if (String(s.day ?? "").trim() !== weekday) continue;
     const start = parseTimeToMinutes(s.start_time ?? "");
     const end = parseTimeToMinutes(s.end_time ?? "");
     if (start !== null) spans.push([start, end ?? start + 50]);
   }
-  for (const t of tasks) if (isDatedEvent(t) ? t.targetDate === date : (t.suggestedDay ?? "").trim() === weekday) push(t.suggestedTime, t.durationMinutes || 0);
+  const moved = movedKeys(tasks);
+  const week = weekOf(parseDay(date));
+  for (const t of tasks) if (isDatedEvent(t) ? t.targetDate === date : (t.suggestedDay ?? "").trim() === weekday && !moved.has(doneKey(t, week))) push(t.suggestedTime, t.durationMinutes || 0);
   for (const e of exams) if (!e.done && e.date === date) push(e.time, e.duration_minutes);
+  // the minutes kept for a prayer already have the way back in them
+  for (const p of prayerSpans(parseDay(date))) spans.push([p.start, p.end - GAP]);
   return spans;
 }
 
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
-function toReview(s: StudySession, start: number, exam: Exam, course: Course | null): Review {
+function toReview(s: StudySession, start: number, placed: boolean, exam: Exam, course: Course | null): Review {
   const code = exam.course_code ?? course?.code ?? "";
   const name = course?.name ?? exam.subject;
   const days = daysBetween(s.date, exam.date);
@@ -170,6 +187,7 @@ function toReview(s: StudySession, start: number, exam: Exam, course: Course | n
     name,
     minutes: s.minutes,
     start,
+    placed,
     done: s.done,
     finalReview: s.finalReview,
     task: {

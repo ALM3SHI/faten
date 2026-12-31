@@ -63,7 +63,8 @@ class CurrentCourseItem(BaseModel):
 class AnalyticsRequest(BaseModel):
     current_gpa: float = Field(ge=0.0, le=4.0)
     target_gpa: float = Field(ge=0.0, le=4.0)
-    earned_hours: int = Field(ge=0)
+    earned_hours: int = Field(ge=0, description="Hours passed")
+    plan_hours: int | None = Field(default=None, ge=0, description="The whole plan; without it a target cannot be judged")
     completed_courses: list[CourseItem] = Field(default_factory=list)
     current_courses: list[CurrentCourseItem] = Field(default_factory=list)
 
@@ -74,10 +75,10 @@ class AnalyticsRequest(BaseModel):
 
 
 class TargetAnalysis(BaseModel):
-    required: float = Field(description="GPA needed in the next `next_hours` to hit the target")
-    status: Literal["achieved", "feasible", "stretch", "impossible", "no_target"]
+    required: float = Field(description="Average needed over `remaining_hours`; once there, the average that keeps the target")
+    status: Literal["achieved", "feasible", "stretch", "impossible", "complete", "no_plan", "no_target"]
     message: str = Field(description="Arabic narrative for the dashboard callout")
-    next_hours: int = 15
+    remaining_hours: int = Field(default=0, description="Plan hours not passed yet")
 
 
 class ChartPoint(BaseModel):

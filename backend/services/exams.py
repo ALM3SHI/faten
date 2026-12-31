@@ -22,10 +22,14 @@ frontend/src/lib/exams.ts.
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import re
 from typing import Any, Iterable
 
+from schemas.tutor import course_key
 from services.student_tools import today_riyadh
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_DURATION = 120
 EXAM_TYPES = ("final", "midterm", "quiz", "exam", "assignment")
@@ -107,6 +111,18 @@ def upcoming(exams: Iterable[dict], today: dt.date | None = None) -> list[dict]:
     """Not done, today or later — soonest first."""
     t = (today or today_riyadh()).isoformat()
     return sorted((e for e in exams if not e["done"] and e["date"] >= t), key=_sort_key)
+
+
+def next_by_course(user_ref, today: dt.date) -> dict[str, str]:
+    """The day of each course's next exam, by its course_key."""
+    out: dict[str, str] = {}
+    try:
+        for e in upcoming(load_exams(user_ref), today):
+            out.setdefault(course_key(e["course_code"]), e["date"])
+    except Exception:  # reviews never wait on the exams page
+        logger.warning("[exams] unreadable", exc_info=True)
+    out.pop("", None)
+    return out
 
 
 def _minutes(t: str) -> int:

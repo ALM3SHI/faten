@@ -197,8 +197,38 @@ interface PlanState {
   updateTask: (oldKey: string, updatedTask: PlanTask) => void;
   /** Remove a task and its completion entry. */
   removeTask: (key: string) => void;
+  /** The week the student had before the one they took from a proposal; null once there is no way back to it. */
+  undo: WeekUndo | null;
+  /** Put a proposed week in place of the weekly sessions. Dated items stay. `from`: which proposal it was. */
+  adoptWeek: (week: StudyPlan, from: string) => void;
+  /** Back to the week before `adoptWeek`. False when the week was changed since: that would lose the change. */
+  undoWeek: () => boolean;
   clearPlan: () => void;
   clearError: () => void;
+}
+
+interface WeekUndo {
+  from: string;
+  /** The week as it was taken (weekKeys): while it is still that, it can go back. */
+  taken: string;
+  before: Pick<PlanState, "plan" | "model" | "generatedAt" | "completed">;
+}
+
+/** A plan's weekly sessions, as one string to compare weeks by. */
+export function weekKeys(plan: Pick<StudyPlan, "tasks"> | null): string {
+  return (plan?.tasks ?? []).filter((t) => !isDatedEvent(t)).map((t) => `${taskKey(t)}|${t.durationMinutes}|${t.title}`).sort().join("\n");
+}
+
+/** A new week in place of the current one: what the student registered by date stays, with its marks. */
+function replaceWeek(cur: Pick<PlanState, "plan" | "completed">, plan: StudyPlan): Pick<PlanState, "plan" | "completed"> {
+  const dated = (cur.plan?.tasks ?? []).filter(isDatedEvent);
+  const kept = new Set(dated.map(taskKey));
+  const week = weekOf(new Date());
+  return {
+    plan: { ...plan, tasks: [...plan.tasks.filter((t) => !isDatedEvent(t)), ...dated] },
+    // This week starts over with the new sessions; earlier weeks and the dated items keep their marks.
+    completed: recent(cur.completed.filter((k) => kept.has(k) || (weekIn(k) ?? week) < week)),
+  };
 }
 
 export const usePlanStore = create<PlanState>()(
@@ -211,6 +241,7 @@ export const usePlanStore = create<PlanState>()(
       isGenerating: false,
       error: null,
       completed: [],
+      undo: null,
 
       generatePlan: async (payload) => {
         // Guard rails — the page should pre-validate too, but bail out
@@ -218,7 +249,7 @@ export const usePlanStore = create<PlanState>()(
         if (!payload.courses || payload.courses.length === 0) {
           set({
             error:
-              "ما عندك مواد مسجّلة. ارفع سجلك من ملفك الشخصي أول.",
+              "ما عندك مواد مسجّلة. أضف جدولك أول.",
           });
           return;
         }
@@ -265,19 +296,11 @@ export const usePlanStore = create<PlanState>()(
             throw new Error("استجابة غير متوقعة من الخادم.");
           }
 
-          // Preserve manually registered dated events across regeneration —
-          // the AI replaces only its own review sessions, not user events.
-          const datedEvents = (cur.plan?.tasks ?? []).filter(isDatedEvent);
-          const preservedKeys = new Set(datedEvents.map(taskKey));
-          const mergedTasks = [...data.plan.tasks, ...datedEvents];
-
           set({
-            plan: { ...data.plan, tasks: mergedTasks },
+            ...replaceWeek(cur, data.plan),
             model: data.model,
             generatedAt: data.generatedAt,
-            // This week starts over with the new sessions; earlier weeks and
-            // the preserved dated events keep their marks.
-            completed: recent(cur.completed.filter((k) => preservedKeys.has(k) || (weekIn(k) ?? week) < week)),
+            undo: null,
             isGenerating: false,
           });
         } catch (err) {
@@ -349,8 +372,38 @@ export const usePlanStore = create<PlanState>()(
         });
       },
 
+      adoptWeek: (week, from) => {
+        const { plan, model, generatedAt, completed } = get();
+        const next = replaceWeek({ plan, completed }, week);
+        set({
+          ...next,
+          model: "agent",
+          generatedAt: new Date().toISOString(),
+          undo: { from, taken: weekKeys(next.plan), before: { plan, model, generatedAt, completed } },
+        });
+      },
+
+      undoWeek: () => {
+        const { undo, plan, completed } = get();
+        if (!undo || weekKeys(plan) !== undo.taken) return false;
+        // what was registered by date since then is not part of the week: it stays
+        const dated = (plan?.tasks ?? []).filter(isDatedEvent);
+        const datedKeys = new Set(dated.map(taskKey));
+        const had = undo.before.plan ?? { overview: "", tasks: [], dailySummary: [] };
+        set({
+          // an empty plan rather than none: only a plan reaches the account (lib/firebase/sync.ts)
+          plan: { ...had, tasks: [...had.tasks.filter((t) => !isDatedEvent(t)), ...dated] },
+          model: undo.before.model,
+          generatedAt: undo.before.generatedAt,
+          completed: [...undo.before.completed.filter((k) => !/\|\d{4}-\d{2}-\d{2}$/.test(k)), ...completed.filter((k) => datedKeys.has(k))],
+          undo: null,
+        });
+        return true;
+      },
+
       clearPlan: () =>
         set({
+          undo: null,
           ownerUid: null,
           plan: null,
           model: null,

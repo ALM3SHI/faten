@@ -316,21 +316,6 @@ export async function hydrateExams(uid: string): Promise<void> {
   ]);
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Welcome tour — users/{uid}/settings/tour, written once it is closed.
-// ─────────────────────────────────────────────────────────────────
-
-/** True when this account already finished or skipped the current tour. */
-export async function readTourDone(uid: string, version: number): Promise<boolean> {
-  const snap = await getDoc(doc(db, "users", uid, "settings", "tour"));
-  if (!snap.exists()) return false;
-  return Number((snap.data() as Record<string, unknown>).version ?? 0) >= version;
-}
-
-export async function markTourDone(uid: string, version: number): Promise<void> {
-  await setDoc(doc(db, "users", uid, "settings", "tour"), { version, doneAt: new Date().toISOString() });
-}
-
 /** Pull exams again (e.g. when the exams page opens after a chat). */
 export async function refreshExams(): Promise<void> {
   const uid = currentUid();
@@ -383,7 +368,7 @@ export async function hydrateStudyPacks(uid: string): Promise<void> {
 // PULL — hydrate every store from Firestore on login.
 // ─────────────────────────────────────────────────────────────────
 
-export async function hydrateUserWorkspace(uid: string): Promise<void> {
+export async function hydrateUserWorkspace(uid: string, beforeApply?: () => void): Promise<void> {
   // Sync is OFF during hydration; otherwise the subscribers below would
   // see setState() and immediately try to push the same data back.
   setStoreSyncEnabled(false);
@@ -397,6 +382,7 @@ export async function hydrateUserWorkspace(uid: string): Promise<void> {
         getDocs(collection(db, "users", uid, "chats")),
       ]);
     // Attendance is merged by hydrateAttendance() on every sign-in.
+    beforeApply?.();
 
     // ── Profile ──
     if (profileSnap.exists()) {

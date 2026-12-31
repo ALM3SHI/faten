@@ -1,0 +1,76 @@
+/* The building with six rooms (rooms.tsx). Every room's place is measured on
+   its picture, in hundredths of it: --l --t --w --h. */
+.building {
+  position: relative; container-type: inline-size; width: var(--wide); aspect-ratio: 2080 / 990;
+  --picture: url(/landing/campus/rooms.webp); --lit: radial-gradient(130% 120% at 50% 0, #fffaf0, #ffecc4 45%, #f8cd95); --glow: 0 0 2.6cqw rgb(255 214 140 / 0.7);
+  /* where فطن takes each thing; rooms.tsx finds him */
+  --fx: 104; --fy: 30;
+}
+:global([data-look="desert"]) .building { aspect-ratio: 1013 / 513; --picture: url(/landing/road/rooms.webp); --lit: radial-gradient(130% 120% at 50% 0, #fff8e6, #ffe7b0 45%, #f6c27e); --glow: 0 0 2.6cqw rgb(255 200 110 / 0.8); }
+.picture { position: absolute; inset: 0; background: var(--picture) 0 0 / 100% 100% no-repeat; }
+
+.roof { position: absolute; left: 1%; top: 0.4%; width: 26%; height: 0; }
+:global([data-look="desert"]) .roof { top: 3.5%; }
+.room { position: absolute; left: calc(var(--l) * 1%); top: calc(var(--t) * 1%); width: calc(var(--w) * 1%); height: calc(var(--h) * 1%); }
+.room[data-room="today"] { --l: 74.3; --t: 80.2; --w: 19; --h: 18.4; }
+.room[data-room="map"] { --l: 34.2; --t: 78.7; --w: 20.6; --h: 19.8; }
+.room[data-room="lesson"] { --l: 51.1; --t: 55.5; --w: 19; --h: 19.3; }
+.room[data-room="chat"] { --l: 10.5; --t: 54; --w: 20.7; --h: 19.7; }
+.room[data-room="week"] { --l: 27.9; --t: 30.8; --w: 19.1; --h: 19.5; }
+.room[data-room="record"] { --l: 5; --t: 5.6; --w: 21; --h: 20; }
+:global([data-look="desert"]) .room[data-room="today"] { --l: 76.2; --t: 86.2; --w: 19.4; --h: 12.6; }
+:global([data-look="desert"]) .room[data-room="map"] { --l: 36; --t: 81.4; --w: 20.2; --h: 17.2; }
+:global([data-look="desert"]) .room[data-room="lesson"] { --l: 52.8; --t: 63; --w: 18.9; --h: 12.4; }
+:global([data-look="desert"]) .room[data-room="chat"] { --l: 12; --t: 58; --w: 20.2; --h: 17.4; }
+:global([data-look="desert"]) .room[data-room="week"] { --l: 29; --t: 39.3; --w: 19.1; --h: 12.7; }
+:global([data-look="desert"]) .room[data-room="record"] { --l: 6.3; --t: 12; --w: 19.2; --h: 16.4; }
+
+/* the light falls on the room as it is drawn: its corners and shadows stay */
+.light { position: absolute; inset: 0; background: var(--lit); box-shadow: var(--glow); mix-blend-mode: hard-light; opacity: 0; transition: opacity 0.35s; }
+.tidy .light { opacity: 1; transition: opacity 0.45s calc(var(--i) * 0.42s + 0.95s); }
+
+/* A thing: over the building until its room has it. Its first place is given
+   from the building's corner, so the way there is worked out from the room's. */
+.thing {
+  position: absolute; left: 50%; top: 50%; border-radius: 10px; color: var(--ds-ink); text-decoration: none;
+  transform: translate(-50%, -50%) translate(calc((var(--x) - var(--l) - var(--w) / 2) * 1cqw), calc((var(--y) - (var(--t) + var(--h) / 2) / 2.05) * 1cqw)) rotate(var(--turn));
+  transition: transform 0.8s cubic-bezier(0.5, -0.2, 0.2, 1.12) calc(var(--i) * 0.05s);
+}
+.tidy .thing { transform: translate(-50%, -50%); }
+.face { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.75rem; border-radius: 10px; border: 1px solid var(--ds-line); background: var(--ds-surface); box-shadow: 0 8px 22px rgb(20 14 60 / 0.16); font-size: 0.8125rem; font-weight: 700; white-space: nowrap; transition: padding 0.4s, background-color 0.3s, box-shadow 0.3s; }
+.icon { width: 1rem; height: 1rem; flex: none; color: var(--ds-info-ink); }
+/* what it was called in the mess, then what the room is called */
+.said, .name { display: inline-block; overflow: hidden; vertical-align: bottom; transition: max-width 0.3s, opacity 0.3s, margin 0.3s; }
+.said { max-width: 11rem; }
+.name { font-family: var(--font-voice); max-width: 0; opacity: 0; margin-inline-start: -0.4rem; }
+.tidy .said { max-width: 0; opacity: 0; }
+.tidy .name { max-width: 6rem; opacity: 1; margin-inline-start: 0; }
+.tidy .said, .tidy .name, .tidy .face { transition-delay: calc(var(--i) * 0.42s + 0.9s); }
+.tidy .said { margin-inline-start: -0.4rem; }
+.tidy .face { padding: 0.3rem 0.6rem; box-shadow: 0 2px 6px rgb(20 14 60 / 0.2); }
+.tidy .thing:hover .face { background: var(--ds-brand); color: var(--ds-on-brand, #fff); }
+.tidy .thing:hover .icon { color: inherit; }
+
+@container (max-width: 520px) {
+  .face { padding: 0.35rem 0.5rem; font-size: 0.75rem; gap: 0.3rem; }
+  .icon { width: 0.875rem; height: 0.875rem; }
+  .tidy .face { padding: 0.15rem 0.35rem; }
+  .tidy .icon { display: none; }
+}
+@media (min-width: 1024px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+  .roof { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* to his paws, and from there into its room */
+  .tidy .thing { animation: given 1.15s calc(var(--i) * 0.42s) backwards; }
+  .building:not(.tidy) .face { animation: adrift 3.4s ease-in-out calc(var(--i) * -0.7s) infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thing, .light, .face { transition: none; }
+}
+@keyframes given {
+  0% { transform: translate(-50%, -50%) translate(calc((var(--x) - var(--l) - var(--w) / 2) * 1cqw), calc((var(--y) - (var(--t) + var(--h) / 2) / 2.05) * 1cqw)) rotate(var(--turn)); animation-timing-function: cubic-bezier(0.45, 0, 0.7, 0.6); }
+  44% { transform: translate(-50%, -50%) translate(calc((var(--fx) - var(--l) - var(--w) / 2) * 1cqw), calc((var(--fy) - (var(--t) + var(--h) / 2) / 2.05) * 1cqw)) rotate(0deg) scale(0.86); animation-timing-function: cubic-bezier(0.15, 0.6, 0.3, 1); }
+  100% { transform: translate(-50%, -50%); }
+}
+@keyframes adrift { from { transform: translateY(-5px); } to { transform: translateY(6px) rotate(2deg); } }

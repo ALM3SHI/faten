@@ -31,7 +31,7 @@ export function ExamCard({
 }) {
   const days = daysBetween(today, exam.date);
   const past = days < 0 || exam.done;
-  const facts = [EXAM_TYPE_LABELS[exam.exam_type], exam.time && formatClock(exam.time), exam.location].filter(Boolean).join("، ");
+  const facts = [EXAM_TYPE_LABELS[exam.exam_type], exam.time && formatClock(exam.time), exam.location].filter(Boolean).join("، ").replace(/-/g, "\u2011"); // a room code stays on one line
   return (
     <li className={cn("flex items-center gap-4 px-4 py-3.5 sm:px-5", past && "text-ink-muted")}>
       <div className="w-12 shrink-0 text-center" aria-label={`${weekdayAr(exam.date)} ${formatExamDate(exam.date)}`}>

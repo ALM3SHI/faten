@@ -1,87 +1,81 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { STUDENT, TINY_PDF, signIn } from "./helpers";
 
-// Phase 6 motion: every mark and number is real content first, motion second.
-// With reduced motion nothing may stay hidden; without it, the strokes draw.
+// Motion: everything that moves is real content first, motion second. With
+// reduced motion nothing may stay hidden.
 
-async function strokesState(page: Page) {
-  return page.evaluate(() =>
-    [...document.querySelectorAll("svg.sketch")].map((svg) => ({
-      state: svg.getAttribute("data-sketch"),
-      offsets: [...svg.querySelectorAll("path")].map((p) => getComputedStyle(p).strokeDashoffset),
-    })),
-  );
-}
-
-test("reduced motion: the landing page and its chalkboard are fully drawn and readable", async ({ page }) => {
+test("reduced motion: the landing page stands still and everything on it is readable", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("صار له فطن");
-
-  // the room stands still: no flicker, no gliding camera
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("فطن يرتّبها");
   expect(await page.evaluate(() => document.querySelector("main")!.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity && a.playState === "running").length)).toBe(0);
-
-  // every section heading is visible once scrolled to
   for (const h of await page.getByRole("heading", { level: 2 }).all()) {
     await h.scrollIntoViewIfNeeded();
-    await expect(h).toBeVisible();
-  }
-  const board = page.getByRole("region", { name: "سؤال، وجواب من اللائحة" });
-  await board.scrollIntoViewIfNeeded();
-  await expect(board.getByText("كم مرة أقدر أغيب قبل الحرمان؟")).toBeVisible();
-  await expect(board.getByText("15%")).toBeVisible();
-
-  // no stroke was ever hidden: JS left them alone, and every path is fully drawn
-  const strokes = await strokesState(page);
-  expect(strokes.length).toBeGreaterThan(2);
-  for (const s of strokes) {
-    expect(s.state).toBeNull();
-    for (const o of s.offsets) expect(parseFloat(o)).toBe(0);
+    await expect(h).toBeInViewport();
   }
 });
 
-test("the tablet is washed and written again for each hour of the day", async ({ page }) => {
+test("the landing page answers six questions, and each answer is a working screen", async ({ page }) => {
+  test.slow(); // six walks, one after the other
   await page.goto("/");
-  // the real app is on it from the start
-  await expect(page.getByRole("img", { name: /شاشة «اليوم»/ })).toBeVisible();
-
-  const day = page.getByRole("region", { name: "يومك مع فطن" });
+  const day = page.getByRole("region", { name: "وش يسوي لك فطن" });
   const hours = day.getByRole("article");
   await expect(hours).toHaveCount(6);
-  const screens = [/شاشة «اليوم»/, /شاشة الخريطة/, /شاشة الدرس/, /شاشة المحادثة/, /شاشة «وقتي»/, /شاشة «معدّلي»/];
-  for (const [i, name] of screens.entries()) {
-    await hours.nth(i).evaluate((e) => e.scrollIntoView({ block: "center" }));
-    await expect(hours.nth(i).getByRole("heading")).toBeInViewport();
-    await expect(hours.nth(i).getByRole("link")).toBeInViewport();
-    const screen = page.getByRole("img", { name });
-    await expect(screen).toHaveCSS("opacity", "1");
-    expect(await screen.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
-  }
+  // on a wide window the bar at the foot walks there; on a phone one scrolls
+  const bar = page.getByRole("navigation", { name: "أقسام الصفحة" });
+  const walks = await bar.isVisible();
+  const at = async (i: number) => {
+    if (walks) await bar.getByRole("button").nth(i).click();
+    else await hours.nth(i).evaluate((e) => e.scrollIntoView());
+    await expect(hours.nth(i).getByRole("heading")).toBeInViewport({ ratio: 1 });
+    return hours.nth(i);
+  };
+
+  const today = await at(0);
+  await expect(today.getByText("باقي لك مرتين")).toBeVisible();
+  await today.getByRole("button", { name: "غبت" }).click();
+  await expect(today.getByText("باقي لك مرة وحدة")).toBeVisible();
+
+  const map = await at(1);
+  await map.getByRole("button", { name: "المكتبة" }).click();
+  await expect(map.getByRole("status")).toContainText("32 متر");
+
+  const lesson = await at(2);
+  await lesson.getByRole("button", { name: "الخطوة التالية" }).click();
+  await expect(lesson.getByText(/نضيف 8/)).toBeVisible();
+
+  const chat = await at(3);
+  await chat.getByRole("button", { name: /المادة 14/ }).click();
+  await expect(chat.getByRole("region", { name: "نص المادة 14" })).toContainText("بدون عذر عن (15%)");
+
+  const week = await at(4);
+  await week.getByRole("button", { name: "فاتني يوم الإثنين" }).click();
+  await expect(week.getByRole("button", { name: /^الخميس: قواعد البيانات 45 دقيقة/ })).toBeVisible();
+
+  const record = await at(5);
+  await expect(record.getByText("3.64")).toBeVisible();
+  for (const course of ["قواعد البيانات", "قواعد البيانات", "الذكاء الاصطناعي", "شبكات الحاسب"]) await record.getByRole("button", { name: `ارفع تقدير ${course}` }).click();
+  await expect(record.getByText("وصلت هدفك")).toBeVisible();
+
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test("with motion, the chalk marks draw themselves when the board scrolls into view", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+test("the landing page: things find their rooms, links walk there, and the keyboard brings its part with it", async ({ page }) => {
   await page.goto("/");
-  const board = page.getByRole("region", { name: "سؤال، وجواب من اللائحة" });
-  // below the fold: waiting to be drawn
-  await expect.poll(async () => (await strokesState(page)).some((s) => s.state === "wait")).toBe(true);
-  await board.scrollIntoViewIfNeeded();
-  await expect
-    .poll(async () => {
-      const svgs = board.locator("svg.sketch");
-      // marks hidden at this width (the desktop-only arrow) never draw, and needn't
-      return svgs.evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).every((e) => e.getAttribute("data-sketch") === "draw"));
-    })
-    .toBe(true);
-  // and they finish fully drawn
-  await expect
-    .poll(async () =>
-      board
-        .locator("svg.sketch path")
-        .evaluateAll((ps) => ps.filter((p) => p.getClientRects().length > 0).every((p) => parseFloat(getComputedStyle(p).strokeDashoffset) === 0)),
-    )
-    .toBe(true);
+  // the student's things lie about until فطن has put each in its room; then a room is a way in
+  const rooms = page.getByRole("navigation", { name: "أقسام فطن" });
+  await expect(page.getByRole("button", { name: "بعثرها" })).toBeVisible({ timeout: 8000 });
+  await page.getByRole("button", { name: "بعثرها" }).click();
+  await page.getByRole("button", { name: "رتّبها" }).click();
+  await expect(rooms.getByRole("link")).toHaveCount(6);
+  await rooms.getByRole("link", { name: "اليوم" }).click();
+  await expect(page.getByRole("heading", { name: "وش عندي اليوم؟" })).toBeInViewport();
+  await page.getByRole("link", { name: "وين القاعة؟" }).click();
+  await expect(page.getByRole("heading", { name: "وين القاعة؟" })).toBeInViewport();
+  await page.getByRole("link", { name: "ذاكر محاضرة" }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("heading", { name: "ما فهمت المحاضرة" })).toBeInViewport();
 });
 
 test("the GPA counts up and lands on the exact value", async ({ page }) => {

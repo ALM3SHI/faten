@@ -31,6 +31,8 @@ export interface Exam {
   source?: "app" | "agent";
   /** Review done for it: minutes per day ("2026-12-30": 60). Saved with the exam, so it follows the student. */
   studied?: Record<string, number>;
+  /** The hour the student gave its review on a day ("2026-12-30": "17:00"). */
+  placed?: Record<string, string>;
 }
 
 export const DEFAULT_EXAM_MINUTES = 120;
@@ -76,6 +78,12 @@ export function normalizeExam(id: string, raw: Record<string, unknown>): Exam | 
   const studied = Object.fromEntries(
     Object.entries((raw.studied ?? {}) as Record<string, unknown>).flatMap(([day, min]) => (/^\d{4}-\d{2}-\d{2}$/.test(day) && Number(min) > 0 ? [[day, Number(min)]] : [])),
   );
+  const placed = Object.fromEntries(
+    Object.entries((raw.placed ?? {}) as Record<string, unknown>).flatMap(([day, time]) => {
+      const at = normalizeTime(time);
+      return /^\d{4}-\d{2}-\d{2}$/.test(day) && at ? [[day, at]] : [];
+    }),
+  );
   const location = raw.location ? String(raw.location).trim() : "";
   return {
     id,
@@ -92,6 +100,7 @@ export function normalizeExam(id: string, raw: Record<string, unknown>): Exam | 
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
     source: raw.source === "agent" ? "agent" : "app",
     ...(Object.keys(studied).length ? { studied } : {}),
+    ...(Object.keys(placed).length ? { placed } : {}),
   };
 }
 
@@ -108,26 +117,25 @@ export function upcomingExams(exams: Exam[], today: string): Exam[] {
   return sortExams(exams.filter((e) => !e.done && e.date >= today));
 }
 
-/** "اليوم" / "غداً" / "بعد 3 أيام" … */
+/** "اليوم" / "بكرة" / "بعد 3 أيام" … */
 export function whenLabel(days: number): string {
   if (days <= 0) return "اليوم";
-  if (days === 1) return "غداً";
+  if (days === 1) return "بكرة";
   if (days === 2) return "بعد يومين";
   if (days <= 10) return `بعد ${days} أيام`;
   return `بعد ${days} يوماً`;
 }
 
-/** Live countdown to the exam start ("2 يوم 5 ساعة" → structured). */
-export function countdown(exam: Exam, now: Date): { days: number; hours: number; minutes: number; started: boolean } {
+/** Hours and minutes to the exam's start; how many days is `whenLabel`, so every page says the day the same way. */
+export function countdown(exam: Exam, now: Date): { hours: number; minutes: number; started: boolean } {
   const start = parseDay(exam.date);
   const [h, m] = (exam.time ?? "08:00").split(":").map(Number);
   start.setHours(h, m, 0, 0);
   const diff = start.getTime() - now.getTime();
-  if (diff <= 0) return { days: 0, hours: 0, minutes: 0, started: true };
+  if (diff <= 0) return { hours: 0, minutes: 0, started: true };
   const totalMinutes = Math.floor(diff / 60_000);
   return {
-    days: Math.floor(totalMinutes / 1440),
-    hours: Math.floor((totalMinutes % 1440) / 60),
+    hours: Math.floor(totalMinutes / 60),
     minutes: totalMinutes % 60,
     started: false,
   };

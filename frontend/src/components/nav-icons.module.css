@@ -1,19 +1,23 @@
-/* The four spaces' own icons: two tones, and one small movement each when the
+/* The spaces' own icons: two tones, and one small movement each when the
    link around them is hovered or focused. */
 .icon { overflow: visible; }
 .icon * { transform-box: fill-box; }
 .tone { fill: color-mix(in srgb, currentColor 26%, transparent); transition: fill 0.2s; }
 .line { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .solid { fill: currentColor; }
-.eyeDot { fill: var(--ds-surface); }
+.paper { fill: var(--ds-surface); }
+.muzzle { fill: var(--ds-surface); opacity: 0.82; }
+.inner { fill: var(--ds-surface); opacity: 0.6; transition: fill 0.2s, opacity 0.2s; }
 .sun { transform: translateY(5px); }
-.sun, .cell, .earA, .earB, .flag { transition: transform 0.4s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.sun, .cell, .earA, .earB, .here, .book { transition: transform 0.4s cubic-bezier(0.3, 1.7, 0.5, 1); }
 .cell { transform-origin: center; }
 .earA { transform-origin: 80% 100%; }
 .earB { transform-origin: 20% 100%; }
-.flag { transform-origin: 0 0; }
+.here { transform-origin: center; }
+.book { transform-origin: 50% 100%; }
 
 a[aria-current="page"] > .icon .tone { fill: var(--ds-accent); }
+a[aria-current="page"] > .icon .inner { fill: var(--ds-accent); opacity: 1; }
 a[aria-current="page"] > .icon .sun { transform: none; }
 a:is(:hover, :focus-visible) > .icon .sun { transform: translateY(-1px); }
 a:is(:hover, :focus-visible) > .icon .cell { transform: scale(1.28); }
@@ -21,5 +25,6 @@ a:is(:hover, :focus-visible) > .icon .cell:nth-child(2) { transition-delay: 0.06
 a:is(:hover, :focus-visible) > .icon .cell:nth-child(3) { transition-delay: 0.12s; }
 a:is(:hover, :focus-visible) > .icon .earA { transform: rotate(14deg); }
 a:is(:hover, :focus-visible) > .icon .earB { transform: rotate(-14deg); }
-a:is(:hover, :focus-visible) > .icon .flag { transform: translateY(-3px) skewY(-6deg); }
-@media (prefers-reduced-motion: reduce) { .sun, .cell, .earA, .earB, .flag { transition: none; } }
+a:is(:hover, :focus-visible) > .icon .here { transform: translateY(-2px) scale(1.15); }
+a:is(:hover, :focus-visible) > .icon .book { transform: rotate(-7deg); }
+@media (prefers-reduced-motion: reduce) { .sun, .cell, .earA, .earB, .here, .book { transition: none; } }

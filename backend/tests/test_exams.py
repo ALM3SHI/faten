@@ -100,3 +100,32 @@ def test_add_upcoming_exam_rejects_unclear_date(db):
 ])
 def test_exam_questions_route_to_the_right_intent(text, intent):
     assert classify_intent_heuristic([{"role": "user", "content": text}])["intent"] == intent
+
+
+def test_the_same_exam_said_twice_is_one_exam(db):
+    asked = {"subject": "قواعد البيانات", "date": "2026-12-28", "time": "10:00"}
+    first = run("add_upcoming_exam", asked, db)
+    again = run("add_upcoming_exam", asked, db)
+    assert again["success"] and again["already"] and again["id"] == first["id"]
+    assert sum(1 for k, v in db.store.items() if k[:3] == ("users", UID, "exams") and v.get("date") == "2026-12-28") == 1
+
+
+# ── what the cards in the chat show, and what their undo needs ──
+
+PLAN = {"plan": {"tasks": [
+    {"title": "مراجعة الشبكات", "courseCode": "CS1", "suggestedDay": "الأحد", "suggestedTime": "18:00", "durationMinutes": 60},
+    {"title": "حل تمارين", "courseCode": "CS2", "suggestedDay": "الثلاثاء", "suggestedTime": "17:00", "durationMinutes": 45},
+]}, "completed": []}
+
+
+def test_a_moved_session_says_what_it_was(fake_db):
+    fake_db.store[("users", UID, "plan", "current")] = PLAN
+    out = run("modify_study_session", {"task_name": "الشبكات", "new_time": "20:00"}, fake_db)
+    assert out["success"] and out["before"]["suggestedTime"] == "18:00" and out["modified_task"]["suggestedTime"] == "20:00"
+    assert out["before"]["title"] == out["modified_task"]["title"] == "مراجعة الشبكات"
+
+
+def test_a_ticked_session_is_named(fake_db):
+    fake_db.store[("users", UID, "plan", "current")] = PLAN
+    out = run("complete_task", {"task_name": "تمارين"}, fake_db)
+    assert out["success"] and out["task"]["courseCode"] == "CS2"

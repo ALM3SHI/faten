@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useNow } from "@/lib/use-now";
 import { useCourses } from "@/lib/use-courses";
 import { dayKey } from "@/lib/exams";
 import { buildStudyPlanView, type StudyPlanView } from "@/lib/study-plan";
@@ -30,7 +31,7 @@ export function useStudyPlan(): StudyPlanView {
   const dayOff = useProfileStore((s) => s.preferences.dayOff);
   const courses = useCourses();
   const dailyMinutes = useDailyMinutes();
-  const now = new Date();
+  const now = useNow() ?? new Date();
   const today = dayKey(now);
   const nowMin = now.getHours() * 60 + Math.floor(now.getMinutes() / 15) * 15; // in quarters, so the plan is not redrawn every minute
   return useMemo(

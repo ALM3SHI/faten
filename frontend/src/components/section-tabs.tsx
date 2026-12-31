@@ -28,10 +28,11 @@ export function SectionTabs({ className, leaf }: { className?: string; leaf?: st
 
   if (section.id === "faten") {
     const p = normalizePath(pathname);
-    const active = p.startsWith("/chat") ? "chat" : p.startsWith("/advisor") ? "advisor" : p.startsWith("/tutor") ? "tutor" : "study";
+    const active = p.startsWith("/chat") ? "chat" : p.startsWith("/tutor") ? "tutor" : "study";
     return <ChatModeSwitch active={active} className={className} />;
   }
-  if (isHub(pathname)) return null;
+  // one course is a step below «موادي», which is a hub itself
+  if (isHub(pathname) && !leaf) return null;
 
   const hub = section.pages[0];
   const page = pageFor(pathname);
@@ -48,7 +49,9 @@ export function SectionTabs({ className, leaf }: { className?: string; leaf?: st
       {page && (
         <>
           <span className="text-muted-foreground/50" aria-hidden>/</span>
-          {leaf ? (
+          {leaf && page.href === hub.href ? (
+            <span aria-current="page" className="min-w-0 truncate font-bold">{leaf}</span>
+          ) : leaf ? (
             <>
               <Link href={page.href} prefetch={false} className="shrink-0 font-bold text-muted-foreground hover:text-foreground">
                 {page.label}

@@ -9,13 +9,17 @@ import { claimWhileSeen, useCompanion } from "@/store/companionStore";
 import { useFennec, type Mood } from "@/store/fennecStore";
 
 /** فطن in one place of his own: he sits, looks at the pointer, and shows how things went. */
-export default function SpotCanvas({ mood = "neutral", pose = "sit", size, className }: { mood?: Mood; pose?: PoseName; size: number; className?: string }) {
+export default function SpotCanvas({ mood = "neutral", pose = "sit", size, talk, className }: { mood?: Mood; pose?: PoseName; size: number; /** Changes when he has something new to say: his mouth goes with it for a moment. */ talk?: number | string; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const look = useLook((s) => s.look);
   const want = useRef({ mood, pose });
   useEffect(() => {
     want.current = { mood, pose };
   }, [mood, pose]);
+  const saying = useRef(0);
+  useEffect(() => {
+    if (talk !== undefined) saying.current = 2.4;
+  }, [talk]);
   useEffect(() => claimWhileSeen(ref.current!), []);
 
   useEffect(() => {
@@ -55,6 +59,10 @@ export default function SpotCanvas({ mood = "neutral", pose = "sit", size, class
       last = now;
       actor.posture = want.current.pose;
       actor.face = face();
+      if (saying.current) {
+        actor.talk = saying.current;
+        saying.current = 0;
+      }
       actor.step(dt);
       paint();
     };

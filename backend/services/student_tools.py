@@ -92,6 +92,27 @@ def any_holiday(d: dt.date) -> str | None:
     return None
 
 
+def pause_on(d: dt.date) -> str | None:
+    """What stops the lectures on a day: a holiday or the final exams (frontend: lib/academic-term.ts, pauseOn)."""
+    holiday = any_holiday(d)
+    if holiday:
+        return holiday
+    for t in UQU_CALENDAR:
+        for e in t["events"]:
+            if e["title"] == "الاختبارات النهائية" and _iso(e["start"]) <= d <= _iso(e["end"] or e["start"]):
+                return e["title"]
+    return None
+
+
+def teaches_on(d: dt.date) -> bool:
+    """Whether lectures are held on a day. Long past the calendar we have, we do not know, and say nothing (45 days: the summer)."""
+    terms = term_windows()
+    if any(t.start <= d <= t.last_teaching_day for t in terms):
+        return any_holiday(d) is None
+    last_day = max((_iso(e["end"] or e["start"]) for t in UQU_CALENDAR for e in t["events"] if e["title"] == "الاختبارات النهائية"), default=None)
+    return last_day is None or d > last_day + dt.timedelta(days=45)
+
+
 def teaching_dates(term: TermWindow, weekdays: set[int]) -> list[dt.date]:
     days = (term.last_teaching_day - term.start).days
     out = []

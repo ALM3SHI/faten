@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ds/button";
 import { Fennec } from "@/components/fennec/fennec";
+import { askChat } from "@/lib/ask-chat";
 import { cn } from "@/lib/utils";
 import { feel } from "@/store/fennecStore";
 
@@ -16,7 +17,9 @@ export function AskFaten({ className }: { className?: string }) {
   const [q, setQ] = useState("");
   const ask = (text: string) => {
     const question = text.trim();
-    if (question) router.push(`/chat?query=${encodeURIComponent(question)}`);
+    if (!question) return;
+    askChat.hand(question);
+    router.push("/chat");
   };
 
   return (

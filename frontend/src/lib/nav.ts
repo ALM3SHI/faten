@@ -1,24 +1,25 @@
 /**
- * App navigation: four spaces, the same on phones (bottom bar) and desktop
- * (top bar). Each space answers one question the student has:
+ * App navigation: five spaces, the same on phones (bottom bar) and desktop
+ * (sidebar). Each space answers one question the student has:
  *
  *   اليوم   — what do I have right now?        /dashboard
- *   وقتي    — what's coming up?                 /time   (+ courses, schedule, plan, exams, attendance, pomodoro)
- *   فطن     — ask, plan, or study with Faten    /chat   (+ advisor, study, tutor)
- *   معدّلي  — how am I doing academically?      /record (+ gpa, transcript)
+ *   وقتي    — what's coming up?                 /time   (+ schedule, plan, exams, attendance, pomodoro)
+ *   موادي   — everything about one course       /course (+ reviews)
+ *   فطن     — ask, or study with Faten          /chat   (+ study, tutor)
+ *   معدّلي  — how am I doing, and what next?     /record (+ gpa, advisor, transcript)
  *
  * The first page of a space is its hub. The other pages are detail pages
  * reached from the hub, with a back link to it (components/section-tabs.tsx)
  * instead of a row of sub-tabs. Every old URL keeps working, so the agent's
  * navigation actions and saved links still land in the right place.
  *
- * Pages outside the spaces (profile, rooms, course reviews, admin) live in
+ * Pages outside the spaces (profile, rooms, admin) live in
  * the account menu (ACCOUNT_LINKS).
  */
 
 import { normalizePath } from "@/lib/routes";
 
-export type SectionId = "today" | "time" | "faten" | "record";
+export type SectionId = "today" | "time" | "courses" | "faten" | "record";
 
 export interface NavPage {
   href: string;
@@ -39,7 +40,6 @@ export const SECTIONS: NavSection[] = [
     label: "وقتي",
     pages: [
       { href: "/time", label: "وقتي" },
-      { href: "/course", label: "موادي" },
       { href: "/schedule", label: "الجدول" },
       // forwards to /time, which now holds the study plan
       { href: "/plan", label: "خطة المذاكرة" },
@@ -49,11 +49,18 @@ export const SECTIONS: NavSection[] = [
     ],
   },
   {
+    id: "courses",
+    label: "موادي",
+    pages: [
+      { href: "/course", label: "موادي" },
+      { href: "/community", label: "تقييمات المواد" },
+    ],
+  },
+  {
     id: "faten",
     label: "فطن",
     pages: [
       { href: "/chat", label: "اسأل" },
-      { href: "/advisor", label: "المرشد" },
       { href: "/study", label: "ذاكر محاضرة" },
       { href: "/tutor", label: "المذاكرة الذكية" },
     ],
@@ -64,6 +71,7 @@ export const SECTIONS: NavSection[] = [
     pages: [
       { href: "/record", label: "معدّلي" },
       { href: "/gpa", label: "محاكي المعدل" },
+      { href: "/advisor", label: "المرشد" },
       { href: "/transcript", label: "السجل الأكاديمي" },
     ],
   },
@@ -86,7 +94,6 @@ export interface AccountLink {
 export const ACCOUNT_LINKS: AccountLink[] = [
   { href: "/profile", label: "الملف الشخصي والأهداف" },
   { href: "/locations", label: "الخريطة والقاعات" },
-  { href: "/community", label: "تقييمات المواد" },
   { href: "/admin", label: "لوحة الإدارة", adminOnly: true },
 ];
 

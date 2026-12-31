@@ -1,29 +1,14 @@
 /**
- * «خطة المذاكرة» — the week as numbers: how loaded each day is (lectures
- * plus study), how the study time is shared between the courses, and the
- * course colours used everywhere on the page. Pure functions over the
- * same agenda «وقتي» uses (lib/agenda.ts).
+ * «خطة المذاكرة» — the week as numbers and as blocks on a clock: how loaded
+ * each day is, where its free time is, and how the study time is shared
+ * between the courses. Pure functions over the same agenda «وقتي» uses
+ * (lib/agenda.ts).
  */
 
-import { buildAgenda, type AgendaInput, type AgendaItem } from "@/lib/agenda";
+import { buildAgenda, isAppointment, movedKeys, type AgendaInput, type AgendaItem } from "@/lib/agenda";
 import { courseKey } from "@/lib/courses";
-import { isTaskDone, weekOf, type PlanTask } from "@/store/planStore";
-
-/** One hue per course: distinct in hue and lightness, readable in both themes. */
-export const COURSE_PALETTE = ["#6d5ae6", "#0f9b8e", "#d97a06", "#d9466f", "#2f80d1", "#5b9a2f", "#a855c7", "#b45309"];
-
-/** Stable colour per course code: order of first appearance in `codes`. */
-export function courseColors(codes: string[]): Record<string, string> {
-  const map: Record<string, string> = {};
-  let i = 0;
-  for (const c of codes) {
-    const code = (c || "").trim();
-    if (!code || map[code]) continue;
-    map[code] = COURSE_PALETTE[i % COURSE_PALETTE.length];
-    i++;
-  }
-  return map;
-}
+import { parseDay } from "@/lib/day";
+import { doneKey, isDatedEvent, isTaskDone, weekOf, type PlanTask } from "@/store/planStore";
 
 export interface DayLoad {
   /** Minutes in lectures that day. */
@@ -41,7 +26,7 @@ export function dayLoad(items: AgendaItem[]): DayLoad {
   for (const it of items) {
     if (it.kind === "lecture") lectureMin += Math.max(0, it.end - it.start);
     // Dated one-off events (an exam, a deadline) are appointments, not study time.
-    if (it.kind === "task" && !it.task.targetDate) sessions.push({ key: it.key, code: it.task.courseCode, min: Math.max(0, it.task.durationMinutes || 0), done: it.done });
+    if (it.kind === "task" && !isAppointment(it.task)) sessions.push({ key: it.key, code: it.task.courseCode, min: Math.max(0, it.task.durationMinutes || 0), done: it.done });
   }
   const studyMin = sessions.reduce((n, s) => n + s.min, 0);
   const doneMin = sessions.filter((s) => s.done).reduce((n, s) => n + s.min, 0);
@@ -79,13 +64,15 @@ export function courseShares(
 ): CourseShare[] {
   const done = new Set(completed);
   const week = weekOf(new Date());
+  const moved = movedKeys(tasks);
   const rows = new Map<string, CourseShare>();
   for (const c of courses) {
     if (!c.code || rows.has(c.code)) continue;
     rows.set(c.code, { code: c.code, name: c.name || c.code, sessions: 0, plannedMin: 0, doneMin: 0 });
   }
   for (const t of tasks) {
-    if (t.targetDate) continue;
+    // appointments are not study; a moved session counts once, in the week it stands in
+    if (isDatedEvent(t) ? isAppointment(t) || weekOf(parseDay(t.targetDate!)) !== week : moved.has(doneKey(t, week))) continue;
     const code = (t.courseCode || "").trim() || "—";
     const row = rows.get(code) ?? { code, name: t.courseName || code, sessions: 0, plannedMin: 0, doneMin: 0 };
     const min = Math.max(0, t.durationMinutes || 0);
@@ -104,9 +91,34 @@ export function courseShares(
   return [...rows.values()].sort((a, b) => b.plannedMin - a.plannedMin);
 }
 
-/** 90 → "1.5 س" · 45 → "45 د" · 0 → "0 د". */
-export function minutesShort(min: number): string {
-  if (min < 60) return `${Math.round(min)} د`;
-  const h = min / 60;
-  return `${Number.isInteger(h) ? h : h.toFixed(1)} س`;
+/** Something with an hour, in the strip: minutes after midnight. */
+export interface Block {
+  key: string;
+  kind: "lecture" | "study" | "exam" | "date";
+  start: number;
+  end: number;
+  done: boolean;
+}
+
+/** A day's blocks. What has no hour yet is not drawn at one. */
+export function blocksOf(items: AgendaItem[]): Block[] {
+  return items.flatMap((it, i): Block[] => {
+    if (it.kind === "prayer" || (it.kind === "task" && it.open)) return [];
+    const kind = it.kind !== "task" ? it.kind : isAppointment(it.task) ? "date" : "study";
+    return [{ key: `${kind}${it.start}-${i}`, kind, start: it.start, end: Math.max(it.end, it.start + 15), done: it.kind === "task" && it.done }];
+  });
+}
+
+/** Minutes of study a day still has to find an hour for: the strip cannot draw them. */
+export const unplacedOf = (items: AgendaItem[]): number => items.reduce((n, it) => n + (it.kind === "task" && it.open && !it.done ? it.task.durationMinutes : 0), 0);
+
+/** The hours the strip shows: a school day, wider when the week has something outside it. Whole even hours. */
+export function hoursShown(days: Block[][]): { from: number; to: number; lines: number[] } {
+  const all = days.flat();
+  const from = Math.floor(Math.min(8 * 60, ...all.map((b) => b.start)) / 120) * 120;
+  const to = Math.ceil(Math.max(18 * 60, ...all.map((b) => b.end)) / 120) * 120;
+  const step = to - from > 12 * 60 ? 240 : 120;
+  const lines: number[] = [];
+  for (let m = Math.ceil(from / step) * step; m <= to; m += step) lines.push(m);
+  return { from, to, lines };
 }

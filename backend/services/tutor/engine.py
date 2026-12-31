@@ -27,6 +27,8 @@ from typing import Any, Callable
 
 from fastapi import HTTPException
 
+from schemas.tutor import course_key
+from services.exams import next_by_course
 from services.quota import COST_TUTOR_LESSON, COST_TUTOR_SMALL
 from services.tutor import ai, analytics, mastery, prompts, retrieval, schemas, store, tools, visuals
 from services.tutor.extract import PageContent, page_block
@@ -93,6 +95,18 @@ class Ctx:
     _ratings: dict[str, dict] = field(default_factory=dict)
     _ratings_dirty: dict[str, dict] = field(default_factory=dict)
     learner_style: str | None = None
+    _exam: str | None = None
+    _exam_read: bool = False
+
+    @property
+    def exam(self) -> str | None:
+        """The day of this course's next exam, from the student's own timetable."""
+        if not self._exam_read:
+            self._exam_read = True
+            code = course_key(self.lecture.get("courseCode"))
+            if code:
+                self._exam = next_by_course(self.db.collection("users").document(self.uid), dt.date.fromisoformat(self.today)).get(code)
+        return self._exam
 
     @property
     def today(self) -> str:
@@ -297,7 +311,7 @@ def extraction_notice(lecture: dict) -> dict | None:
     ex = lecture.get("extraction") or {}
     parts = []
     if ex.get("visionPages"):
-        parts.append(f"قرأتُ {len(ex['visionPages'])} صفحة مصوّرة بتحليل الصور ({_pages_label(ex['visionPages'])}).")
+        parts.append(f"قرأتُ {'صفحة وحدة' if len(ex['visionPages']) == 1 else str(len(ex['visionPages'])) + ' صفحات' if len(ex['visionPages']) <= 10 else str(len(ex['visionPages'])) + ' صفحة'} مصوّرة بتحليل الصور ({_pages_label(ex['visionPages'])}).")
     unread = ex.get("unreadablePages") or []
     if unread:
         parts.append(f"لم أتمكن من قراءة {len(unread)} صفحة ({_pages_label(unread)}) — لن أشرح محتواها حتى لا أخترعه؛ ارجع لها في الملف الأصلي.")
@@ -377,7 +391,7 @@ def public_state(ctx: Ctx) -> dict:
         "segments": len((lesson or {}).get("segments") or []),
         "pending": pq,
         "topics": progress_view(ctx),
-        "reviewDue": mastery.due_reviews(p.get("topics") or {}, ctx.today),
+        "reviewDue": mastery.due_reviews(p.get("topics") or {}, ctx.today, ctx.exam),
         "points": int(p.get("points") or 0),
         "final": None if not final else {k: final.get(k) for k in ("status", "index", "total", "attempt", "result", "timed", "deadline", "minutes")},
         "mistakesOpen": sum(1 for m in mistakes(ctx) if not m["fixed"]),
@@ -813,7 +827,7 @@ def show_goal(ctx: Ctx, tid: str) -> None:
         "estMinutes": topic["est_minutes"],
         "concepts": _concept_chips(ctx, topic),
     }
-    actions = [_act("next", "ابدأ الشرح"), _act("test_out", "أعرف هذا الموضوع — اختبرني مباشرة")]
+    actions = [_act("next", "ابدأ الشرح"), _act("test_out", "أعرف هذا الموضوع، اختبرني مباشرة")]
     ctx.say(goal, actions=actions)
 
 
@@ -930,7 +944,7 @@ def close_topic(ctx: Ctx, mastered: bool, note: str = "") -> None:
     ev = ts.get("evidence") or []
     a = mastery.assess(ev)
     if a["mastered"]:
-        mastery.start_review_schedule(ts, ctx.today)
+        mastery.start_review_schedule(ts, ctx.today, ctx.exam)
     ctx.progress["step"] = {"stage": "closed"}
     ctx.progress["pending"] = None
     names = {c["id"]: c["name"] for c in topic.get("concepts") or []}
@@ -1244,7 +1258,7 @@ async def handle_answer(ctx: Ctx, payload: dict) -> None:
             days = (dt.date.fromisoformat(ctx.today) - dt.date.fromisoformat(ts.get("lastReviewedAt") or ctx.today)).days
         except ValueError:
             days = 0
-        mastery.schedule_after_review(ts, g["correct"], ctx.today)
+        mastery.schedule_after_review(ts, g["correct"], ctx.today, ctx.exam)
         ctx.events.append({"type": "review", "bucket": analytics.retention_bucket(days), "correct": g["correct"]})
         if not g["correct"]:
             fb["md"] = (fb["md"] + "\n\n" if fb["md"] else "") + f"سأعيد «{topic['title']}» لقائمة المراجعة القريبة."
@@ -1384,7 +1398,7 @@ async def handle_test_out(ctx: Ctx) -> None:
         raise TutorError("يمكنك طلب الاختبار المباشر في بداية الموضوع فقط.")
     if ctx.progress.get("pending"):
         ctx.progress["pending"] = None
-    ctx.student({"type": "request", "text": "أعرف هذا الموضوع — اختبرني مباشرة"})
+    ctx.student({"type": "request", "text": "أعرف هذا الموضوع، اختبرني مباشرة"})
     await ensure_lesson(ctx, ctx.progress["currentTopicId"])
     step["testOut"] = True
     await start_quiz(ctx)
@@ -1814,17 +1828,22 @@ async def start_mistakes_practice(ctx: Ctx) -> None:
     await continue_review(ctx)
 
 
+#: Questions in one sitting (the pages say the same number: frontend lib/study-today.ts).
+REVIEW_BATCH = 5
+
+
 async def start_review(ctx: Ctx) -> None:
-    due = mastery.due_reviews(ctx.progress.get("topics") or {}, ctx.today)
+    due = mastery.due_reviews(ctx.progress.get("topics") or {}, ctx.today, ctx.exam)
     if not due:
         raise TutorError("لا توجد مراجعات مستحقة الآن.")
     p = ctx.progress
     if p.get("pending") and p["pending"]["context"] in ("quiz", "final"):
         raise TutorError("أكمل السؤال الحالي أولاً.")
-    p["review"] = {"queue": due[:4], "returnPhase": p.get("phase"), "returnTopic": p.get("currentTopicId"), "returnStep": p.get("step"), "returnPending": p.get("pending")}
+    p["review"] = {"queue": due[:REVIEW_BATCH], "returnPhase": p.get("phase"), "returnTopic": p.get("currentTopicId"), "returnStep": p.get("step"), "returnPending": p.get("pending")}
     p["pending"] = None
     p["phase"] = "review"
-    ctx.say({"type": "text", "md": f"**مراجعة سريعة ({len(p['review']['queue'])})** — سؤال واحد من كل موضوع أتقنته سابقاً، حتى لا يضيع مع الوقت."})
+    more = len(due) - len(p["review"]["queue"])
+    ctx.say({"type": "text", "md": f"**مراجعة سريعة ({len(p['review']['queue'])})** — سؤال واحد من كل موضوع أتقنته سابقاً، حتى لا يضيع مع الوقت." + (f" وبعدها يبقى {more}، تكملها الآن أو لاحقاً." if more else "")})
     await continue_review(ctx)
 
 
@@ -1856,7 +1875,11 @@ async def continue_review(ctx: Ctx) -> None:
     p["step"] = r.get("returnStep") or {}
     p["pending"] = r.get("returnPending")
     p["review"] = None
-    ctx.say({"type": "text", "md": "انتهت المراجعة. نكمل من حيث توقفنا."}, actions=[A_NEXT] if not p.get("pending") else None)
+    left = [] if r.get("kind") == "mistakes" else mastery.due_reviews(p.get("topics") or {}, ctx.today, ctx.exam)
+    acts = [A_NEXT]
+    if left and p.get("phase") not in ("final", "review"):
+        acts = [_act("review", f"راجع الباقي ({len(left)})"), A_NEXT]
+    ctx.say({"type": "text", "md": "انتهت المراجعة. نكمل من حيث توقفنا."}, actions=acts if not p.get("pending") else None)
     if p.get("pending"):
         q = ctx.question(p["pending"]["qid"])
         if q:
@@ -2042,7 +2065,7 @@ def final_report(ctx: Ctx) -> dict:
             action, due = "تدريب مستقل: أعد أسئلة الإتقان وراجع بطاقات المصطلحات", mastery.add_days(ctx.today, 1)
             ts["reviewDue"] = due
         else:
-            mastery.schedule_after_review(ts, True, ctx.today)
+            mastery.schedule_after_review(ts, True, ctx.today, ctx.exam)
             action, due = "مراجعة متباعدة فقط", ts.get("reviewDue")
         rows.append({"topicId": t["id"], "title": t["title"], "score": score, "questions": len(qs), "correct": len(qs) - len(wrong), "why": why, "missedConcepts": missed[:6], "misconceptions": misconceptions[:3]})
         plan.append({"topicId": t["id"], "title": t["title"], "action": action, "due": due, "pages": t["pages"], "priority": 0 if score is not None and score < 0.6 else 1 if score is not None and score < 0.8 else 2})

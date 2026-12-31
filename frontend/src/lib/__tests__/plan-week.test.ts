@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COURSE_PALETTE, courseColors, courseShares, dayLoad, minutesShort, weekPlan } from "@/lib/plan-week";
+import { blocksOf, courseShares, dayLoad, hoursShown, weekPlan } from "@/lib/plan-week";
 import { weekDates } from "@/lib/agenda";
 import type { PlanTask } from "@/store/planStore";
 import type { ScheduleSlot } from "@/store/scheduleStore";
@@ -14,14 +14,6 @@ const lecture: ScheduleSlot = {
 };
 
 describe("plan week", () => {
-  it("gives each course its own colour, in order of appearance", () => {
-    const c = courseColors(["CS2301", "CS3601", "CS2301", "", "MATH1"]);
-    expect(c.CS2301).toBe(COURSE_PALETTE[0]);
-    expect(c.CS3601).toBe(COURSE_PALETTE[1]);
-    expect(c.MATH1).toBe(COURSE_PALETTE[2]);
-    expect(Object.keys(c)).toHaveLength(3);
-  });
-
   it("adds lecture and study minutes of a day, done and not", () => {
     const tasks = [
       task({}),
@@ -49,9 +41,23 @@ describe("plan week", () => {
     ]);
   });
 
-  it("writes short durations", () => {
-    expect(minutesShort(45)).toBe("45 د");
-    expect(minutesShort(90)).toBe("1.5 س");
-    expect(minutesShort(120)).toBe("2 س");
+  it("a session moved in its week counts once, where it now stands", () => {
+    const moved = { ...task({ suggestedDay: "الجمعة", suggestedTime: "20:00", targetDate: "2026-10-16", taskType: "study" }), movedFrom: "الخميس|14:00|CS2301|@2026-10-11" };
+    const week = weekPlan(weekDates(THU), { schedule: [], tasks: [task({}), moved], completed: [], exams: [] });
+    expect(week.map((d) => d.load.studyMin)).toEqual([0, 0, 0, 0, 0, 60, 0]);
+    // and next week it is back at its own hour
+    const next = weekPlan(weekDates(new Date(2026, 9, 22)), { schedule: [], tasks: [task({}), moved], completed: [], exams: [] });
+    expect(next.map((d) => d.load.studyMin)).toEqual([0, 0, 0, 0, 60, 0, 0]);
+  });
+
+  it("puts everything that has an hour on one clock, an exam among them", () => {
+    const exam = { id: "e", subject: "x", course_code: null, date: "2026-10-15", time: "19:00", duration_minutes: 120, location: null, exam_type: "final" as const, notes: "", done: false };
+    const week = weekPlan(weekDates(THU), { schedule: [lecture], tasks: [task({}), task({ suggestedTime: "16:00", targetDate: "2026-10-15", taskType: "quiz" })], completed: ["الخميس|14:00|CS2301|@2026-10-11"], exams: [exam] });
+    const days = week.map((d) => blocksOf(d.items));
+    expect(days[4].map((b) => [b.kind, b.start, b.end, b.done])).toEqual([["lecture", 600, 700, false], ["study", 840, 900, true], ["date", 960, 1020, false], ["exam", 1140, 1260, false]]);
+    expect(hoursShown(days)).toEqual({ from: 480, to: 1320, lines: [480, 720, 960, 1200] });
+    expect(hoursShown([[], []])).toEqual({ from: 480, to: 1080, lines: [480, 600, 720, 840, 960, 1080] });
+    // a review with no hour is not drawn at one
+    expect(blocksOf([{ kind: "task", start: 900, end: 960, task: task({}), key: "k", done: false, open: true }])).toEqual([]);
   });
 });

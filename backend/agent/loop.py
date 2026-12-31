@@ -128,11 +128,26 @@ def _is_deflection(text: str, actions_were_taken: bool) -> tuple[bool, str | Non
 RESET_STATUS = "__reset__"  # tells a streaming client to drop the text shown so far
 
 
-async def _notify(on_status, value: str) -> None:
+# What a tool is asked about, when it is short and the student's own words or
+# a course: shown beside the step. Nothing else of the arguments leaves here.
+_ABOUT_KEYS = ("query", "course", "course_name", "courseName", "course_code", "code", "topic", "subject", "title")
+_ABOUT_MAX = 60
+
+
+def step_about(args: dict) -> str:
+    for key in _ABOUT_KEYS:
+        value = args.get(key)
+        if isinstance(value, str) and value.strip():
+            text = " ".join(value.split())
+            return text if len(text) <= _ABOUT_MAX else text[: _ABOUT_MAX - 1].rstrip() + "…"
+    return ""
+
+
+async def _notify(on_status, value: str, about: str = "") -> None:
     if on_status is None:
         return
     try:
-        await on_status(value)
+        await (on_status(value, about) if about else on_status(value))
     except Exception:  # a UI hint must never break the loop
         pass
 
@@ -256,6 +271,7 @@ async def run_agent_loop(
     tools_override: list | None = None,
     on_token=None,
     on_status=None,
+    on_step=None,
 ) -> dict:
     """Run the agentic loop with tool calling.
 
@@ -435,7 +451,6 @@ async def run_agent_loop(
         # ── Execute requested tools ──
         for tool_call in message.tool_calls:
             tool_name = tool_call.function.name
-            await _notify(on_status, tool_name)
             args: dict = {}
             json_err: str | None = None
             try:
@@ -443,6 +458,7 @@ async def run_agent_loop(
             except json.JSONDecodeError as je:
                 json_err = f"invalid json args: {je}"
                 logger.warning("[AGENT] tool %s had invalid JSON args: %s", tool_name, je)
+            await _notify(on_status, tool_name, step_about(args) if isinstance(args, dict) else "")
 
             if json_err is not None:
                 # Surface the parse failure in actions_log instead of silently
@@ -488,6 +504,12 @@ async def run_agent_loop(
                 "args": args,
                 "result": result,
             })
+            if on_step is not None:
+                # how it went, so the page never ticks a step that failed
+                try:
+                    await on_step(tool_name, not (isinstance(result, dict) and result.get("success") is False))
+                except Exception as step_err:
+                    logger.debug("[AGENT] on_step failed: %s", step_err)
 
             all_messages.append({
                 "role": "tool",

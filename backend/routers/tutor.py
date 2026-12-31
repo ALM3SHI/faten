@@ -29,6 +29,7 @@ from common.log_text import one_line
 from auth.dependencies import get_current_user
 import db.firestore as dbmod
 from schemas.tutor import CourseLink, FocusState, StepRequest, course_key
+from services.exams import next_by_course
 from services.quota import COST_TUTOR_INGEST, CreditLedger
 from services.tutor import analytics, engine, mastery, prepare, store, tools
 from services.tutor.ingest import ESTIMATE_VERSION, IngestError, build_lecture, file_hash, lecture_id_for, refresh_estimates
@@ -200,8 +201,10 @@ async def my_lectures(user_id: str = Depends(get_current_user)):
     db = dbmod.get_db()
     today = (_now() + dt.timedelta(hours=3)).date().isoformat()
     out = []
+    exams = next_by_course(db.collection("users").document(user_id), dt.date.fromisoformat(today))
     for lec in store.list_lectures(db, user_id):
         prog = store.load_progress(db, user_id, lec["id"]) or {}
+        due = mastery.due_reviews(prog.get("topics") or {}, today, exams.get(course_key(lec.get("courseCode"))))
         tids = [t["id"] for t in lec.get("topics") or []]
         summary = mastery.lecture_summary(tids, prog.get("topics") or {}, today)
         out.append({
@@ -215,11 +218,11 @@ async def my_lectures(user_id: str = Depends(get_current_user)):
             "estMinutes": lec.get("estMinutes"),
             "phase": prog.get("phase") or "overview",
             "counts": summary["counts"],
-            "reviewDue": len(mastery.due_reviews(prog.get("topics") or {}, today)),
+            "reviewDue": len(due),
             "dueTopics": [
                 {"id": t["id"], "title": t["title"]}
                 for t in lec.get("topics") or []
-                if t["id"] in set(mastery.due_reviews(prog.get("topics") or {}, today))
+                if t["id"] in due
             ],
             "finalScore": ((prog.get("final") or {}).get("result") or {}).get("score"),
             "updatedAt": lec.get("updatedAt"),

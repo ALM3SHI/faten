@@ -220,5 +220,19 @@
       "dailyMinutes": 180
     },
     "version": 0
+  },
+  "uqu_focus_v1": {
+    "state": {
+      "mode": "focus",
+      "timerState": "idle",
+      "timeLeft": 1500,
+      "length": 1500,
+      "endsAt": null,
+      "activeTask": null,
+      "muted": false,
+      "ownerUid": "e2e-omar",
+      "day": "2026-11-15"
+    },
+    "version": 0
   }
 }

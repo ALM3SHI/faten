@@ -277,3 +277,24 @@ def test_time_estimate_grows_with_material_and_old_lectures_are_refreshed():
     lec = {"topics": [{"pages": [1, 1], "est_minutes": 30}], "estMinutes": 215}
     assert ingest.refresh_estimates(lec, short) and lec["estMinutes"] == 6 and lec["estVersion"] == ingest.ESTIMATE_VERSION
     assert not ingest.refresh_estimates(lec, short)  # once
+
+
+# ── an exam near: how long to wait depends on when it must be remembered ──
+
+
+def test_a_review_that_would_miss_the_exam_lands_before_it():
+    assert mastery.before_exam("2026-11-30", "2026-11-10", "2026-11-20") == "2026-11-19"
+    assert mastery.before_exam("2026-11-15", "2026-11-10", "2026-11-20") == "2026-11-15"  # it is before it already
+    assert mastery.before_exam("2026-11-30", "2026-11-18", "2026-11-20") == "2026-11-30"  # done in the last days
+    assert mastery.before_exam("2026-11-30", "2026-11-10", None) == "2026-11-30"
+
+
+def test_in_the_last_days_everything_mastered_is_recalled_once():
+    ev = [{"kind": "quiz", "correct": True, "credit": 1.0, "difficulty": 2, "bloom": b, "skill": s} for b, s in (("apply", "a"), ("understand", "b"), ("analyze", "c"))]
+    t = {"visitedAt": "x", "closedAt": "x", "evidence": ev, "reviewDue": "2026-12-20", "lastReviewedAt": "2026-11-01"}
+    assert mastery.assess(ev)["mastered"]
+    assert mastery.due_reviews({"t1": t}, "2026-11-18") == []
+    assert mastery.due_reviews({"t1": t}, "2026-11-18", "2026-11-20") == ["t1"]
+    assert mastery.due_reviews({"t1": t}, "2026-11-10", "2026-11-20") == []  # too early
+    assert mastery.due_reviews({"t1": {**t, "lastReviewedAt": "2026-11-18"}}, "2026-11-19", "2026-11-20") == []
+    assert mastery.due_reviews({"t1": t}, "2026-11-20", "2026-11-20") == []  # the day itself

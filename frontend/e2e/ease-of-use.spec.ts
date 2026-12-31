@@ -57,7 +57,7 @@ test("deleting the schedule asks first", async ({ page }) => {
   await expect(page.getByText(/محاضرتان محفوظتان/)).toBeVisible();
   await page.getByRole("button", { name: "حذف" }).click();
   await dialog.getByRole("button", { name: "حذف" }).click();
-  await expect(page.getByRole("heading", { name: "ارفع جدول المحاضرات (PDF)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /اكتبه بيدك/ })).toBeVisible();
 });
 
 test("«ذاكر محاضرة» names the next exam", async ({ page }) => {

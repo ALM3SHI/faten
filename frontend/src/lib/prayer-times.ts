@@ -39,7 +39,34 @@ export function prayerTimesFor(date: Date, keys: PrayerKey[] = ["fajr", "dhuhr",
     day,
     CalculationMethod.UmmAlQura(),
   );
-  return keys.map((key) => ({ key, name: PRAYER_NAMES[key], time: FMT.format(pt[key]) }));
+  return keys.map((key) => ({ key, name: key === "dhuhr" && day.getDay() === FRIDAY ? "الجمعة" : PRAYER_NAMES[key], time: FMT.format(pt[key]) }));
+}
+
+const FRIDAY = 5;
+/** Minutes kept free from a prayer's call on: getting ready, the prayer and the way back. */
+const PRAYER_MINUTES = 25;
+/** The Friday noon prayer has its sermon. */
+const FRIDAY_MINUTES = 60;
+
+/** The time each prayer takes from the day, in minutes after midnight. */
+export function prayerSpans(date: Date): { name: string; start: number; end: number }[] {
+  return prayerTimesFor(date).map((p) => {
+    const start = toMinutes(p.time);
+    return { name: p.name, start, end: start + (p.key === "dhuhr" && date.getDay() === FRIDAY ? FRIDAY_MINUTES : PRAYER_MINUTES) };
+  });
+}
+
+/** The day's light in Makkah, in minutes after midnight. */
+export interface Daylight {
+  fajr: number;
+  sunrise: number;
+  maghrib: number;
+}
+
+export function daylightOf(date: Date): Daylight {
+  const pt = new PrayerTimes(new Coordinates(MAKKAH.latitude, MAKKAH.longitude), new Date(date.getFullYear(), date.getMonth(), date.getDate()), CalculationMethod.UmmAlQura());
+  const at = (d: Date) => toMinutes(FMT.format(d));
+  return { fajr: at(pt.fajr), sunrise: at(pt.sunrise), maghrib: at(pt.maghrib) };
 }
 
 export function toMinutes(t: string): number {

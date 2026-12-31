@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { GAITS, JOINTS, POSES, bend, paw, stride, withFace, type GaitName } from "@/lib/fennec-pose";
+import { ACTS, GAITS, JOINTS, POSES, bend, paw, stride, withFace, type GaitName } from "@/lib/fennec-pose";
+import { TOP, workPose, type Tool } from "@/components/fennec/desk";
+
 
 describe("fennec pose", () => {
   it("keeps a planted paw where it is while he moves over it", () => {
@@ -26,5 +28,20 @@ describe("fennec pose", () => {
     expect(withFace(POSES.sleep, "surprised").lid).toBe(0);
     expect(withFace(POSES.sit, "worried").earN).toBeGreaterThan(POSES.sit.earN);
     for (const p of Object.values(POSES)) for (const j of JOINTS) expect(Number.isFinite(p[j])).toBe(true);
+  });
+  it("does his small things in whole numbers of joints, and ends each one still", () => {
+    for (const { last, at } of Object.values(ACTS)) {
+      for (let t = 0; t <= last; t += 0.1) for (const j of JOINTS) expect(Number.isFinite(at(t)[j])).toBe(true);
+      const [a, b] = [at(last - 0.01), at(last)];
+      for (const j of JOINTS) expect(Math.abs(a[j] - b[j])).toBeLessThan(3);
+    }
+  });
+  it("keeps his paws on the desk and over it, whatever he works with", () => {
+    for (const tool of ["type", "leaf", "write", "count"] as Tool[])
+      for (let t = 0; t < 12; t += 0.07) {
+        const p = workPose(tool, t);
+        for (const y of [p.nfy, p.ffy]) expect(y).toBeLessThanOrEqual(TOP);
+        for (const x of [p.nfx, p.ffx]) expect(x > 24 && x < 72).toBe(true);
+      }
   });
 });

@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { SITE } from "@/lib/site";
 import { plexArabic } from "@/app/fonts/plex";
+import { alexandria, marhey } from "@/app/fonts/voices";
 
 // Cairo variable font, self-hosted (SIL OFL — see fonts/OFL-Cairo.txt).
 // Bundling it removes the build-time fetch from Google Fonts, so builds work
@@ -66,6 +67,7 @@ import { BottomNav } from "@/components/bottom-nav";
 import { AppSidebarHost } from "@/components/app-sidebar-host";
 import { CommandPaletteHost } from "@/components/command-palette-host";
 import { CompanionHost } from "@/components/companion/companion-host";
+import { FocusKeeperHost } from "@/components/focus-keeper-host";
 
 export default function RootLayout({
   children,
@@ -99,7 +101,7 @@ export default function RootLayout({
         <link rel="preconnect" href={API_ORIGIN} crossOrigin="anonymous" />
         <link rel="preconnect" href="https://firestore.googleapis.com" crossOrigin="anonymous" />
       </head>
-      <body className={`${cairo.variable} ${plexArabic.variable} font-sans antialiased`} suppressHydrationWarning>
+      <body className={`${cairo.variable} ${plexArabic.variable} ${alexandria.variable} ${marhey.variable} font-sans antialiased`} suppressHydrationWarning>
         {/* First stop for keyboard and screen-reader users on every page. */}
         <a href="#content" className="skip-link">تخطَّ إلى المحتوى</a>
         <AuthProvider>
@@ -115,6 +117,7 @@ export default function RootLayout({
             <BottomNav />
             <CommandPaletteHost />
             <CompanionHost />
+            <FocusKeeperHost />
           </ToastProvider>
         </AuthProvider>
       </body>

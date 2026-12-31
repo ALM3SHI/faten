@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { CloudOff, Loader2, WifiOff } from "lucide-react";
 import { markBackendUnreachable, useBackendStatus, warmupBackend } from "@/lib/backend-status";
+import { hasSavedCopy } from "@/lib/held-edits";
 import { isProtectedPath } from "@/lib/routes";
 import { Button } from "@/components/ds/button";
 
@@ -23,7 +24,8 @@ function subscribeOnline(cb: () => void) {
  *
  * When the device itself is offline it says THAT — not "the server is
  * waking", which sent students waiting for something that was never coming.
- * Sits below the top bar, never over its buttons.
+ * Sits below the top bar, never over its buttons; on a phone at the foot, where
+ * it covers neither the page's title nor the day.
  */
 export function BackendWarmup() {
   useEffect(() => {
@@ -37,7 +39,7 @@ export function BackendWarmup() {
   if (online && status !== "waking" && status !== "down") return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-[60] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+0.5rem)] z-[60] flex sm:top-[4.75rem] sm:bottom-auto justify-center px-4">
       <div
         role="status"
         className="pointer-events-auto flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-small text-ink shadow-menu"
@@ -50,7 +52,7 @@ export function BackendWarmup() {
         ) : status === "waking" ? (
           <>
             <Loader2 className="size-4 shrink-0 text-brand motion-safe:animate-spin" aria-hidden />
-            <span>فطن يصحى، قد يأخذ ذلك دقيقة. بياناتك المحفوظة تعمل الآن.</span>
+            <span>فطن يصحى، ممكن ياخذ دقيقة.{hasSavedCopy() && " اللي قدامك آخر شي محفوظ على جهازك."}</span>
           </>
         ) : (
           <>

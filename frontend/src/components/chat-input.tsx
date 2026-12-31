@@ -230,9 +230,9 @@ export function ChatInput({ value, onChange, onSend, isLoading, onAttach }: Chat
         : "إدخال صوتي";
 
   return (
-    <div className="mx-auto flex max-w-4xl items-center gap-1.5 rounded-full border border-line-strong bg-surface-raised p-1.5 shadow-menu motion-fast transition-colors focus-within:border-brand">
+    <div data-fennec="chat-box" className="mx-auto flex max-w-3xl items-center gap-1.5 rounded-full border border-line-strong bg-surface-raised p-1.5 shadow-menu motion-fast transition-colors focus-within:border-brand">
       {onAttach && (
-        <IconButton label="أرفق ملف PDF: سجلك أو جدولك أو محاضرة" onClick={onAttach} className="shrink-0 rounded-full text-ink-muted hover:text-ink">
+        <IconButton data-fennec="chat-attach" label="أرفق ملف PDF: سجلك أو جدولك أو محاضرة" onClick={onAttach} className="shrink-0 rounded-full text-ink-muted hover:text-ink">
           <Paperclip aria-hidden />
         </IconButton>
       )}

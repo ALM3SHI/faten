@@ -5,6 +5,7 @@
  */
 
 import { api } from "@/lib/api";
+import { count } from "@/lib/format-date";
 
 export type Strategy = "fastest" | "balanced" | "recovery";
 export type Priority = "graduate_fast" | "protect_gpa" | "balanced";
@@ -496,4 +497,17 @@ export function delayLabel(cost: number | null): string | null {
   if (cost === null) return null;
   if (cost <= 0) return "يمكن تأجيله دون تأخير التخرج";
   return cost === 1 ? "تأجيله يؤخر التخرج فصلاً" : `تأجيله يؤخر التخرج ${cost} فصول`;
+}
+
+/** Putting it off a term changes nothing the engine can see. */
+export const isFlexible = (c: Pick<CourseAdvice, "delay_cost_terms" | "tags">) => c.delay_cost_terms === 0 && !c.tags.includes("critical");
+
+/** Why this course, in one line: what weighs most, in plain words. The full reasons are behind its row. */
+export function oneReason(c: Pick<CourseAdvice, "tags" | "unlocks" | "delay_cost_terms" | "reasons">): string {
+  const behind = Number(c.tags.find((t) => t.startsWith("unlocks:"))?.slice(8) ?? c.unlocks.length);
+  const opens = behind > 0 ? behind === 1 ? "وراه مقرر ما ينفتح إلا بعده" : `وراه ${count(behind, "مقرر", "مقررات", "مقررين")} ما تنفتح إلا بعده` : "";
+  if (c.tags.includes("repeat")) return opens ? `تعيده أول، ${opens}` : "باقي عليك تعيده";
+  if (c.delay_cost_terms && c.delay_cost_terms > 0) return `تأجيله يأخّر تخرجك ${c.delay_cost_terms === 1 ? "فصل" : count(c.delay_cost_terms, "فصل", "فصول", "فصلين")}`;
+  if (opens) return isFlexible(c) ? `${opens}. مرنة` : opens;
+  return isFlexible(c) ? "مرنة" : (c.reasons[0] ?? "");
 }

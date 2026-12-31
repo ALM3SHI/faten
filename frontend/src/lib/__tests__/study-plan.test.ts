@@ -104,10 +104,16 @@ describe("the lists that show it", () => {
   const v = view();
   const input = { schedule: [], tasks: [], completed: [], exams: [], reviews: v.reviews };
 
-  it("a review is a session in the day, in the week's load and in «التالي»", () => {
+  it("a review is a session in the day and in the week's load, at no hour until it is given one", () => {
     const load = dayLoad(buildAgenda(parseDay(SUN), input));
     expect(load.studyMin).toBe(minutesOn(v, SUN));
-    expect(nextUp(new Date(2026, 11, 20, 8), input)?.item).toMatchObject({ kind: "task", key: v.reviews.get(SUN)![0].key });
+    const morning = new Date(2026, 11, 20, 8);
+    expect(nextUp(morning, input)).toBeNull();
+    const placed = view({ exams: [exam("net", "2026-12-24", { placed: { [SUN]: "17:15" } })] });
+    expect(nextUp(morning, { ...input, reviews: placed.reviews })?.item).toMatchObject({ kind: "task", start: 17 * 60 + 15, key: v.reviews.get(SUN)![0].key });
+    // over without it: open again, not «الحين» and not lost
+    const late = view({ nowMin: 21 * 60, exams: [exam("net", "2026-12-24", { placed: { [SUN]: "17:15" } })] });
+    expect(late.reviews.get(SUN)![0].placed).toBe(false);
   });
 
   it("and in the course's share of the week", () => {
@@ -127,12 +133,14 @@ describe("the lists that show it", () => {
   });
 });
 
-it("a review not done yet moves to a time still ahead today, never another day's", () => {
+it("the hour a review suits is still ahead today, and keeps clear of the prayers", () => {
+  // 20 Dec in Makkah: asr 3:24, maghrib 5:43, isha 7:13
   const start = (v: ReturnType<typeof view>, date = SUN) => v.reviews.get(date)![0].start;
-  expect(start(view({ nowMin: 8 * 60 }))).toBe(16 * 60);
-  expect(start(view({ nowMin: 18 * 60 + 20 }))).toBe(18 * 60 + 30);
-  expect(start(view({ nowMin: 18 * 60 }), "2026-12-21")).toBe(16 * 60);
-  expect(start(view({ nowMin: 23 * 60 + 45 }))).toBe(16 * 60); // too late today: keeps its time
+  const short = { dailyMinutes: 60 };
+  expect(start(view({ ...short, nowMin: 8 * 60 }))).toBe(16 * 60);
+  expect(start(view({ ...short, nowMin: 18 * 60 + 20 }))).toBe(19 * 60 + 45);
+  expect(start(view({ ...short, nowMin: 18 * 60 }), "2026-12-21")).toBe(16 * 60);
+  expect(start(view({ ...short, nowMin: 23 * 60 + 45 }))).toBe(16 * 60); // too late today: keeps its time
 });
 
 it("finds a free hour from the preferred time on, then earlier, then a shorter one", () => {

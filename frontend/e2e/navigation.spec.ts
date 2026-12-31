@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers";
 
-test("four spaces; a detail page links back to its hub", async ({ page }, info) => {
+test("five spaces; a detail page links back to its hub", async ({ page }, info) => {
   await signIn(page);
   await page.goto("/exams/");
   const nav = page.getByRole("navigation", { name: info.project.name === "mobile" ? "التنقل الرئيسي" : "الأقسام" });
-  await expect(nav.getByRole("link")).toHaveText(["اليوم", "وقتي", "فطن", "معدّلي"]);
+  await expect(nav.getByRole("link")).toHaveText(["اليوم", "وقتي", "موادي", "فطن", "معدّلي"]);
   await expect(nav.getByRole("link", { name: "وقتي" })).toHaveAttribute("aria-current", "page");
 
   // no sub-tabs: a back link to the space instead
@@ -20,19 +20,15 @@ test("four spaces; a detail page links back to its hub", async ({ page }, info) 
   await expect(page).toHaveURL(/\/dashboard\/?$/);
 });
 
-test("فطن has three modes: ask, the advisor and study", async ({ page }, info) => {
+test("فطن asks and studies; the advisor is with the grades", async ({ page }, info) => {
   await signIn(page);
   await page.goto("/study/");
-  const modes = page.getByRole("navigation", { name: "وضع فطن" });
-  await expect(modes.getByRole("link")).toHaveText(["اسأل", "المرشد", "ذاكر محاضرة"]);
+  const modes = page.getByRole("navigation", { name: /^(وضع فطن|صفحات فطن)$/ });
+  await expect(modes.getByRole("link")).toHaveText(["اسأل", "ذاكر محاضرة"]);
   await expect(modes.getByRole("link", { name: "ذاكر محاضرة" })).toHaveAttribute("aria-current", "page");
-  await modes.getByRole("link", { name: "المرشد" }).click();
-  await expect(page).toHaveURL(/\/advisor\/?$/);
-  // the advisor is part of «فطن» now
+  await page.goto("/advisor/");
   const nav = page.getByRole("navigation", { name: info.project.name === "mobile" ? "التنقل الرئيسي" : "الأقسام" });
-  await expect(nav.getByRole("link", { name: "فطن" })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("navigation", { name: "وضع فطن" }).getByRole("link", { name: "اسأل" }).click();
-  await expect(page).toHaveURL(/\/chat\/?$/);
+  await expect(nav.getByRole("link", { name: "معدّلي" })).toHaveAttribute("aria-current", "page");
 });
 
 test("the account menu holds the pages outside the spaces", async ({ page }) => {
@@ -40,7 +36,14 @@ test("the account menu holds the pages outside the spaces", async ({ page }) => 
   await page.goto("/dashboard/");
   await page.getByRole("button", { name: "حسابي والقائمة" }).click();
   await expect(page.getByRole("menuitem", { name: "الملف الشخصي والأهداف" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "تقييمات المواد" })).toBeVisible();
   await page.getByRole("menuitem", { name: "الخريطة والقاعات" }).click();
   await expect(page).toHaveURL(/\/locations\/?$/);
+});
+
+test("the reviews are found from «موادي»", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/course/");
+  await page.getByRole("main").getByRole("link", { name: /تقييمات المواد/ }).click();
+  await expect(page).toHaveURL(/\/community\/?$/);
+  await expect(page.getByRole("navigation", { name: "مسار الصفحة" }).getByRole("link", { name: "موادي" })).toBeVisible();
 });

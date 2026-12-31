@@ -5,8 +5,6 @@
    The navbar Sun/Moon toggle is what flips that class — see
    components/navbar.tsx. The pre-hydration script in app/layout.tsx applies
    it before paint to prevent FOUC. */
-/* the landing scene changes from the tall picture to the wide one here */
-@custom-variant wide (@media (min-aspect-ratio: 5/4));
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Tokens that drive Tailwind utilities. `@theme inline` means the value is
@@ -78,7 +76,7 @@
   /* Status tones: a soft background, its border, and readable text on it.
      Colour carries meaning only — success, warning, danger, info. */
   --color-success-soft: var(--ds-success-soft);
-  /* The chalkboard: a slate surface with chalk ink (landing, «ذاكر محاضرة»). */
+  /* The chalkboard: a slate surface with chalk ink («ذاكر محاضرة»). */
   --color-board: var(--ds-board);
   --color-board-ink: var(--ds-board-ink);
   --color-board-muted: var(--ds-board-muted);
@@ -103,7 +101,7 @@
   --text-display: 2.25rem;
   --text-display--line-height: 1.1;
   --text-title: 1.75rem;
-  --text-title--line-height: 1.3;
+  --text-title--line-height: 1.45;
   --text-heading: 1.25rem;
   --text-heading--line-height: 1.4;
   --text-subheading: 1rem;
@@ -134,10 +132,11 @@
   --shadow-menu: var(--ds-shadow-menu);
   --shadow-dialog: var(--ds-shadow-dialog);
 
-  /* Two fonts, two jobs. Cairo is the voice of the brand: headings and the
-     big numbers. IBM Plex Sans Arabic is for reading: body text, labels,
-     form fields. A page gets both by putting `ds-page` on its root. */
-  --font-heading: var(--font-cairo);
+  /* Two fonts, two jobs. The voice belongs to the look (--font-voice, below):
+     page and section headings, and names. IBM Plex Sans Arabic is for reading, in both looks:
+     body text, numbers, labels, form fields. A page gets both by putting
+     `ds-page` on its root. */
+  --font-heading: var(--font-voice);
   --font-body: var(--font-plex-arabic), var(--font-cairo);
 
   --radius-uqu-sm: var(--r-sm);
@@ -255,6 +254,7 @@
   --chart-5: hsl(27 87% 67%);
 
   /* فطن, and the land under the day's sky (painted; public/look) */
+  --desk: #c9cffb;
   --fox-fur: #5546ea;
   --fox-fur-deep: #4032cf;
   --fox-ear: #2ad3e6;
@@ -263,7 +263,7 @@
   --fox-muzzle: #f1efff;
   --fox-lid: #4a3cdd;
   --fox-dark: #15123f;
-  --fox-fur-light: #7a6cff; --fox-fur-far: #3526b4; --fox-tip: #2ad3e6; --fox-rim: drop-shadow(0 0 0.8px rgb(255 255 255 / 0.95)) drop-shadow(0 0 0.6px rgb(255 255 255 / 0.6));
+  --fox-fur-light: #7a6cff; --fox-fur-far: #3526b4; --fox-tip: #2ad3e6; --fox-rim: drop-shadow(0 0 0.7px rgb(255 255 255 / 0.55));
   --lamp: #d98a12;
   --land: url(/look/land-faten.webp);
   --land-small: url(/look/land-faten-s.webp);
@@ -411,14 +411,6 @@ select option {
   to { transform: translateY(0); opacity: 1; }
 }
 
-/* Used by <SmartLoadingIndicator> for the gradient sweep behind
-   the rotating "thinking" stages. Kept in global CSS instead of
-   styled-jsx so it works under Turbopack without extra setup. */
-@keyframes chat-shimmer {
-  0%   { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
 .animate-in {
   animation: fade-in 0.5s ease-out forwards;
 }
@@ -485,15 +477,19 @@ html[data-focus] {
 }
 
 /* A page that has moved to design system v2. Body text reads in Plex;
-   headings keep Cairo. Pages without this class look exactly as before. */
+   headings take the look's voice, there and everywhere. */
 /* (`@theme inline` tokens are substituted into utilities and are not real
    custom properties, so the font variables are spelled out here.) */
 .ds-page {
   font-family: var(--font-plex-arabic), var(--font-cairo), sans-serif;
 }
-.ds-page :is(h1, h2, h3) {
-  font-family: var(--font-cairo), sans-serif;
-}
+/* On <body>, where next/font puts the families' own variables. */
+body { --font-voice: var(--font-alexandria), var(--font-cairo), sans-serif; }
+[data-look="desert"] body { --font-voice: var(--font-marhey), var(--font-cairo), sans-serif; }
+/* a row's own small title (h3) is read, like the row */
+:is(h1, h2) { font-family: var(--font-voice); }
+/* a figure is read, not said */
+.nums.font-heading, :is(h1, h2) .nums { font-family: var(--font-plex-arabic), var(--font-cairo), sans-serif; }
 
 @keyframes ds-skeleton {
   0% { opacity: 1; }
@@ -648,10 +644,12 @@ html[data-focus] {
   --ds-brand: #a84a24; --ds-brand-hover: #96401d; --ds-brand-edge: #6f2d13; --ds-accent: #e9a23b;
   --ds-info-soft: #fbe6cf; --ds-info-line: #e9bf95; --ds-info-ink: #8a3c1a;
   --ds-shadow-card: 0 1px 2px rgb(90 50 20 / 0.07); --ds-shadow-menu: 0 4px 12px rgb(90 50 20 / 0.13); --ds-shadow-dialog: 0 16px 40px rgb(90 50 20 / 0.2);
-  --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #2b1710; --fox-fur-light: #f6cf97; --fox-fur-far: #bd7f42; --fox-tip: #fff1d8; --fox-rim: drop-shadow(0 0 0.8px rgb(255 252 244 / 0.95)) drop-shadow(0 0 0.6px rgb(120 70 30 / 0.4));
+  --desk: #e6c79a; --fox-fur: #edbe7f; --fox-fur-deep: #dda05c; --fox-ear: #fbe0bb; --fox-ear-deep: #cb6b3c; --fox-shade: #8a4522; --fox-muzzle: #fff7e8; --fox-lid: #e0a765; --fox-dark: #2b1710; --fox-fur-light: #f6cf97; --fox-fur-far: #bd7f42; --fox-tip: #fff1d8; --fox-rim: drop-shadow(0 0 0.7px rgb(120 70 30 / 0.45));
   --land: url(/look/land-desert.webp); --land-small: url(/look/land-desert-s.webp); --subjects: url(/look/subjects-desert.webp); --lamp-x: 84%; --lamp-y: 21%;
 }
-.dark[data-look="desert"] {
+/* also a part of the page that is always dark (the landing page's evening) */
+[data-look="desert"] .dark { --ds-brand: #a84a24; --ds-brand-hover: #96401d; --ds-accent: #e9a23b; }
+.dark[data-look="desert"], [data-look="desert"] .dark {
   --accent-text: #f3b98a;
   --background: #17100b; --foreground: #f7ecdc; --card: #211811; --card-foreground: #f7ecdc; --popover: #261c14; --popover-foreground: #f7ecdc;
   --primary: #bd5a30; --secondary: #2d2118; --secondary-foreground: #f7ecdc; --muted-text: #c9b196; --accent-shadcn: #2d2118; --accent-foreground: #f7ecdc;

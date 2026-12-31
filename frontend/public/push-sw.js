@@ -19,7 +19,8 @@ const PAGES = `faten-pages-${VERSION}`;
 // Hashed file names never change meaning, so these survive deploys: a tab
 // still running the old version can keep loading its own chunks.
 const STATIC = "faten-static";
-const ASSETS = "faten-assets";
+// -2: the building plan is another file now, and the old one is let go
+const ASSETS = "faten-assets-2";
 const KEEP = new Set([PAGES, STATIC, ASSETS]);
 const STATIC_LIMIT = 400;
 const PAGE_TIMEOUT_MS = 4000;
@@ -160,7 +161,7 @@ async function warm() {
   }
   // Large pictures, kept once: the map, and the offline page's own.
   const assets = await caches.open(ASSETS);
-  for (const file of ["/base-map.webp", OFFLINE_PICTURE]) {
+  for (const file of ["/floor-plan.webp", OFFLINE_PICTURE]) {
     if (!(await assets.match(file))) await assets.add(file).catch(() => undefined);
   }
 }

@@ -17,8 +17,14 @@ test("profile tabs keep their place in the URL and one save bar covers the edits
 
   await tabs.getByRole("tab", { name: "الخصوصية" }).click();
   await expect(page).toHaveURL(/#account$/);
-  await expect(page.getByRole("button", { name: "عرض الجولة التعريفية مرة ثانية" })).toBeVisible();
 
   await page.goto("/profile/#notifications");
-  await expect(page.getByRole("heading", { name: "الإشعارات على الجوال" })).toBeVisible();
+  // the link goes to the card itself, not to the top of the settings
+  await expect(page.getByRole("heading", { name: "الإشعارات على الجوال" })).toBeInViewport();
+  await expect(tabs.getByRole("tab", { name: "الإعدادات" })).toHaveAttribute("aria-selected", "true");
+
+  // each paper has one place that takes it
+  await page.goto("/profile/");
+  await expect(page.getByRole("link", { name: /الجدول الدراسي/ })).toHaveAttribute("href", /\/schedule/);
+  await expect(page.getByRole("link", { name: /السجل الأكاديمي/ })).toHaveAttribute("href", /\/transcript/);
 });

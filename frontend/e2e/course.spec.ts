@@ -27,7 +27,7 @@ test("the list opens a course that already knows its exam, times and absences", 
   await expect(crumb.locator("[aria-current=page]")).toHaveText(DB);
   await expect(page.getByRole("region", { name: "الاختبارات" })).toContainText("فصلي");
   await expect(page.getByRole("region", { name: "أوقات المحاضرات" })).toContainText("الثلاثاء 10:00 ص");
-  await expect(page.getByRole("region", { name: "أثرها على معدلك" })).toContainText("3.63"); // (3.56×15 + 4×3) ÷ 18
+  await expect(page.getByRole("region", { name: "أثرها على معدلك" })).toContainText("3.62"); // the same as «محاكي المعدل»: the term's other course counts as the GPA of today
   await page.getByRole("button", { name: "سجّل غياب" }).click();
   await page.getByRole("button", { name: "بدون عذر", exact: true }).click();
   await expect(page.getByRole("button", { name: "السجل (1)" })).toBeVisible();

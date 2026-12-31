@@ -12,11 +12,8 @@ import { isActivePath, normalizePath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { PageIcon, hasPageIcon } from "@/components/look/page-icon";
 
-/** Tools that belong to no single space; they used to be reachable only from the account menu. */
-const TOOLS = [
-  { href: "/locations", label: "الخريطة والقاعات" },
-  { href: "/community", label: "تقييمات المواد" },
-];
+/** Belongs to no single space; on a phone it is in the account menu. */
+const TOOLS = [{ href: "/locations", label: "الخريطة والقاعات" }];
 
 const ITEM =
   "flex min-h-11 items-center gap-3 rounded-card px-3 text-body font-medium motion-fast transition-colors focus-ring";
@@ -46,7 +43,7 @@ export default function AppSidebar() {
         <span className="font-heading text-heading font-bold">فطن</span>
       </Link>
 
-      <Button onClick={() => openPalette(true)} variant="bare" className="flex h-11 items-center gap-2 rounded-control border border-line bg-surface-sunken px-3 text-small text-ink-muted hover:border-line-strong hover:text-ink">
+      <Button onClick={() => openPalette(true)} variant="bare" className="flex h-11 shrink-0 items-center gap-2 rounded-control border border-line bg-surface-sunken px-3 text-small text-ink-muted hover:border-line-strong hover:text-ink">
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="flex-1 text-start">ابحث أو انتقل…</span>
         <kbd className="rounded border border-line px-1.5 text-caption" dir="ltr" aria-hidden>Ctrl K</kbd>

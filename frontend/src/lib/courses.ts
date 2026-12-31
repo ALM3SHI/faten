@@ -118,8 +118,15 @@ export function creditsLabel(n: number): string {
   return n === 1 ? "ساعة" : n === 2 ? "ساعتين" : `${n} ساعات`;
 }
 
-/** The cumulative GPA after this one course, everything else unchanged. */
-export function gpaAfter(gpa: number, earnedHours: number, credits: number, points: number): number | null {
-  if (!(gpa > 0) || !(earnedHours > 0) || !(credits > 0)) return null;
-  return (gpa * earnedHours + points * credits) / (earnedHours + credits);
+export type TermCourse = Pick<EnrichedCourse, "code" | "name" | "nameAr" | "nameEn" | "creditHours"> & Partial<Pick<EnrichedCourse, "difficulty">>;
+
+/** What the student studies this term, for a study plan: from the record, and from the timetable what the record does not have. */
+export function termCourses(schedule: ScheduleSlot[], registered: EnrichedCourse[]): TermCourse[] {
+  const out = new Map<string, TermCourse>(registered.map((c) => [courseKey(c.code), c]));
+  for (const s of schedule) {
+    const code = (s.course_code || s.course_name || "").trim();
+    const key = courseKey(code);
+    if (key && !out.has(key)) out.set(key, { code, name: s.course_name || code, nameAr: s.course_name || code, nameEn: "", creditHours: 3 });
+  }
+  return [...out.values()];
 }

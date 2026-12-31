@@ -37,7 +37,7 @@ test("packs saved on another device appear after sign-in", async ({ page }) => {
   });
   await signIn(page);
   await page.goto("/study/");
-  await expect(page.getByText("إدارة الذاكرة في أنظمة التشغيل")).toBeVisible();
+  await expect(page.getByText("إدارة الذاكرة في أنظمة التشغيل", { exact: true })).toBeVisible();
 });
 
 test("deleting a pack reaches the account, and logout clears the device", async ({ page }) => {
@@ -86,7 +86,7 @@ test("flashcards: hard cards come back, progress is saved with the pack", async 
   await signIn(page);
   await page.goto("/study/");
   await expect(page.getByText("3 بطاقات للمراجعة")).toBeVisible();
-  await page.getByText("بطاقات الشبكات").click();
+  await page.getByRole("region", { name: "ملفاتك" }).getByText("بطاقات الشبكات").click();
   await page.getByRole("tab", { name: "البطاقات" }).click();
   await expect(page.getByText("باقي اليوم: 3 من 3 بطاقة")).toBeVisible();
 

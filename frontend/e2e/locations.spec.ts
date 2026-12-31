@@ -13,7 +13,7 @@ test("search finds a room, and picking it draws a route from the main entrance",
 
   await library.click();
   await expect(page.getByRole("heading", { name: "المكتبة", level: 3 })).toBeVisible();
-  await expect(page.getByText("المدخل الرئيسي")).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("المدخل الرئيسي")).toBeVisible();
   await page.getByRole("button", { name: "ابدأ", exact: true }).click();
   await expect(page.getByRole("heading", { name: "المسار" })).toBeVisible();
   await expect(page.getByText("المسافة")).toBeVisible();
@@ -31,4 +31,28 @@ test("the map can be zoomed and reset", async ({ page }) => {
   await page.getByRole("button", { name: "تصغير" }).click();
   await page.getByRole("button", { name: "إعادة الضبط" }).click();
   await expect(page.getByRole("heading", { name: "الخريطة والقاعات", level: 1 })).toBeVisible();
+});
+
+test("the plan says what it covers, and is read by the names the list uses", async ({ page }) => {
+  await page.goto("/locations/?target=Room_75");
+  await expect(page.getByText("الدور الأرضي لمبنى واحد.")).toBeVisible();
+  await expect(page.locator("img.floor-plan")).toHaveAttribute("src", "/floor-plan.webp");
+  await expect(page.locator("svg text", { hasText: /^76$/ })).toHaveCount(1);
+  await expect(page.locator("svg text", { hasText: /^G\d/ })).toHaveCount(0);
+});
+
+test("a place whose door is not drawn is shown, and no way to it is offered", async ({ page }) => {
+  await page.goto("/locations/?target=Room_12");
+  await expect(page.getByText(/ما عندنا بابها/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "ابدأ", exact: true })).toHaveCount(0);
+});
+
+test("a room of another building: the student writes the way once", async ({ page }) => {
+  await page.goto("/locations/?room=B-112");
+  await expect(page.getByRole("status").filter({ hasText: "مو على خريطتنا" })).toBeVisible();
+  await page.getByRole("button", { name: "اكتب طريقها" }).click();
+  await page.getByLabel("كيف توصل لها؟").fill("من المدخل الجانبي");
+  await page.getByRole("button", { name: "احفظ" }).click();
+  await page.reload();
+  await expect(page.getByText("من المدخل الجانبي", { exact: true })).toBeVisible();
 });

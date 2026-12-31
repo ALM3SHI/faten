@@ -10,16 +10,16 @@ test("desktop sidebar: the spaces, the pages of the current space, and the tools
   await page.goto("/exams/");
 
   const spaces = page.getByRole("navigation", { name: "الأقسام" });
-  await expect(spaces.getByRole("link")).toHaveText(["اليوم", "وقتي", "فطن", "معدّلي"]);
+  await expect(spaces.getByRole("link")).toHaveText(["اليوم", "وقتي", "موادي", "فطن", "معدّلي"]);
 
   // every page of «وقتي» is one click away, and the current one is marked
   const inSpace = page.getByRole("navigation", { name: "صفحات وقتي" });
-  await expect(inSpace.getByRole("link")).toHaveText(["وقتي", "موادي", "الجدول", "الاختبارات", "الغياب", "جلسة تركيز"]);
+  await expect(inSpace.getByRole("link")).toHaveText(["وقتي", "الجدول", "الاختبارات", "الغياب", "جلسة تركيز"]);
   await expect(inSpace.getByRole("link", { name: "الاختبارات" })).toHaveAttribute("aria-current", "page");
   await inSpace.getByRole("link", { name: "الغياب" }).click();
   await expect(page).toHaveURL(/\/attendance\/?$/);
 
-  // the map and the reviews are no longer hidden in the account menu
+  // the map is not hidden in the account menu
   await page.getByRole("navigation", { name: "أدوات" }).getByRole("link", { name: "الخريطة والقاعات" }).click();
   await expect(page).toHaveURL(/\/locations\/?$/);
   await expect(page.getByRole("heading", { name: "الخريطة والقاعات", level: 1 })).toBeVisible();
@@ -79,6 +79,25 @@ test("command palette: opens with Ctrl+K, finds a room, and closes with Escape",
   await expect(page.getByText(/إلى\s*المكتبة/)).toBeVisible();
 });
 
+test("command palette: a course is found by its name, its code or its room", async ({ page }) => {
+  await page.goto("/dashboard/");
+  await expect(page.getByRole("heading", { name: /^أهلاً/ })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const box = page.getByRole("combobox");
+  for (const q of ["قواعد", "cs3302", "B-204"]) {
+    await box.fill(q);
+    await expect(page.getByRole("option").first()).toContainText("قواعد البيانات");
+  }
+  await expect(page.getByRole("option").first()).toContainText("باقي");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/course\/?\?code=CS3302$/);
+
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").fill("أضف اختبار");
+  await page.getByRole("option", { name: /أضف اختبارًا/ }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "إضافة اختبار" })).toBeVisible();
+});
+
 test("command palette: arrow keys move, and any text can be sent to Faten", async ({ page }) => {
   await page.goto("/dashboard/");
   await expect(page.getByRole("heading", { name: /^أهلاً/ })).toBeVisible();
@@ -91,7 +110,7 @@ test("command palette: arrow keys move, and any text can be sent to Faten", asyn
   await expect(page.getByRole("option")).toHaveCount(1);
   await expect(ask).toHaveAttribute("aria-selected", "true");
   await box.press("Enter");
-  await expect(page).toHaveURL(/\/chat\/\?query=/);
+  await expect(page).toHaveURL(/\/chat\/?$/);
   await expect(page.getByRole("button", { name: /عرض المصدر: المادة 14/ })).toBeVisible();
 });
 

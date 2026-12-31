@@ -7,7 +7,7 @@ import { ApiError, errorMessageFromBody, fetchRawWithAuth, fetchWithAuth } from 
 import { STORAGE_KEYS } from './core'; // STORAGE_KEYS.THEME only (Phase 4C.5)
 import {
   buildClientContext,
-  dispatchClientActions,
+  applyClientActions,
   type ClientAction,
   type ClientContextSnapshot,
 } from './chat-client-actions';
@@ -47,7 +47,7 @@ export interface ChatResponse {
    *  `executeClientTool` path (navigate_to_page, change_theme, etc). */
   actions?: AIAction[];
   /** New structured directives the agent emitted via emit_client_action;
-   *  dispatched into the Zustand stores by `dispatchClientActions`. */
+   *  dispatched into the Zustand stores by `applyClientActions`. */
   client_actions?: ClientAction[];
   conversationId?: string;
   error_type?: ChatErrorType | null;
@@ -61,7 +61,8 @@ const SERVER_ONLY_TOOLS = new Set([
   'search_regulations', 'get_university_news', 'get_attendance_status', 'record_absence',
   'get_day_schedule', 'get_graduation_progress', 'remember_fact', 'forget_fact',
   'get_course_info', 'get_course_reviews', 'get_student_data', 'analyze_transcript',
-  'get_gpa_history', 'predict_gpa_pathway', 'get_upcoming_exams',
+  'get_gpa_history', 'predict_gpa_pathway', 'get_upcoming_exams', 'get_academic_plan', 'create_study_plan',
+  'complete_task', 'modify_study_session', 'update_learning_preferences', 'add_semester_gpa', 'send_notification',
 ]);
 
 export async function executeClientTool(
@@ -168,7 +169,7 @@ async function postProcessChatResponse(data: ChatResponse): Promise<void> {
 
   // New structured client-action channel (Zustand mutations).
   if (data.client_actions && data.client_actions.length > 0) {
-    dispatchClientActions(data.client_actions);
+    applyClientActions(data.client_actions, data.actions);
   }
 
   // Server tools (update_profile, add_course, plan mutations, …) write
@@ -180,7 +181,9 @@ async function postProcessChatResponse(data: ChatResponse): Promise<void> {
 
 export interface ChatStreamHandlers {
   onToken?: (text: string) => void;
-  onStatus?: (tool: string) => void;
+  onStatus?: (tool: string, about?: string) => void;
+  /** A tool has finished, and whether it worked. */
+  onStep?: (tool: string, ok: boolean) => void;
 }
 
 export const AIService = {
@@ -260,7 +263,8 @@ export const AIService = {
       buffer = rest;
       for (const ev of events) {
         if (ev.type === 'token' && ev.text) opts.onToken?.(ev.text);
-        else if (ev.type === 'status' && ev.tool) opts.onStatus?.(ev.tool);
+        else if (ev.type === 'status' && ev.tool) opts.onStatus?.(ev.tool, ev.about);
+        else if (ev.type === 'step' && ev.tool) opts.onStep?.(ev.tool, ev.ok !== false);
         else if (ev.type === 'done') final = ev.response as ChatResponse;
         else if (ev.type === 'error') throw new Error(ev.message || 'حدث خطأ أثناء الرد');
       }

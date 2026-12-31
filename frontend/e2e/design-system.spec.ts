@@ -45,14 +45,17 @@ test.describe("design system reference", () => {
     expect(smallest).toBeGreaterThanOrEqual(12);
   });
 
-  test("body text reads in IBM Plex Sans Arabic and headings stay in Cairo", async ({ page }) => {
+  test("body text reads in IBM Plex Sans Arabic and headings in the voice of the look", async ({ page }) => {
     await page.evaluate(() => document.fonts.ready);
     const family = (id: string) => page.getByTestId(id).evaluate((el) => getComputedStyle(el).fontFamily);
     const loaded = (name: RegExp) => page.evaluate((src) => [...document.fonts].some((f) => f.status === "loaded" && new RegExp(src, "i").test(f.family)), name.source);
-    expect(await family("sample-body")).not.toBe(await family("sample-heading"));
-    expect(await family("sample-heading")).toBe(await page.locator("h1").evaluate((el) => getComputedStyle(el).fontFamily));
+    const voice = await page.locator("h1").evaluate((el) => getComputedStyle(el).fontFamily);
+    expect(voice).toMatch(/alexandria/i);
+    // a row's own small title is read, like its text
+    expect(await family("sample-body")).not.toBe(voice);
+    expect(await family("sample-heading")).toBe(await family("sample-body"));
     expect(await loaded(/plex/)).toBe(true);
-    expect(await loaded(/cairo/)).toBe(true);
+    expect(await loaded(/alexandria/)).toBe(true);
   });
 
 });
@@ -85,4 +88,19 @@ test.describe("default theme", () => {
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await context.close();
   });
+});
+
+test("each look has its own voice, and a visitor downloads only that one", async ({ browser }) => {
+  for (const [look, mine, other] of [["faten", "alexandria", "marhey"], ["desert", "marhey", "alexandria"]]) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.addInitScript((l) => localStorage.setItem("uqu-look", l), look);
+    await page.goto("/");
+    const family = await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily);
+    expect(family.split(",")[0].toLowerCase()).toContain(mine);
+    const loaded = (name: string) => page.evaluate((n) => [...document.fonts].some((f) => f.status === "loaded" && f.family.toLowerCase().includes(n)), name);
+    await expect.poll(() => loaded(mine)).toBe(true);
+    expect(await loaded(other)).toBe(false);
+    await context.close();
+  }
 });

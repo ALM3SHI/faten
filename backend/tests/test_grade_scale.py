@@ -30,3 +30,20 @@ def test_frontend_scale_matches_backend():
     assert {k: v for k, v in front.items() if k != "DN"} == OFFICIAL
     assert front["DN"] == 0.0
     assert {k for k, v in pairs.items() if v == "null"} == NON_GPA_GRADES
+
+
+def test_the_gpa_history_is_the_transcripts(fake_db):
+    import asyncio
+
+    from agent.tools_executor import execute_tool
+
+    ask = lambda: asyncio.run(execute_tool("get_gpa_history", {}, "u1", fake_db))  # noqa: E731
+    assert ask()["success"] is False
+    fake_db.store[("users", "u1", "academic_record", "main")] = {"completedCourses": [
+        {"code": "CS1", "creditHours": 3, "grade": "A", "gradePoints": 3.75, "semester": "الفصل الأول 1446/1447"},
+        {"code": "CS2", "creditHours": 3, "grade": "B", "gradePoints": 3.0, "semester": "الفصل الثاني 1446/1447"},
+        {"code": "CS3", "creditHours": 3, "grade": "W", "gradePoints": None, "semester": "الفصل الثاني 1446/1447"},
+    ]}
+    out = ask()
+    assert [s["term_gpa"] for s in out["semesters"]] == [3.75, 3.0]
+    assert out["semesters"][-1]["cumulative_gpa"] == 3.375

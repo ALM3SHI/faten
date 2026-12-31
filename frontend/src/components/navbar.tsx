@@ -63,7 +63,7 @@ export function Navbar() {
             <Link href="/" prefetch={false} className="app-topbar-brand flex items-center gap-2 group" aria-label="فطن — الصفحة الرئيسية">
               <LogoMark />
               <div className="hidden md:block">
-                <span className="font-bold text-lg">فطن</span>
+                <span className="font-heading text-lg font-bold">فطن</span>
               </div>
             </Link>
 
@@ -115,7 +115,7 @@ export function Navbar() {
             ) : user ? (
               <AccountMenu
                 name={profileName || user.displayName || user.email?.split("@")[0] || ""}
-                active={["/profile", "/locations", "/community", "/admin"].some((h) => isActivePath(pathname, h))}
+                active={["/profile", "/locations", "/admin"].some((h) => isActivePath(pathname, h))}
               />
             ) : (
               <Link href="/login" className={buttonClass({ variant: "primary", size: "sm", className: "px-6" })}>

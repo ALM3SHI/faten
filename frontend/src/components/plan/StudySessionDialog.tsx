@@ -18,7 +18,7 @@ import {
   parseLocalDate,
   weekdayNameFromDate,
 } from "@/lib/schedule-grid";
-import type { EnrichedCourse } from "@/lib/transcript-parser";
+import type { TermCourse } from "@/lib/courses";
 import type { PlanPriority, PlanTask, PlanTaskType } from "@/store/planStore";
 
 const CUSTOM_COURSE = "OTHER";
@@ -45,7 +45,7 @@ export interface StudySessionDialogProps {
   onOpenChange: (open: boolean) => void;
   mode: "add" | "edit";
   initialTask?: PlanTask;
-  courses: EnrichedCourse[];
+  courses: TermCourse[];
   onSubmit: (task: PlanTask) => void;
   /** ADD mode only: fields chosen for the student (a course, a day). */
   prefill?: { courseCode?: string; suggestedDay?: string };
@@ -88,7 +88,7 @@ function emptyFormState(): SessionFormState {
   };
 }
 
-function courseSelectValue(code: string, courses: EnrichedCourse[]): string {
+function courseSelectValue(code: string, courses: TermCourse[]): string {
   if (!code) return CUSTOM_COURSE;
   const match = courses.find((c) => c.code === code);
   return match ? match.code : CUSTOM_COURSE;

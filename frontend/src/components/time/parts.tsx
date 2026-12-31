@@ -3,18 +3,21 @@
 /**
  * Small pieces shared by «وقتي» (components/time/week-view.tsx) and
  * «اليوم» (app/dashboard/page.tsx): the next-exam banner, the absence
- * button on a lecture, the room link, and the list of «وقتي» tools.
+ * button on a lecture, the room and its link, and the list of «وقتي» tools.
  */
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ds/button";
 import { MapPin } from "lucide-react";
-import { formatClock, roomHref } from "@/lib/agenda";
-import { EXAM_TYPE_LABELS, daysBetween, upcomingExams, weekdayAr } from "@/lib/exams";
+import { formatClock } from "@/lib/agenda";
+import { EXAM_TYPE_LABELS, daysBetween, upcomingExams, weekdayAr, whenLabel } from "@/lib/exams";
+import { roomOnMap } from "@/lib/rooms";
 import type { AbsenceLevel } from "@/lib/attendance";
 import { cn } from "@/lib/utils";
 import { useAttendanceStore } from "@/store/attendanceStore";
 import { useExamsStore } from "@/store/examsStore";
+import type { ScheduleSlot } from "@/store/scheduleStore";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
 import { feel } from "@/store/fennecStore";
 import { PageIcon } from "@/components/look/page-icon";
@@ -26,112 +29,119 @@ const LEVEL_TONE: Record<AbsenceLevel, string> = {
   deprived: "text-danger-ink",
 };
 
-/** «أقرب اختبار» with a day countdown; nothing when no exam is ahead. */
-export function NextExam({ today, className }: { today: string; className?: string }) {
-  const exams = useExamsStore((s) => s.exams);
-  const exam = upcomingExams(exams, today)[0];
+/** «أقرب اختبار» and how far it is; nothing when no exam is ahead. `action`: what can be done about it today. */
+export function NextExam({ today, action, className }: { today: string; action?: ReactNode; className?: string }) {
+  const exam = upcomingExams(useExamsStore((s) => s.exams), today)[0];
   if (!exam) return null;
-  const days = daysBetween(today, exam.date);
   return (
-    <Link data-fennec="exam-next"
-      href="/exams"
-      prefetch={false}
-      className={cn(
- "flex items-center justify-between gap-4 rounded-card bg-warning-soft border border-warning-line px-5 py-4 hover:bg-warning-soft transition-colors",
-        className,
-      )}
-    >
-      <div className="min-w-0">
-        <div className="text-caption font-bold text-warning-ink">أقرب اختبار</div>
-        <div className="font-bold truncate">
-          {exam.subject} — {EXAM_TYPE_LABELS[exam.exam_type] ?? "اختبار"}
-        </div>
-        <div className="text-caption text-ink-muted">
-          {weekdayAr(exam.date)} {exam.date.split("-").reverse().slice(0, 2).join("/")}
-          {exam.time ? `، ${formatClock(exam.time)}` : ""}
-        </div>
-      </div>
-      <div className="text-center shrink-0 text-warning-ink">
-        {days <= 1 ? (
-          <div className="text-subheading font-bold">{days <= 0 ? "اليوم" : "غداً"}</div>
-        ) : (
-          <>
-            <div className="text-title font-bold leading-none">{days}</div>
-            <div className="text-caption">{days === 1 ? "يوم" : days <= 10 ? "أيام" : "يوماً"}</div>
-          </>
-        )}
-      </div>
-    </Link>
+    <div data-fennec="exam-next" className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-warning-line bg-warning-soft px-5 py-4", className)}>
+      <Link href="/exams" prefetch={false} className="flex min-w-0 flex-1 basis-56 items-center justify-between gap-4 rounded-control focus-ring">
+        <span className="min-w-0">
+          <span className="block text-caption font-bold text-warning-ink">أقرب اختبار، {EXAM_TYPE_LABELS[exam.exam_type] ?? "اختبار"}</span>
+          <span className="block font-bold text-ink">{exam.subject}</span>
+          <span className="nums block text-small text-ink-muted">
+            {weekdayAr(exam.date)} {exam.date.split("-").reverse().slice(0, 2).map(Number).join("/")}
+            {exam.time ? `، ${formatClock(exam.time)}` : ""}
+          </span>
+        </span>
+        <span className="nums shrink-0 text-subheading font-bold text-warning-ink">{whenLabel(daysBetween(today, exam.date))}</span>
+      </Link>
+      {action}
+    </div>
   );
 }
 
 /**
- * Absence status of a lecture's course and the «غبت» toggle for that date.
- * Only dates up to today can be marked.
+ * «غبت» on a lecture that has begun, then what was written down and the two
+ * ways to change it. Beside it, unless `compact`, how the course stands.
  */
-export function LectureAbsence({ code, date, today, compact = false }: { code: string; date: string; today: string; compact?: boolean }) {
+export function LectureAbsence({ said = false, code, date, today, compact = false, begun = true }: { /** The line above it warns already. */ said?: boolean; code: string; date: string; today: string; compact?: boolean; /** Today's lecture has started: before that there is nothing to have missed. */ begun?: boolean }) {
   // Select the stored object itself: a fresh `?? []` would be a new value on
   // every render and loop the store subscription forever.
   const record = useAttendanceStore((s) => s.courses[code]);
-  const addAbsence = useAttendanceStore((s) => s.addAbsence);
-  const removeAbsence = useAttendanceStore((s) => s.removeAbsence);
+  const { addAbsence, removeAbsence, toggleExcused } = useAttendanceStore.getState();
   const row = useAttendanceRows().find((r) => r.code === code);
   const marked = record?.entries.find((e) => e.date === date);
-  const canMark = date <= today;
+  const canMark = date < today || (date === today && begun);
+  const standing = row && !compact && !said ? (
+    <span className={cn("text-small font-semibold", LEVEL_TONE[row.st.level])}>
+      {row.st.level === "deprived" ? "تجاوزت حد الغياب" : `الغياب ${row.st.unexcused} من ${row.st.maxUnexcused} بدون عذر`}
+    </span>
+  ) : null;
+  const link = "tap-area min-h-8 rounded-control font-bold text-info-ink underline underline-offset-4";
 
-  return (
-    <span className="flex items-center justify-between gap-3">
-      {row && !compact ? (
-        <span className={cn("text-caption font-bold", LEVEL_TONE[row.st.level])}>
-          {row.st.level === "deprived" ? "تجاوزت حد الغياب" : `الغياب ${row.st.unexcused} من ${row.st.maxUnexcused} بدون عذر`}
-        </span>
-      ) : (
-        <span />
-      )}
-      {canMark && (
-        <Button variant="bare"
-          type="button"
+  if (marked) {
+    return (
+      <span role="status" className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-muted">
+        <b className={marked.excused ? "text-ink" : "text-danger-ink"}>{marked.excused ? "غبت بعذر" : "سجّلتها بدون عذر"}</b>
+        <Button variant="bare" onClick={() => toggleExcused(code, marked.id)} className={link}>
+          {marked.excused ? "بدون عذر" : "عندك عذر؟"}
+        </Button>
+        <Button
+          variant="bare"
           onClick={() => {
-            if (marked) {
-              removeAbsence(code, marked.id);
-              feel("happy", { ms: 1500, words: "تمام، شلتها." });
-            } else {
-              addAbsence(code, date, false);
-              feel("worried", { ms: 2000, words: "سجّلتها عليك." });
-            }
+            removeAbsence(code, marked.id);
+            feel("happy", { ms: 1500, words: "تمام، شلتها." });
           }}
-          aria-pressed={!!marked}
-          className={cn(
- "h-8 px-3 rounded-full border text-caption font-bold transition-colors shrink-0",
-            marked
-              ? "border-danger-line bg-danger-soft text-danger-ink"
-              : "border-line-strong text-ink-muted hover:text-ink hover:bg-surface-sunken",
-          )}
+          className={link}
         >
-          {marked ? "سُجّل غياب" : "غبت"}
+          تراجع
+        </Button>
+        {standing}
+      </span>
+    );
+  }
+  if (!canMark && !standing) return null;
+  return (
+    <span className="mt-1 flex items-center gap-3">
+      {canMark && (
+        <Button
+          variant="bare"
+          onClick={() => {
+            addAbsence(code, date, false);
+            feel("worried", { ms: 2000, words: "سجّلتها عليك." });
+          }}
+          className="tap-area h-8 rounded-full border border-line-strong px-3 text-small font-semibold text-ink-muted motion-fast transition-colors hover:bg-surface-sunken hover:text-ink"
+        >
+          غبت
         </Button>
       )}
+      {standing}
     </span>
   );
 }
 
-/** «وين القاعة؟» — opens the indoor map on the room when it is numbered. */
-export function RoomLink({ room, className }: { room?: string | null; className?: string }) {
+/** Where a lecture is, large enough to read while walking. */
+export function Room({ slot, className }: { slot: Pick<ScheduleSlot, "room" | "building">; className?: string }) {
+  const room = String(slot.room ?? "").trim();
+  if (!room && !slot.building) return null;
+  const named = /^[^\d\sA-Za-z]/.test(room);
+  return (
+    <p className={cn("text-subheading font-bold", className)}>
+      {slot.building && <>مبنى <bdi>{slot.building}</bdi>{room && "، "}</>}
+      {room && (named ? room : <>قاعة <bdi dir="ltr">{room}</bdi></>)}
+    </p>
+  );
+}
+
+/** «وين القاعة؟»: only for a room the plan of the building really has. */
+export function RoomLink({ room, building, className }: { room?: string | null; building?: string | null; className?: string }) {
+  const href = roomOnMap(room, building);
+  if (!href) return null;
   return (
     <Link
-      href={roomHref(room)}
+      href={href}
       prefetch={false}
-      aria-label="وين القاعة؟"
+      aria-label={`وين القاعة ${room}؟`}
       title="وين القاعة؟"
-      className={cn("w-9 h-9 shrink-0 rounded-control bg-surface-sunken hover:bg-surface-sunken flex items-center justify-center", className)}
+      className={cn("flex size-11 shrink-0 items-center justify-center rounded-control bg-surface-sunken hover:text-info-ink focus-ring", className)}
     >
-      <MapPin className="w-4 h-4" aria-hidden />
+      <MapPin className="size-4" aria-hidden />
     </Link>
   );
 }
 
 const TOOLS = [
-  { href: "/course", label: "موادي" },
   { href: "/schedule", label: "الجدول" },
   { href: "/exams", label: "الاختبارات" },
   { href: "/attendance", label: "الغياب" },
@@ -145,7 +155,7 @@ const TOOLS = [
 export function QuickTools() {
   return (
     <section aria-label="كل أدوات وقتي" className="lg:hidden">
-      <ul className="grid grid-cols-5 gap-1.5 sm:gap-2">
+      <ul className="grid grid-cols-4 gap-1.5 sm:gap-2">
         {TOOLS.map(({ href, label }) => (
           <li key={href}>
             <Link href={href} prefetch={false} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-line bg-surface px-1 py-2 text-center text-caption font-bold hover:bg-surface-sunken transition-colors focus-ring">

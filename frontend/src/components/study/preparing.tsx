@@ -1,10 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Circle, FileText, Loader2, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ds/button";
 import { cn } from "@/lib/utils";
+import type { Tool } from "@/components/fennec/desk";
 import { loadJob, type PrepJob } from "@/lib/tutor";
+
+const DeskCanvas = dynamic(() => import("@/components/fennec/desk-canvas"), { ssr: false });
+
+/** What فطن does with his paws at each stage of the real job. */
+const HANDS: Record<NonNullable<PrepJob["stage"]>, Tool> = { reading: "leaf", vision: "leaf", structure: "write", lesson: "type", saving: "write" };
 
 const STAGES: { id: NonNullable<PrepJob["stage"]>; label: string }[] = [
   { id: "reading", label: "نقرأ صفحات الملف والجداول" },
@@ -119,8 +126,8 @@ export function PreparingCard({
         <div className="min-w-0 flex-1">
           <h2 className="font-bold">نجهّز دورتك</h2>
           {name && (
-            <p className="truncate text-small text-ink-muted" dir="auto" title={job.fileName}>
-              {name}
+            <p className="truncate text-small text-ink-muted" title={job.fileName}>
+              <bdi>{name}</bdi>
             </p>
           )}
         </div>
@@ -140,6 +147,10 @@ export function PreparingCard({
         <div className="h-full rounded-full bg-brand transition-all duration-700 motion-reduce:transition-none" style={{ width: `${Math.max(4, pct)}%` }} />
       </div>
 
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-end sm:gap-6">
+        <div className="h-32 shrink-0">
+          <DeskCanvas tool={HANDS[job.stage ?? "reading"]} done={Math.max(0, current)} size={118} />
+        </div>
       <ol className="space-y-2" aria-live="polite">
         {shown.map((s) => {
           const i = STAGES.findIndex((x) => x.id === s.id);
@@ -163,6 +174,7 @@ export function PreparingCard({
           );
         })}
       </ol>
+      </div>
 
       <p className="text-caption leading-6 text-ink-muted">
         قد يأخذ دقيقة أو أكثر في المحاضرات الطويلة. تبدأ بالوحدة الأولى جاهزة، والوحدات التالية تُجهَّز وأنت تذاكر. تقدر تطلع من الصفحة — نكمل تجهيزها وتلقاها هنا في محاضراتك، وإذا انقطع شيء نكمل من حيث توقفنا.
