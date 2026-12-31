@@ -13,7 +13,9 @@ test("privacy page is public and its sections are linked from the top", async ({
 
 test("landing page shows the product, the FAQ, and structured data for search engines", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("img", { name: /شاشة «اليوم» في فطن/ }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("صار له فطن");
+  // the app itself, not a picture of it
+  await expect(page.getByText("الذكاء الاصطناعي").first()).toBeVisible();
   await page.getByText("هل فطن مجاني؟").click();
   await expect(page.getByText(/فطن مجاني لطلاب جامعة أم القرى/)).toBeVisible();
   const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent()) || "{}");

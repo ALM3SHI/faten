@@ -163,8 +163,6 @@ async function askChat(page, question, waitFor) {
   await page.getByText(waitFor).first().waitFor();
 }
 
-const PDF = { name: "ds.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") };
-
 /** The install prompt's screenshots (app/manifest.ts); the first is also the clip's poster. */
 async function stills(browser) {
   console.log("stills");
@@ -190,67 +188,6 @@ async function stills(browser) {
     await save(m, `phone-${name}-dark`, 780);
     await phone.close();
   }
-}
-
-/**
- * The screens written on the landing page's tablet (components/landing/lawh-scene.tsx).
- * Light theme only: there they are multiplied into the chalk, like ink. The
- * window has the proportions of the tablet's face.
- */
-async function lawh(browser) {
-  console.log("lawh");
-  const shot = async (name, visit, { clock = true, viewport = { width: 340, height: 650 } } = {}) => {
-    const context = await newContext(browser, { theme: "light", viewport, scale: 2, clock });
-    const page = await context.newPage();
-    await visit(page);
-    await settle(page);
-    await save(page, `scene/lawh-${name}`, 680);
-    await context.close();
-  };
-  await shot("today", (p) => p.goto(`${WEB}/dashboard/`));
-  await shot("map", async (p) => {
-    await p.goto(`${WEB}/locations/`);
-    await p.getByRole("textbox", { name: "بحث", exact: true }).fill("المكتبة");
-    await p.getByRole("button", { name: /^المكتبة/ }).click();
-    await p.getByRole("button", { name: "ابدأ", exact: true }).click();
-    await p.getByRole("heading", { name: "المسار" }).waitFor();
-    await settle(p, 1500);
-  }, { viewport: { width: 460, height: 880 } }); // same shape, taller: the drawn route fits under its summary
-  await shot("lesson", async (p) => {
-    await p.goto(`${WEB}/study/`);
-    await p.locator("#study-file").setInputFiles(PDF);
-    await p.getByRole("button", { name: "ابدأ الدرس" }).click();
-    await p.waitForURL(/tutor/);
-    const start = p.getByRole("button", { name: "ابدأ الموضوع الأول" });
-    if (await start.waitFor({ timeout: 4000 }).then(() => true, () => false)) {
-      await start.click();
-      await p.getByRole("button", { name: "ابدأ الشرح" }).click();
-      await settle(p, 600);
-    }
-    await p.reload();
-    const flow = p.getByRole("region", { name: /^تتبّع التدفق/ });
-    await flow.waitFor();
-    await flow.getByRole("button", { name: "الخطوة التالية" }).click();
-    await flow.evaluate((e) => e.scrollIntoView({ block: "center" }));
-  });
-  await shot(
-    "chat",
-    async (p) => {
-      await p.goto(`${WEB}/chat/`);
-      await settle(p, 400);
-      await askChat(p, "متى يصير الحرمان؟", /عرض المصدر|المادة \(14\)/);
-      await settle(p);
-      // from the question down, not from the end of the answer up
-      await p.getByText("متى يصير الحرمان؟").last().evaluate((e) => e.scrollIntoView({ block: "center" }));
-    },
-    { clock: false },
-  );
-  await shot("week", (p) => p.goto(`${WEB}/time/`));
-  await shot("record", async (p) => {
-    await p.goto(`${WEB}/record/`);
-    await p.getByText("3.62").first().waitFor();
-    await settle(p, 1000);
-  });
 }
 
 /** A short silent walkthrough: today → ask a regulation question → GPA → week. */
@@ -296,7 +233,6 @@ const only = process.argv[2];
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : process.env.CHANNEL ? { channel: process.env.CHANNEL } : {});
 try {
   if (!only || only === "stills") await stills(browser);
-  if (!only || only === "lawh") await lawh(browser);
   if (!only || only === "clip") await clip(browser);
 } finally {
   await browser.close();

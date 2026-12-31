@@ -1,0 +1,5 @@
+.camp { position: relative; isolation: isolate; overflow: clip; padding-top: 5rem; color: #fff; background: radial-gradient(circle at 12% 18%, #fff 0 1px, transparent 1.6px) 0 0 / 210px 190px, radial-gradient(circle at 70% 60%, rgb(255 255 255 / 0.7) 0 1px, transparent 1.5px) 0 0 / 170px 230px, linear-gradient(#080b2a, #171b54 55%, #3b357f); }
+.scene { position: relative; margin-top: 2.5rem; height: clamp(15rem, 34vw, 24rem); }
+.tent { position: absolute; left: 50%; bottom: 3.6rem; translate: -50%; height: calc(100% - 3.6rem); width: auto; max-width: none; }
+.sand { position: absolute; inset: auto 0 0; height: 5.5rem; background: url(/landing/road/sand.webp) 50% 0 repeat-x #5d5a9d; background-blend-mode: multiply; mask: url(/landing/road/sand.webp) 50% 0 repeat-x; }
+.fox { position: absolute; bottom: 2.4rem; left: calc(50% - min(19rem, 46vw)); }

@@ -91,6 +91,10 @@ export class Walker {
   /** Holding still for a bubble or a menu. */
   hold = false;
   chase: (() => number | null) | null = null;
+  /** How fast the ground goes by under him, pixels a second to the right: he walks it to stay where he is (the landing page's road). */
+  drift: (() => number) | null = null;
+  /** The part of the page he keeps to; none, and all of it is his. */
+  within: Element | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -183,6 +187,7 @@ export class Walker {
     if (this.on) all.add(this.on.el);
     if (extra) all.add(extra);
     for (const el of all) {
+      if (this.within && !this.within.contains(el)) continue;
       const r = el.getBoundingClientRect();
       const line = isLine(el);
       if (r.width < 54 || (!line && r.height < 26) || r.bottom < -H || r.top > H * 2) continue;
@@ -583,8 +588,8 @@ export class Walker {
     return cost;
   }
 
-  /** Stand where he hides least, near an element, and show it. `done` when he is there. */
-  show(el: Element, done: () => void) {
+  /** Stand where he hides least, near an element, and show it. `done` when he is there. `on`: only on these. */
+  show(el: Element, done: () => void, on = "") {
     this.hold = true;
     this.quiet = 0;
     const r = el.getBoundingClientRect();
@@ -593,13 +598,14 @@ export class Walker {
     const mine = this.idOf(el);
     const options: { box: Box; x: number; cost: number; down: boolean }[] = [];
     for (const box of boxes) {
-      const on = box.id === mine;
-      if (!this.inView(box) || (!on && box.top < r.top - 10)) continue; // from above he cannot show it
+      const mineIsIt = box.id === mine;
       const at = this.known.get(box.id)!;
+      if (!this.inView(box) || (on ? !at.matches(on) : !mineIsIt && box.top < r.top - 10)) continue; // from above he cannot show it
+      const down = mineIsIt || box.top < r.top - 10;
       for (const k of box.right - box.left > this.size * 2.4 ? [0.08, 0.3, 0.5, 0.7, 0.92] : [0.5]) {
         const x = box.left + this.spot(at, k);
         const near = Math.hypot(x - mid, box.top - r.bottom) / 170;
-        options.push({ box, x, down: on, cost: this.covers(x, box.top, el) + (on ? 0 : near) + (box.line ? 0 : 0.6) });
+        options.push({ box, x, down, cost: this.covers(x, box.top, el) + (mineIsIt ? 0 : near) + (box.line ? 0 : 0.6) });
       }
     }
     options.sort((a, b) => a.cost - b.cost);
@@ -778,6 +784,8 @@ export class Walker {
     }
     const { actor } = this;
     let speed = 0;
+    const drift = this.drift?.() ?? 0;
+    if (Math.abs(drift) > 60) this.keepToTheRoad();
     if (this.wait > 0) {
       this.wait -= dt;
       if (this.wait <= 0) {
@@ -938,6 +946,15 @@ export class Walker {
             }
             done?.();
           } else this.along += Math.sign(to - this.along) * d;
+        } else if (this.state === "ground" && Math.abs(drift) > 24 && isLine(this.on.el)) {
+          speed = Math.abs(drift) / this.scale;
+          actor.dir = drift > 0 ? -1 : 1;
+          actor.gait = speed < 110 ? "walk" : speed < 260 ? "trot" : "run";
+          actor.posture = "stand";
+          this.idle = 0;
+          this.quiet = 0;
+          // his legs have a top speed; past it the ground helps
+          speed = Math.min(speed, 460);
         } else {
           actor.gait = null;
           this.pace *= 1 - Math.min(1, dt * 10);
@@ -1116,6 +1133,21 @@ export class Walker {
       this.hurry = false;
       this.walkTo(at.x - el.getBoundingClientRect().left, "trot");
     });
+  }
+
+  /** The box he is on is being carried off: down onto the road, where he walks. */
+  private keepToTheRoad() {
+    if (this.state !== "ground" || !this.on || isLine(this.on.el)) return;
+    const road = [...document.querySelectorAll("[data-fennec-home]")].find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > this.size && r.top > this.high() && r.top <= this.low();
+    });
+    if (!road) return;
+    this.relax();
+    this.steps = [];
+    this.walk = this.arrive = null;
+    this.hurry = true;
+    this.jump({ el: road, side: 0 }, this.spot(road, 0.5), () => (this.hurry = false));
   }
 
   private centre(el: Element) {

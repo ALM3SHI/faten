@@ -5,8 +5,6 @@
    The navbar Sun/Moon toggle is what flips that class — see
    components/navbar.tsx. The pre-hydration script in app/layout.tsx applies
    it before paint to prevent FOUC. */
-/* the landing scene changes from the tall picture to the wide one here */
-@custom-variant wide (@media (min-aspect-ratio: 5/4));
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Tokens that drive Tailwind utilities. `@theme inline` means the value is
@@ -78,7 +76,7 @@
   /* Status tones: a soft background, its border, and readable text on it.
      Colour carries meaning only — success, warning, danger, info. */
   --color-success-soft: var(--ds-success-soft);
-  /* The chalkboard: a slate surface with chalk ink (landing, «ذاكر محاضرة»). */
+  /* The chalkboard: a slate surface with chalk ink («ذاكر محاضرة»). */
   --color-board: var(--ds-board);
   --color-board-ink: var(--ds-board-ink);
   --color-board-muted: var(--ds-board-muted);
