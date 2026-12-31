@@ -63,5 +63,6 @@ test("a silent server is not mistaken for a new student, and a new student is no
   // neither answered: say so, and do not ask for the transcript again
   await page.evaluate(() => localStorage.setItem("e2e:firestore-down", "1"));
   await page.reload();
-  await expect(page.getByRole("alert").filter({ hasText: "ما قدرنا نجيب بياناتك" })).toBeVisible();
+  // said only after the client has tried again a few times
+  await expect(page.getByRole("alert").filter({ hasText: "ما قدرنا نجيب بياناتك" })).toBeVisible({ timeout: 15_000 });
 });

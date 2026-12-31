@@ -250,7 +250,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
 
   return (
     <div className="space-y-6">
-      {nextExam && !picks.length && (
+      {nextExam && (!picks.length || file) && (
         <p className="flex items-center gap-3 rounded-card border border-info-line bg-info-soft px-4 py-3 text-body">
           <CalendarClock className="size-5 shrink-0 text-info-ink" aria-hidden />
           <span>
@@ -258,7 +258,8 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
           </span>
         </p>
       )}
-      {picks.length > 0 && <TodayStudy picks={picks} exam={nextExam ? `أقرب اختبار عندك ${nextExam.subject} ${whenLabel(daysBetween(today, nextExam.date))}` : null} onPack={onOpenPack} />}
+      {/* a file in hand is what they came for */}
+      {picks.length > 0 && !file && <TodayStudy picks={picks} exam={nextExam ? `أقرب اختبار عندك ${nextExam.subject} ${whenLabel(daysBetween(today, nextExam.date))}` : null} onPack={onOpenPack} />}
 
       {/* lectures being prepared in the background */}
       {preps.map(({ job, attempt }) => (
