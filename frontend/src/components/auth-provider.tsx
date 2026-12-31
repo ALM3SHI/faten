@@ -104,6 +104,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         hydrateExams,
         hydrateStudyPacks,
         hydrateUserWorkspace,
+  sendUnsentChats,
         pauseSyncForLogout,
       } = sync;
 
@@ -173,6 +174,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }
             settled = true;
             const lost = held.settle();
+            sendUnsentChats(user.uid);
             if (lost.length) toast.info(`${lost.join(" و")} تغيّر من جهاز ثاني، فتعديلك الأخير ما انحفظ. راجعه وسوّه مرة ثانية.`);
             useWorkspaceMissing.setState({
               missing:

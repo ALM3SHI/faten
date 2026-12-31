@@ -172,7 +172,7 @@ test("asking and studying are the two separate modes of فطن", async ({ page }
   await modes.getByRole("link", { name: "ذاكر محاضرة" }).click();
   await expect(page).toHaveURL(/\/study\/$/);
   await expect(page.getByRole("navigation", { name: /^(وضع فطن|صفحات فطن)$/ }).getByRole("link", { name: "ذاكر محاضرة" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByText("لم ترفع محاضرة بعد")).toBeVisible();
+  await expect(page.getByText("ما رفعت محاضرة للحين")).toBeVisible();
   // the study mode never writes into the chat history
   const chats = await page.evaluate(() => localStorage.getItem("uqu_chat_history_v1"));
   expect(chats === null || !chats.includes("خريطة المحاضرة")).toBe(true);
@@ -251,7 +251,7 @@ test("a lesson says what each piece is for and whether it comes from the student
   await expect(life).not.toContainText("من ملفك");
   await expect(page.getByRole("region", { name: "الكود خطوة بخطوة" }).locator("pre code")).toContainText("stack.append(1)");
   await expect(page.getByRole("region", { name: "الخلاصة" })).toBeVisible();
-  await expect(page.getByText("راجعنا كل ما وُسم «من ملفك» مقابل صفحاتك.")).toBeVisible();
+  await expect(page.getByText("وقارنه فطن آليًا بصفحاتك.")).toBeVisible();
 
   // the page chip opens that slide
   await idea.getByRole("button", { name: "افتح الشريحة 2" }).click();

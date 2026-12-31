@@ -52,7 +52,6 @@ DEFAULT_PREFS = {
 VALID_LEARNING = frozenset({"visual", "auditory", "kinesthetic", "reading"})
 CHAT_HISTORY_CONV_LIMIT = 50
 CHAT_HISTORY_MSG_LIMIT = 200
-NOTIFICATION_LIMIT = 20
 
 
 def to_iso(value: Any) -> str | None:
@@ -713,30 +712,6 @@ def normalize_achievements(state_doc: dict | None) -> dict:
     }
 
 
-def fetch_notifications(user_ref) -> list[dict]:
-    try:
-        snaps = (
-            user_ref.collection("notifications")
-            .where(filter=FieldFilter("read", "==", False))
-            .order_by("createdAt", direction="DESCENDING")
-            .limit(NOTIFICATION_LIMIT)
-            .get()
-        )
-        return [{"id": d.id, **(d.to_dict() or {})} for d in snaps]
-    except Exception as exc:
-        logger.warning("[workspace] notifications query failed: %s", exc)
-        try:
-            snaps = (
-                user_ref.collection("notifications")
-                .limit(NOTIFICATION_LIMIT)
-                .get()
-            )
-            return [{"id": d.id, **(d.to_dict() or {})} for d in snaps]
-        except Exception as exc2:
-            logger.warning("[workspace] notifications fallback failed: %s", exc2)
-            return []
-
-
 def _fetch_active_study_plan(user_ref) -> dict | None:
     try:
         snaps = (
@@ -806,7 +781,7 @@ def load_workspace_sync(user_id: str, db, *, with_chats: bool = True) -> dict:
         "plan": normalize_plan(plan_current_doc, study_plan_doc),
         "chats": normalize_chats(user_ref, chat_snaps, user_doc) if with_chats else {"threads": []},
         "achievements": normalize_achievements(ach_doc),
-        "notifications": fetch_notifications(user_ref) if with_chats else [],
+        "notifications": [],  # no page shows them; older versions of the site expect the field
     }
 
 

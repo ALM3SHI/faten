@@ -12,4 +12,9 @@ const env = {
 const assets = spawnSync(process.execPath, ["scripts/copy-pdfjs-assets.mjs"], { stdio: "inherit" });
 if (assets.status !== 0) process.exit(assets.status ?? 1);
 const r = spawnSync("npx", ["next", "build"], { stdio: "inherit", env, shell: process.platform === "win32" });
-process.exit(r.status ?? 1);
+if (r.status !== 0) process.exit(r.status ?? 1);
+// the same last steps as `npm run build`
+for (const step of ["stamp-sw", "preload-fonts"]) {
+  const done = spawnSync(process.execPath, [`scripts/${step}.mjs`, "out-e2e"], { stdio: "inherit" });
+  if (done.status !== 0) process.exit(done.status ?? 1);
+}

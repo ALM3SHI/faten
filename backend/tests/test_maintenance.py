@@ -13,7 +13,8 @@ import main
 from agent import tools_executor
 from agent.tools import _common as common, gpa, week_proposal
 from common.body_limit import MAX_REQUEST_BYTES, BodyLimit
-from services import push, quota, student_tools as st, workspace
+from auth import admin
+from services import pomodoro, push, quota, student_tools as st, workspace
 
 
 def test_finals_belong_to_their_term():
@@ -96,7 +97,6 @@ def test_one_session_said_done_is_one_session():
 
 
 def test_the_agent_does_not_read_every_conversation(monkeypatch, fake_db):
-    monkeypatch.setattr(workspace, "fetch_notifications", lambda ref: pytest.fail("not needed"))
     monkeypatch.setattr(workspace, "normalize_chats", lambda *a: pytest.fail("not needed"))
     assert workspace.load_workspace_sync("u1", fake_db, with_chats=False)["chats"] == {"threads": []}
 
@@ -155,3 +155,28 @@ def test_a_body_that_hides_its_size_is_not_read_whole():
 def test_a_body_too_large_is_refused_in_arabic():
     r = TestClient(main.app).post("/api/chat", content=b"{}", headers={"Content-Length": str(MAX_REQUEST_BYTES + 1)})
     assert r.status_code == 413 and "أكبر" in r.json()["detail"]
+
+
+def test_reminders_read_devices_not_every_student(fake_db):
+    for uid in ("u1", "u2", "u3"):
+        fake_db.collection("users").document(uid).set({"uid": uid})
+    for d in ("a", "b"):
+        fake_db.collection("users").document("u2").collection("devices").document(d).set({"token": d})
+    assert push.users_with_devices(fake_db) == ["u2"]
+
+
+def test_opening_the_site_reads_recent_sessions_only(fake_db):
+    done = fake_db.collection("users").document("u1").collection("completed_sessions")
+    today = pomodoro._now().strftime("%Y-%m-%d")
+    done.document("old").set({"type": "focus", "date": "2025-01-01", "duration": 25})
+    done.document("new").set({"type": "focus", "date": today, "duration": 25})
+    stats = pomodoro.get_pomodoro_stats_sync("u1", fake_db)
+    assert (stats["todaySessions"], stats["currentStreak"], stats["totalSessions"]) == (1, 1, 1)
+
+
+def test_a_student_costs_no_admin_lookup(monkeypatch):
+    asked = []
+    monkeypatch.setattr(admin.auth, "verify_id_token", lambda t, check_revoked=False: asked.append(check_revoked) or {"email": "s@x.test", "email_verified": True, "uid": "u1"})
+    with pytest.raises(HTTPException) as err:
+        admin.require_admin("Bearer t")
+    assert err.value.status_code == 403 and asked == [False]

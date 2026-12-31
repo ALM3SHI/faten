@@ -204,24 +204,6 @@ TOOLS_SCHEMA: list[dict] = [
         }
     },
 
-    # ── 3. Send Notification ──
-    {
-        "type": "function",
-        "function": {
-            "name": "send_notification",
-            "description": "أرسل إشعاراً أو رسالة تحفيزية للطالب في قائمة التنبيهات.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "message": {"type": "string", "description": "نص الرسالة"},
-                    "type":    {"type": "string", "enum": ["motivational", "reminder", "warning", "info", "achievement"], "description": "نوع الإشعار"},
-                    "title":   {"type": "string", "description": "عنوان الإشعار"}
-                },
-                "required": ["message", "type"]
-            }
-        }
-    },
-
     # ── 4. Get Student Data ──
     {
         "type": "function",

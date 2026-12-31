@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { reportError } from "@/lib/error-reporter";
+import { isMissingPart, readAgain } from "@/lib/missing-part";
 
 /**
  * Last-resort screen when the root layout itself fails. It replaces the
@@ -9,7 +10,7 @@ import { reportError } from "@/lib/error-reporter";
  */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    reportError(error);
+    if (!readAgain(error)) reportError(error);
   }, [error]);
   return (
     <html lang="ar" dir="rtl">
@@ -19,7 +20,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           <p style={{ opacity: 0.75, lineHeight: 1.8, margin: "0 0 20px" }}>حدّث الصفحة، وإذا تكرر الخطأ جرّب بعد قليل.</p>
           <button
             type="button"
-            onClick={reset}
+            onClick={isMissingPart(error) ? () => window.location.reload() : reset}
             style={{ background: "#5b4be6", color: "#fff", border: 0, borderRadius: 12, padding: "12px 22px", fontSize: 16, fontWeight: 700, cursor: "pointer" }}
           >
             حاول مرة ثانية

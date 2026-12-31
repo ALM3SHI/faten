@@ -27,7 +27,7 @@ router = APIRouter(prefix="/api/pomodoro", tags=["Pomodoro"])
 
 
 @router.post("/log", response_model=PomodoroLogResponse)
-async def log_completed_session(
+def log_completed_session(
     body: PomodoroSessionLog,
     user_id: str = Depends(get_current_user),
 ) -> PomodoroLogResponse:

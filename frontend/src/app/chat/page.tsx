@@ -26,6 +26,7 @@ import { usePlanStore } from "@/store/planStore";
 import { useBackendStatus } from "@/lib/backend-status";
 import { api, ApiError, NETWORK_ERROR_MESSAGE } from "@/lib/api";
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { formatTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { Button, IconButton, buttonClass } from "@/components/ds/button";
 import { AIService, Message as AIMessage } from "@/lib/ai";
@@ -257,13 +258,14 @@ function ChatPageContent() {
   const flushRef = useRef<number | null>(null);
   const scheduleStreamFlush = () => {
     if (flushRef.current !== null) return;
-    flushRef.current = requestAnimationFrame(() => {
+    // eight times a second reads as writing; every frame holds a phone for as long as he writes
+    flushRef.current = window.setTimeout(() => {
       flushRef.current = null;
       setStreamText(streamBufRef.current);
-    });
+    }, 120);
   };
   const resetStream = useCallback(() => {
-    if (flushRef.current !== null) cancelAnimationFrame(flushRef.current);
+    if (flushRef.current !== null) window.clearTimeout(flushRef.current);
     flushRef.current = null;
     streamBufRef.current = "";
     setStreamText("");
@@ -486,7 +488,6 @@ function ChatPageContent() {
 
         {/* CHAT CENTER */}
         <motion.div
-          layout
           initial={false}
           className="h-full flex flex-col relative transition-all duration-500 w-full max-w-5xl mx-auto"
           onDragOver={(e) => e.preventDefault()}
@@ -635,10 +636,7 @@ function ChatPageContent() {
                       )}
                       <span className="nums px-1 text-caption text-ink-muted" suppressHydrationWarning>
                         {mounted
-                          ? msg.timestamp.toLocaleTimeString("ar-SA-u-nu-latn", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
+                          ? formatTime(msg.timestamp)
                           : ""}
                       </span>
                     </div>

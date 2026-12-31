@@ -15,8 +15,9 @@
 /* The birds cross once in a visit, and then the sky is still: a movement without end
    keeps a phone at work for as long as the page is open. */
 @media (prefers-reduced-motion: no-preference) {
-  .birds { animation: pass 40s linear both; }
-  .bird { animation: flap 0.85s ease-in-out 46 alternate; will-change: transform; }
+  .birds { animation: pass 19s linear both; }
+  .bird { animation: flap 0.85s ease-in-out 22 alternate; will-change: transform; }
 }
-@keyframes pass { 0% { transform: translate(-40vw, 4vh); } 100% { transform: translate(85vw, -9vh); } }
+/* the same pace as a longer flight: they come in sight, cross, and are lost in the sky */
+@keyframes pass { 0% { transform: translate(-14vw, 2vh); opacity: 0; } 8%, 82% { opacity: 1; } 100% { transform: translate(45vw, -6vh); opacity: 0; } }
 @keyframes flap { from { transform: scaleY(1); } to { transform: scaleY(0.25); } }

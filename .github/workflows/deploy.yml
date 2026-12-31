@@ -70,6 +70,24 @@ jobs:
           NEXT_PUBLIC_AGENT_BASE_URL: ${{ vars.NEXT_PUBLIC_AGENT_BASE_URL }}
           NEXT_PUBLIC_FIREBASE_VAPID_KEY: ${{ vars.NEXT_PUBLIC_FIREBASE_VAPID_KEY }}
         run: npm ci && npm run build
+      # Firebase serves only the files of the last release. A tab open since an
+      # earlier one still asks for that one's parts: the last few stay available.
+      - name: Get the parts of earlier releases
+        if: steps.cfg.outputs.ready == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: earlier
+          key: site-parts-${{ github.event.workflow_run.head_sha }}-${{ github.run_id }}
+          restore-keys: site-parts-
+      - name: Keep the last six releases' parts
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          this="earlier/$(date -u +%Y%m%d%H%M%S)"
+          mkdir -p "$this"
+          cp -r frontend/out/_next/static/. "$this/"
+          ls -1d earlier/*/ | sort -r | tail -n +7 | xargs -r rm -rf
+          for d in earlier/*/; do cp -rn "$d." frontend/out/_next/static/ || true; done
+          echo "$(ls -1d earlier/*/ | wc -l) releases, $(du -sh frontend/out | cut -f1)"
       - name: Deploy to Firebase Hosting
         if: steps.cfg.outputs.ready == 'true'
         env:
@@ -79,6 +97,16 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" \
             npx --yes firebase-tools@16.0.1 deploy --only hosting --non-interactive
           rm -f "$RUNNER_TEMP/sa.json"
+      - name: Save the parts for the next release
+        if: steps.cfg.outputs.ready == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: earlier
+          key: site-parts-${{ github.event.workflow_run.head_sha }}-${{ github.run_id }}
+      - name: Open the site that was just released
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          curl --silent --show-error --fail --retry 5 --retry-delay 10 --retry-all-errors https://fatenai.web.app/ | grep -q "فطن"
 
   preview:
     name: Preview

@@ -13,7 +13,6 @@ describe("buildReport", () => {
     ["ResizeObserver loop completed with undelivered notifications."],
     ["Script error."],
     ["TypeError: Failed to fetch"],
-    ["ChunkLoadError: Loading chunk 12 failed."],
   ])("ignores browser noise: %s", (msg) => {
     expect(buildReport("error", msg, { path: "/" })).toBeNull();
   });

@@ -9,7 +9,7 @@ test("advisor: set goals, get a grounded plan, compare paths, check a schedule",
   // Saved settings exist but no run yet → the student starts the analysis.
   await page.getByRole("button", { name: "حلّل وضعي" }).click();
   // the decision comes first: the failed gatekeeper course on top, one reason on its row, the rest behind it
-  await expect(page.getByRole("heading", { name: /سجّل في الفصل الثاني 1448/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /المتوقع في الفصل الثاني 1448/ })).toBeVisible();
   const first = page.getByRole("listitem").filter({ hasText: "CS1701" }).first();
   await expect(first).toContainText("تعيده أول");
   await expect(first.getByText("إعادة مقرر لم تجتزه بعد")).toBeHidden();

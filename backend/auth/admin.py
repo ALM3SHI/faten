@@ -27,15 +27,23 @@ def is_admin_claims(claims: dict) -> bool:
     return bool(email) and claims.get("email_verified") is True and email in admin_emails()
 
 
-async def require_admin(authorization: str = Header(default="")) -> str:
-    """FastAPI dependency — returns the admin's uid, or 401/403 in Arabic."""
+def require_admin(authorization: str = Header(default="")) -> str:
+    """FastAPI dependency — returns the admin's uid, or 401/403 in Arabic.
+
+    A plain `def`: it runs in a thread, so its network check holds nobody else up."""
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="سجّل دخولك أولاً — لم يصل رمز الدخول مع الطلب.")
+    token = authorization[7:]
     try:
+        # Every student's visit asks whether they are an admin: read from the
+        # token itself, that costs nothing.
+        if not is_admin_claims(auth.verify_id_token(token)):
+            raise HTTPException(status_code=403, detail=NOT_ADMIN)
         # check_revoked: an admin whose sessions were revoked or whose account
         # was disabled loses access now, not when the token expires (≤ 1 hour).
-        # It costs one Firebase Auth lookup per admin request — fine for /admin.
-        claims = auth.verify_id_token(authorization[7:], check_revoked=True)
+        claims = auth.verify_id_token(token, check_revoked=True)
+    except HTTPException:
+        raise
     except Exception as exc:  # expired / invalid / revoked / disabled / network
         logger.info("[admin] token rejected: %s", type(exc).__name__)
         raise HTTPException(status_code=401, detail="انتهت جلستك أو رمز الدخول غير صالح — سجّل دخولك من جديد.")

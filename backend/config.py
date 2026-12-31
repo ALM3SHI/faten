@@ -69,8 +69,6 @@ class Settings(BaseSettings):
     ENABLE_INTERNAL_SCHEDULER: bool = True
     # Shared secret for the external trigger (empty = endpoint disabled).
     CRON_SECRET: str = ""
-    # Pause between users so the job stays under the AI provider's per-minute limit.
-    CRON_USER_DELAY_SECONDS: float = 4.0
 
     # ── Daily AI budget per user (see services/quota.py) ──
     # One chat message costs 1 credit; plan generation / schedule vision 5.

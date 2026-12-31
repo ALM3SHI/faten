@@ -18,6 +18,7 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { markSent, markUnsent } from "@/lib/unsent-chats";
 import type { ChatMessage } from "./workspaceStore";
 
 export interface ChatThread {
@@ -108,6 +109,7 @@ export const useChatHistoryStore = create<ChatHistoryState>()(
 
         const id = (into === undefined ? get().activeId : into) ?? newId();
         const now = nowIso();
+        markUnsent(id); // until the account has it (lib/firebase/sync.ts)
         const existing = get().threads.find((t) => t.id === id);
         const title = existing?.title || deriveTitle(messages);
         const preview = derivePreview(messages);
@@ -146,13 +148,17 @@ export const useChatHistoryStore = create<ChatHistoryState>()(
       },
 
       deleteThread: (id) => {
+        markSent(id);
         set((s) => ({
           threads: s.threads.filter((t) => t.id !== id),
           activeId: s.activeId === id ? null : s.activeId,
         }));
       },
 
-      clearAll: () => set({ ownerUid: null, threads: [], activeId: null }),
+      clearAll: () => {
+        for (const t of get().threads) markSent(t.id);
+        set({ ownerUid: null, threads: [], activeId: null });
+      },
     }),
     {
       name: "uqu_chat_history_v1",

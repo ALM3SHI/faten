@@ -7,7 +7,7 @@
     "dev": "node --max-old-space-size=4096 node_modules/next/dist/bin/next dev",
     "prebuild": "node scripts/copy-pdfjs-assets.mjs",
     "build": "next build",
-    "postbuild": "node scripts/stamp-sw.mjs out",
+    "postbuild": "node scripts/stamp-sw.mjs out && node scripts/preload-fonts.mjs out",
     "start": "next start",
     "lint": "eslint --max-warnings=0",
     "test": "vitest run",

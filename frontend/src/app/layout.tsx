@@ -1,21 +1,11 @@
 ﻿import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 import "./globals.css";
 import { SITE } from "@/lib/site";
-import { plexArabic } from "@/app/fonts/plex";
-import { alexandria, marhey } from "@/app/fonts/voices";
+import { cairoAr, cairoLa } from "@/app/fonts/cairo";
+import { plexAr, plexLa } from "@/app/fonts/plex";
+import { alexandriaAr, alexandriaLa, marheyAr, marheyLa } from "@/app/fonts/voices";
 
-// Cairo variable font, self-hosted (SIL OFL — see fonts/OFL-Cairo.txt).
-// Bundling it removes the build-time fetch from Google Fonts, so builds work
-// offline and the site never depends on a third-party font CDN.
-const cairo = localFont({
-  src: [
-    { path: "./fonts/cairo-arabic-wght-normal.woff2", weight: "200 1000", style: "normal" },
-    { path: "./fonts/cairo-latin-wght-normal.woff2", weight: "200 1000", style: "normal" },
-  ],
-  variable: "--font-cairo",
-  display: "swap",
-});
+const FONTS = [cairoAr, cairoLa, plexAr, plexLa, alexandriaAr, alexandriaLa, marheyAr, marheyLa].map((f) => f.variable).join(" ");
 
 // Same default as lib/api.ts (kept here so this server layout stays free of
 // the client-only Firebase import that lib/api.ts carries).
@@ -30,7 +20,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "فطن — المساعد الأكاديمي لجامعة أم القرى",
+  title: { default: "فطن — المساعد الأكاديمي لجامعة أم القرى", template: "%s · فطن" },
   applicationName: "فطن",
   keywords: ["فطن", "جامعة أم القرى", "لوائح أم القرى", "حاسبة المعدل", "لائحة الدراسة والاختبارات", "الحرمان", "المرشد الأكاديمي", "جدول المذاكرة", "UQU"],
   category: "education",
@@ -87,7 +77,15 @@ export default function RootLayout({
         var isDark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
         if (isDark) document.documentElement.classList.add('dark');
         else document.documentElement.classList.remove('dark');
-        if (localStorage.getItem('uqu-look') === 'desert') document.documentElement.dataset.look = 'desert';
+        var desert = localStorage.getItem('uqu-look') === 'desert';
+        if (desert) document.documentElement.dataset.look = 'desert';
+        if (location.pathname === '/') {
+          // the home page's picture is named in its styles, which come later: ask for it now
+          var l = document.createElement('link');
+          l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high';
+          l.href = desert ? '/landing/road/rooms.webp' : '/landing/campus/rooms.webp';
+          document.head.appendChild(l);
+        }
       } catch (e) {
         document.documentElement.classList.add('dark');
       }
@@ -102,7 +100,7 @@ export default function RootLayout({
         <link rel="preconnect" href={API_ORIGIN} crossOrigin="anonymous" />
         <link rel="preconnect" href="https://firestore.googleapis.com" crossOrigin="anonymous" />
       </head>
-      <body className={`${cairo.variable} ${plexArabic.variable} ${alexandria.variable} ${marhey.variable} font-sans antialiased`} suppressHydrationWarning>
+      <body className={`${FONTS} font-sans antialiased`} suppressHydrationWarning>
         {/* First stop for keyboard and screen-reader users on every page. */}
         <a href="#content" className="skip-link">تخطَّ إلى المحتوى</a>
         <AuthProvider>

@@ -54,7 +54,7 @@ def test_a_revoked_admin_token_is_refused_at_once(admins, monkeypatch):
 
     monkeypatch.setattr(admin_auth.auth, "verify_id_token", verify)
     assert client.get("/api/admin/me", headers={"Authorization": "Bearer x"}).status_code == 401
-    assert asked == [True]
+    assert asked == [False, True]
 
 
 def _seed(db):

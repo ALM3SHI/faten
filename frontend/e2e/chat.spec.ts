@@ -109,6 +109,8 @@ test("an answer that comes after another conversation was opened is not shown in
 
 test("a question after a reload starts its own conversation; deleting all asks, and Enter does not", async ({ page }) => {
   await signIn(page);
+  // the account does not get it: the page is closed too soon
+  await page.route("**/api/workspace/chats/*", (route) => (route.request().method() === "GET" ? route.continue() : new Promise(() => {})));
   await page.goto("/chat/");
   const box = page.getByRole("textbox", { name: "اسأل فطن" });
   await box.fill("متى الاختبارات النهائية؟");

@@ -2,16 +2,18 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any
 
+from google.cloud.firestore_v1.base_query import FieldFilter
+
+
+# Opening the site asks for today's count and the streak: older sessions change neither.
+RECENT_DAYS = 120
+
 
 def fetch_completed_sessions_sync(user_id: str, db) -> List[Dict[str, Any]]:
-    """Load all completed_sessions docs for a user (includes document id)."""
-    sessions: List[Dict[str, Any]] = []
+    """The student's completed sessions of the last RECENT_DAYS (includes document id)."""
+    since = (_now() - timedelta(days=RECENT_DAYS)).strftime("%Y-%m-%d")
     coll = db.collection("users").document(user_id).collection("completed_sessions")
-    for doc in coll.stream():
-        data = doc.to_dict() or {}
-        data["id"] = doc.id
-        sessions.append(data)
-    return sessions
+    return [{**(doc.to_dict() or {}), "id": doc.id} for doc in coll.where(filter=FieldFilter("date", ">=", since)).stream()]
 
 
 def _normalize_session_record(raw: dict) -> dict:

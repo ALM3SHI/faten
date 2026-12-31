@@ -12,6 +12,7 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { usePlanStore } from "@/store/planStore";
 import { useChatHistoryStore, type ChatThread } from "@/store/chatHistoryStore";
+import { withUnsent } from "@/lib/unsent-chats";
 
 export interface WorkspacePayload {
   success: boolean;
@@ -299,7 +300,7 @@ export function applyWorkspaceToStores(
 
   if (rawThreads.length === 0) {
     useChatHistoryStore.setState({
-      threads: [],
+      threads: withUnsent([], useChatHistoryStore.getState().threads),
       activeId: null,
       hasHydrated: true,
     });
@@ -324,7 +325,7 @@ export function applyWorkspaceToStores(
   threads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   useChatHistoryStore.setState({
-    threads,
+    threads: withUnsent(threads, useChatHistoryStore.getState().threads),
     activeId: null,
     hasHydrated: true,
   });

@@ -207,23 +207,6 @@ async def _update_learning_preferences(ctx: ToolContext, args: dict) -> dict:
     return {"success": True, "message": msg}
 
 
-async def _send_notification(ctx: ToolContext, args: dict) -> dict:
-    """3. Send Notification"""
-    user_ref = ctx.user_ref
-    now_iso = ctx.now_iso
-    notif_type = args.get("type", "info")
-    default_title = "رسالة تحفيز" if notif_type == "motivational" else "تنبيه"
-    notif = {
-        "title":     args.get("title", default_title),
-        "message":   args["message"],
-        "type":      notif_type,
-        "read":      False,
-        "createdAt": now_iso,
-    }
-    user_ref.collection("notifications").add(notif)
-    return {"success": True, "message": "تم إرسال الإشعار"}
-
-
 async def _change_theme(ctx: ToolContext, args: dict) -> dict:
     """15. Change Theme (client-only — frontend applies the theme)"""
     theme = args.get("theme", "auto")
@@ -241,6 +224,5 @@ HANDLERS = {
     "update_profile": _update_profile,
     "add_course": _add_course,
     "update_learning_preferences": _update_learning_preferences,
-    "send_notification": _send_notification,
     "change_theme": _change_theme,
 }

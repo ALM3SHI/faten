@@ -12,6 +12,8 @@ Always 204, so a report never shows up as an error in the student's console.
 ================================================================
 """
 
+import asyncio
+
 from fastapi import APIRouter, Request, Response
 
 from services import client_reports as reports
@@ -48,7 +50,7 @@ async def client_error(request: Request) -> Response:
     # then); the body is still JSON.
     body = await _read(request)
     if body is not None:
-        reports.record_client_error(body)
+        await asyncio.to_thread(reports.record_client_error, body)
     return Response(status_code=204)
 
 
@@ -56,5 +58,5 @@ async def client_error(request: Request) -> Response:
 async def csp(request: Request) -> Response:
     body = await _read(request)
     if body is not None:
-        reports.record_csp_report(body)
+        await asyncio.to_thread(reports.record_csp_report, body)
     return Response(status_code=204)

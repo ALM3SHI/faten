@@ -26,6 +26,8 @@ const STATIC_LIMIT = 400;
 const PAGE_TIMEOUT_MS = 4000;
 // Screens kept for offline use once a student is signed in.
 const OFFLINE_PICTURE = "/look/pages/offline-faten.webp";
+// Everything those screens load, also after they open. Written per build by scripts/stamp-sw.mjs.
+const OFFLINE_FILES = [];
 const OFFLINE_PATHS = ["/dashboard/", "/time/", "/schedule/", "/locations/", "/record/"];
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -63,14 +65,16 @@ self.addEventListener("fetch", (event) => {
 
 async function networkFirst(req) {
   const cache = await caches.open(PAGES);
-  try {
-    const res = await withTimeout(fetch(req), PAGE_TIMEOUT_MS);
+  const coming = fetch(req).then((res) => {
     if (res.ok) cache.put(req, res.clone());
     return res;
+  });
+  try {
+    return await withTimeout(coming, PAGE_TIMEOUT_MS);
   } catch (err) {
     const cached = await cache.match(req, { ignoreSearch: true });
-    if (cached) return cached;
-    return offlinePage();
+    // slow is not offline: with nothing saved to show, the page is waited for
+    return cached || coming.catch(() => offlinePage());
   }
 }
 
@@ -159,6 +163,7 @@ async function warm() {
       /* offline or a page failed: the rest still warm */
     }
   }
+  await keep(OFFLINE_FILES);
   // Large pictures, kept once: the map, and the offline page's own.
   const assets = await caches.open(ASSETS);
   for (const file of ["/floor-plan.webp", OFFLINE_PICTURE]) {

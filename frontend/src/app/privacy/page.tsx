@@ -5,7 +5,7 @@ import { Navbar } from "@/components/navbar";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "الخصوصية وشروط الاستخدام — فطن",
+  title: "الخصوصية وشروط الاستخدام",
   description: "كيف يتعامل فطن مع بياناتك، وشروط استخدام المنصة.",
 };
 

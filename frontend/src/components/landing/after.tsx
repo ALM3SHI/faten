@@ -3,6 +3,7 @@
  * went into it, what else it does, and the books its answers come from.
  */
 import type { CSSProperties } from "react";
+import { TourVideo } from "@/components/landing/tour-video";
 import { FileText, Lock, ShieldCheck } from "lucide-react";
 import { FennecFigure } from "@/components/fennec/figure";
 import { LogoMark } from "@/components/logo";
@@ -60,10 +61,7 @@ export function More() {
         <div className="grid items-center gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
           <div id="tour" className="scroll-mt-20">
             <RoomFrame>
-              <video className="block aspect-video w-full bg-black object-cover" controls muted playsInline preload="none" poster="/landing/dashboard-dark.webp" aria-label="جولة مصوّرة قصيرة في فطن، بدون صوت">
-                <source src="/landing/demo.webm" type="video/webm" />
-                متصفحك لا يشغّل هذا المقطع. الشاشات في الأعلى تعمل وتقدر تجرّبها.
-              </video>
+              <TourVideo />
             </RoomFrame>
             <p className="mt-4 text-center text-small text-ink-muted">جولة سريعة من الموقع نفسه بحساب تجريبي، بدون صوت.</p>
           </div>
