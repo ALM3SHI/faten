@@ -297,7 +297,7 @@ def extraction_notice(lecture: dict) -> dict | None:
     ex = lecture.get("extraction") or {}
     parts = []
     if ex.get("visionPages"):
-        parts.append(f"قرأتُ {len(ex['visionPages'])} صفحة مصوّرة بتحليل الصور ({_pages_label(ex['visionPages'])}).")
+        parts.append(f"قرأتُ {'صفحة وحدة' if len(ex['visionPages']) == 1 else str(len(ex['visionPages'])) + ' صفحات' if len(ex['visionPages']) <= 10 else str(len(ex['visionPages'])) + ' صفحة'} مصوّرة بتحليل الصور ({_pages_label(ex['visionPages'])}).")
     unread = ex.get("unreadablePages") or []
     if unread:
         parts.append(f"لم أتمكن من قراءة {len(unread)} صفحة ({_pages_label(unread)}) — لن أشرح محتواها حتى لا أخترعه؛ ارجع لها في الملف الأصلي.")

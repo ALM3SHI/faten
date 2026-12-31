@@ -82,3 +82,16 @@ test("the advisor sends a student without a record to upload it and expects them
   await page.goto("/advisor/");
   await expect(page.getByRole("link", { name: "ارفع سجلك الأكاديمي" })).toHaveAttribute("href", /\/transcript\/?\?next=\/advisor/);
 });
+
+test("the simulator: one press on a grade moves the answer kept above the courses", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/gpa/");
+  const sim = page.getByRole("region", { name: "وش تتوقع هالفصل؟" });
+  const first = sim.getByRole("radiogroup").first();
+  await expect(first.getByRole("radio", { name: "A", exact: true })).toBeChecked();
+  const answer = sim.getByText("معدلك يصير").locator("..");
+  const before = await answer.innerText();
+  await first.getByRole("radio", { name: "D", exact: true }).click();
+  await expect(first.getByRole("radio", { name: "D", exact: true })).toBeChecked();
+  await expect(answer).not.toHaveText(before);
+});

@@ -69,7 +69,7 @@ export function NextExam({ today, className }: { today: string; className?: stri
  * Absence status of a lecture's course and the «غبت» toggle for that date.
  * Only dates up to today can be marked.
  */
-export function LectureAbsence({ code, date, today, compact = false }: { code: string; date: string; today: string; compact?: boolean }) {
+export function LectureAbsence({ code, date, today, compact = false, begun = true }: { code: string; date: string; today: string; compact?: boolean; /** Today's lecture has started: before that there is nothing to have missed. */ begun?: boolean }) {
   // Select the stored object itself: a fresh `?? []` would be a new value on
   // every render and loop the store subscription forever.
   const record = useAttendanceStore((s) => s.courses[code]);
@@ -77,7 +77,7 @@ export function LectureAbsence({ code, date, today, compact = false }: { code: s
   const removeAbsence = useAttendanceStore((s) => s.removeAbsence);
   const row = useAttendanceRows().find((r) => r.code === code);
   const marked = record?.entries.find((e) => e.date === date);
-  const canMark = date <= today;
+  const canMark = date < today || (date === today && begun) || !!marked;
 
   return (
     <span className="flex items-center justify-between gap-3">

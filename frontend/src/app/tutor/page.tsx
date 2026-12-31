@@ -22,7 +22,6 @@ import {
   PlayCircle,
   Presentation,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { CourseBar, useFocusPage } from "@/components/tutor/course-bar";
@@ -64,6 +63,9 @@ import {
   type Session,
   type TutorMessage,
 } from "@/lib/tutor";
+import type { Tool } from "@/components/fennec/desk";
+import { useCompanion } from "@/store/companionStore";
+import { feel } from "@/store/fennecStore";
 import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useProfileStore } from "@/store/profileStore";
 import { finishSession } from "@/lib/study-session";
@@ -75,6 +77,8 @@ const SlideViewer = dynamic(() => import("@/components/tutor/slide-viewer").then
 const TopicPanel = dynamic(() => import("@/components/tutor/topic-panel").then((m) => m.TopicPanel), { ssr: false });
 const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
 const MistakesDialog = dynamic(() => import("@/components/tutor/mistakes-dialog").then((m) => m.MistakesDialog), { ssr: false });
+const DeskCanvas = dynamic(() => import("@/components/fennec/desk-canvas"), { ssr: false });
+const SpotCanvas = dynamic(() => import("@/components/fennec/spot-canvas"), { ssr: false });
 const ExamClock = dynamic(() => import("@/components/tutor/exam-clock").then((m) => m.ExamClock), { ssr: false });
 
 export default function TutorPage() {
@@ -119,6 +123,9 @@ const BUSY_LABEL: Record<string, string> = {
   practice_mistakes: "أجهّز أسئلة على أخطائك…",
   finish_final: "انتهى الوقت — أجهّز النتيجة…",
 };
+
+/** What his paws do meanwhile: the lecture's pages, the red pen, or the lesson being written. */
+const BUSY_HANDS: Record<string, Tool> = { next: "type", answer: "write", reexplain: "type", ask: "leaf", final: "type", test_out: "type", review: "leaf", goto: "leaf", deep_dive: "leaf", practice_mistakes: "type", finish_final: "count" };
 
 /** Actions that stay usable while a question is open. */
 const WHILE_PENDING = new Set(["hint", "reexplain", "reveal", "save_cards"]);
@@ -192,6 +199,17 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
     const row = el.querySelector<HTMLElement>(`[data-seq="${target?.seq}"]`);
     if (row) el.scrollTo({ top: Math.max(0, row.offsetTop - el.offsetTop - 16), behavior: fresh ? "smooth" : "auto" });
   }, [shown, section]);
+  const teacher = useCompanion((s) => s.mode !== "off");
+  // the verdict shows on him too: glad with a right answer, and with a wrong one he thinks it over with them
+  const verdictOf = useRef(0);
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    const before = verdictOf.current;
+    verdictOf.current = last?.seq ?? 0;
+    if (!before || !last || last.seq === before || last.role !== "tutor") return;
+    const mark = last.blocks.find((b) => b.type === "feedback");
+    if (mark) feel(mark.correct ? "proud" : "think", { ms: 3200 });
+  }, [messages]);
   // The question sits under its lesson: say so while it is off screen.
   const pendingQid = session?.state.pending?.question.id ?? null;
   const [questionSeen, setQuestionSeen] = useState(true);
@@ -398,6 +416,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
   // a timed final exam: its clock takes the study timer's place
   const examDeadline = state.phase === "final" && state.final?.status === "running" && state.final.deadline ? state.final.deadline : null;
   const openMistakes = state.mistakesOpen ?? 0;
+  const newestTutor = lastTutor?.seq ?? 0;
   const sessionTools = (
     <>
       {examDeadline ? (
@@ -521,11 +540,11 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
             </div>
           )}
           {busy && (
-            <div className="flex items-center gap-2 text-small text-ink-muted px-2" role="status">
-              <span className="w-7 h-7 rounded-full bg-brand text-on-brand flex items-center justify-center motion-safe:animate-pulse">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden />
+            <div className="flex items-end gap-4" role="status">
+              <span className="h-28 shrink-0">
+                <DeskCanvas tool={BUSY_HANDS[busy] ?? "write"} done={0} size={104} />
               </span>
-              {BUSY_LABEL[busy] ?? "لحظة…"}
+              <span className="pb-2 text-body font-semibold">{BUSY_LABEL[busy] ?? "لحظة…"}</span>
             </div>
           )}
           {failed && (
@@ -541,9 +560,15 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
 
         {/* Next steps + ask anything — aligned with the lesson column */}
         <div className="shrink-0 border-t border-line bg-surface">
-        <div className="mx-auto w-full max-w-4xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 space-y-2 sm:px-8">
+        <div className="relative mx-auto w-full max-w-4xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 space-y-2 sm:px-8">
+          {/* the teacher, on the box one asks him in; while he works he is at his desk above */}
+          {teacher && !busy && (
+            <div className="pointer-events-none absolute end-2 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+2.65rem)] sm:end-10">
+              <SpotCanvas size={74} pose="sit" mood={pendingId ? "listen" : "neutral"} talk={newestTutor} />
+            </div>
+          )}
           {actions.length > 0 && !busy && (
-            <div className="flex flex-wrap gap-2">
+            <div className={cn("flex flex-wrap gap-2", teacher && "pe-24 sm:pe-32")}>
               {pendingId && !questionSeen && (
                 <Button variant="primary" size="sm" className="h-10" onClick={() => questionRow()?.scrollIntoView({ block: "start", behavior: "smooth" })}>
                   <ArrowDown aria-hidden /> جاهز للسؤال؟

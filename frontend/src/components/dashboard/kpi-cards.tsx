@@ -52,20 +52,23 @@ export function CurrentGpaKpi({
   currentGpa,
   earnedHours,
   completedCount,
+  lastTerm,
 }: {
   hydrated: boolean;
   currentGpa: number;
   earnedHours: number;
   completedCount: number;
+  /** The last finished term's own GPA: the overall one is already the page's big number. */
+  lastTerm: number | null;
 }) {
   const router = useRouter();
   return (
     <Dialog>
       <DialogTrigger nativeButton={false} render={TRIGGER}>
         <StatTile
-          title="المعدل"
-          value={hydrated ? <CountUp value={currentGpa} decimals={2} /> : "—"}
-          hint="من 4.00"
+          title="آخر فصل"
+          value={hydrated && lastTerm ? <CountUp value={lastTerm} decimals={2} /> : "—"}
+          hint={!lastTerm ? "معدل الفصل لحاله" : Math.abs(lastTerm - currentGpa) < 0.005 ? "مثل معدلك" : lastTerm > currentGpa ? "أعلى من معدلك، رفعته" : "أقل من معدلك، نزّلته"}
           icon={<TrendingUp className="w-4 h-4 text-success-ink" />}
           color="emerald"
         />

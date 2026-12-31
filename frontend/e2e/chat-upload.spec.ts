@@ -44,7 +44,7 @@ test("a transcript is read on the device, saved only after «ثبّته», and t
   const sent = watchUploads(page);
   await attach(page, "record.pdf", transcriptPdf());
   await expect(card(page).getByText("تبغاني أثبّته بدل سجلك المحفوظ، ويقرأ منه الموقع كله؟")).toBeVisible();
-  await expect(card(page).getByText("3.67")).toBeVisible();
+  await expect(card(page).getByRole("definition").filter({ hasText: "3.67" })).toBeVisible();
   await expect(card(page).getByText(/انتبه/)).toHaveCount(0);
 
   const saved = page.waitForRequest((r) => r.url().endsWith("/api/workspace/transcript") && r.method() === "PATCH");
@@ -55,7 +55,7 @@ test("a transcript is read on the device, saved only after «ثبّته», and t
 
   await page.getByRole("link", { name: /فتح السجل الأكاديمي/ }).click();
   await expect(page).toHaveURL(/\/transcript/);
-  await expect(page.getByText("3.67")).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: "3.67" })).toBeVisible();
 });
 
 test("«لا» changes nothing", async ({ page }) => {

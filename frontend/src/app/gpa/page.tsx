@@ -20,7 +20,7 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ds/button";
-import { TrendingUp, Target, Clock, Plus } from "lucide-react";
+import { Target, Plus } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { useTranscriptStore } from "@/store/transcriptStore";
@@ -189,49 +189,17 @@ export default function GPAPage() {
             <>
               <GpaClimb gpa={projection.projectedGpa} target={targetGpa} label="معدلك بعد هذي الدرجات" />
 
-              {/* Summary cards */}
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500 delay-100 fill-mode-both [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1">
-                <SummaryCard
-                  label="المعدل التراكمي"
-                  primary={historicalGpa.toFixed(2)}
-                  secondaryLabel="بعد المحاكاة"
-                  secondaryValue={projection.projectedGpa.toFixed(2)}
-                  delta={projection.delta}
-                  icon={<TrendingUp className="w-6 h-6 text-success-ink" />}
-                  accent="emerald"
-                />
-                <SummaryCard
-                  label="الساعات المنجزة"
-                  primary={String(historicalHours)}
-                  secondaryLabel={
-                    totalPlanHours > 0
-                      ? `من أصل ${totalPlanHours}`
-                      : "ساعة معتمدة"
-                  }
-                  secondaryValue={
-                    totalPlanHours > 0
-                      ? `${Math.round((historicalHours / totalPlanHours) * 100)}%`
-                      : undefined
-                  }
-                  icon={<Clock className="w-6 h-6 text-info-ink" />}
-                  accent="cyan"
-                />
-                <RequiredToGraduateCard
-                  targetGpa={targetGpa}
-                  totalPlanHours={totalPlanHours}
-                  required={projection.requiredToGraduate}
-                />
-              </div>
-
               {/* Current Semester Simulator */}
               <SimulatorSection
+                gpa={projection.projectedGpa}
+                delta={projection.delta}
                 subtitle={
                   simulatorRows.length === 0
                     ? "ما عندك مواد مسجّلة. أضف مادة افتراضية وشوف أثرها."
-                    : `${count(simulatorRows.length, "مادة", "مواد", "مادتين")}، ${count(projection.termHours, "ساعة", "ساعات", "ساعتين")}، ومعدل الفصل ${projection.termGpa.toFixed(2)}`
+                    : `${count(simulatorRows.length, "مادة", "مواد", "مادتين")}، ${count(projection.termHours, "ساعة", "ساعات", "ساعتين")}، ومعدل الفصل ${projection.termGpa.toFixed(2)}. بدأنا بـ A لكل مادة، غيّرها للي تتوقعه.`
                 }
               >
-                <div className="space-y-2.5">
+                <div>
                   {simulatorRows.map((row) =>
                     row.origin === "registered" ? (
                       <RegisteredCourseRow
@@ -256,13 +224,36 @@ export default function GPAPage() {
                   <Button variant="bare"
                     type="button"
                     onClick={addMockCourse}
-                    className="w-full p-3 rounded-control border border-dashed border-line text-ink-muted hover:text-info-ink hover:border-info-line hover:bg-info-soft transition-all flex items-center justify-center gap-2 text-small font-bold"
+                    className="mt-4 w-full p-3 rounded-control border border-dashed border-line text-ink-muted hover:text-info-ink hover:border-info-line hover:bg-info-soft transition-all flex items-center justify-center gap-2 text-small font-bold"
                   >
                     <Plus className="w-4 h-4" />
                     إضافة مادة افتراضية
                   </Button>
                 </div>
               </SimulatorSection>
+
+              {/* Summary cards */}
+              <div className="grid gap-3 sm:grid-cols-2 md:gap-4">
+                <SummaryCard
+                  label="الساعات المنجزة"
+                  primary={String(historicalHours)}
+                  secondaryLabel={
+                    totalPlanHours > 0
+                      ? `من أصل ${totalPlanHours}`
+                      : "ساعة معتمدة"
+                  }
+                  secondaryValue={
+                    totalPlanHours > 0
+                      ? `${Math.round((historicalHours / totalPlanHours) * 100)}%`
+                      : undefined
+                  }
+                />
+                <RequiredToGraduateCard
+                  targetGpa={targetGpa}
+                  totalPlanHours={totalPlanHours}
+                  required={projection.requiredToGraduate}
+                />
+              </div>
 
               {/* Detailed transcript modal trigger */}
               <TranscriptDialog semesters={historicalSemesters} historicalHours={historicalHours} />

@@ -2,13 +2,9 @@
 
 import { ChevronDown, Trash2 } from "lucide-react";
 import { Button } from "@/components/ds/button";
-import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { GRADE_POINTS, SELECTABLE_GRADES, gradeToneClass, MUTED_GRADE_TONE, type SelectableGrade } from "@/lib/grade-scale";
 import { count } from "@/lib/format-date";
-
-const CURRENT_TERM_LABEL = "الفصل الحالي";
-
 
 export type MockCourse = {
   id: string;
@@ -29,60 +25,65 @@ export type SimRow = {
 };
 
 
-export function SimulatorSection({
-  subtitle,
-  children,
-}: {
-  subtitle: string;
-  children: React.ReactNode;
-}) {
+/** The term's courses, under a line that keeps the answer in sight while the grades are changed. */
+export function SimulatorSection({ subtitle, gpa, delta, children }: { subtitle: string; gpa: number; delta: number; children: React.ReactNode }) {
+  const same = Math.abs(delta) < 0.005;
   return (
-    <Card className="border border-line bg-surface shadow-card rounded-card overflow-hidden">
-      <div className="p-5 md:p-6 border-b border-line flex items-center justify-between gap-3 flex-wrap">
-        <div className="min-w-0">
-          <h3 className="text-body font-bold truncate">{CURRENT_TERM_LABEL}</h3>
-          <p className="text-small md:text-body font-medium text-ink mt-1.5">
-            {subtitle}
-          </p>
-        </div>
+    <section aria-labelledby="sim-title" className="rounded-card border border-line bg-surface shadow-card">
+      <div className="px-5 pt-5">
+        <h2 id="sim-title" className="text-heading font-bold">وش تتوقع هالفصل؟</h2>
+        <p className="text-small text-ink-muted">{subtitle}</p>
       </div>
-      <div className="px-4 md:px-6 pb-5 md:pb-6 pt-4">{children}</div>
-    </Card>
+      <div className="sticky top-16 z-10 border-b border-line bg-surface px-5 py-2.5">
+        <p className="flex items-baseline gap-2" aria-live="polite">
+          <span className="text-small text-ink-muted">معدلك يصير</span>
+          <span className="nums text-title font-extrabold">{gpa.toFixed(2)}</span>
+          <span dir="ltr" className={cn("nums text-small font-bold", same ? "text-ink-muted" : delta > 0 ? "text-success-ink" : "text-danger-ink")}>
+            {same ? "=" : `${delta > 0 ? "+" : "−"}${Math.abs(delta).toFixed(2)}`}
+          </span>
+        </p>
+      </div>
+      <div className="px-5 pb-5">{children}</div>
+    </section>
   );
 }
 
-
-export function RegisteredCourseRow({
-  row,
-  onGradeChange,
-}: {
-  row: SimRow;
-  onGradeChange: (g: SelectableGrade) => void;
-}) {
+export function RegisteredCourseRow({ row, onGradeChange }: { row: SimRow; onGradeChange: (g: SelectableGrade) => void }) {
   return (
-    <div className="grid grid-cols-12 items-center gap-3 p-3 rounded-control bg-info-soft border border-info-line hover:border-info-line transition-colors">
-      <div className="col-span-12 sm:col-span-6 min-w-0">
-        <div className="text-small font-bold truncate">{row.name}</div>
-        <div className="flex items-center gap-2 mt-0.5">
-          <span className="text-caption text-ink-muted font-mono">{row.code}</span>
-          <span className="text-caption font-bold px-1.5 py-0.5 rounded bg-info-soft text-info-ink border border-info-line">
-            مسجّلة
-          </span>
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line py-3.5">
+      <div className="min-w-0 flex-1 basis-48">
+        <p className="font-bold">{row.name}</p>
+        <p className="text-caption text-ink-muted">
+          <bdi dir="ltr">{row.code}</bdi>، {count(row.credits, "ساعة", "ساعات", "ساعتين")}
+        </p>
       </div>
-      <div className="col-span-4 sm:col-span-2 text-caption text-ink-muted">
-        {count(row.credits, "ساعة", "ساعات", "ساعتين")}
-      </div>
-      <div className="col-span-4 sm:col-span-2 text-caption text-ink-muted font-mono">
-        {((GRADE_POINTS[row.grade] ?? 0) * row.credits).toFixed(2)} نقطة
-      </div>
-      <div className="col-span-4 sm:col-span-2 flex justify-end">
-        <GradePicker value={row.grade} onChange={onGradeChange} tone={gradeToneClass(row.grade, MUTED_GRADE_TONE)} />
-      </div>
+      <GradeChips name={row.name} value={row.grade} onChange={onGradeChange} />
     </div>
   );
 }
 
+/** Every grade in one press: no list to open, and the one chosen is seen among the others. */
+function GradeChips({ name, value, onChange }: { name: string; value: SelectableGrade; onChange: (g: SelectableGrade) => void }) {
+  return (
+    <div data-fennec="grades" dir="ltr" role="radiogroup" aria-label={`التقدير المتوقع في ${name}`} className="grid w-full grid-cols-9 gap-1 sm:w-auto">
+      {SELECTABLE_GRADES.map((g) => {
+        const on = g === value;
+        return (
+          <Button
+            key={g}
+            variant="bare"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(g)}
+            className={cn("focus-ring flex h-10 items-center justify-center rounded-control border text-small font-bold transition-colors sm:w-10", on ? cn(gradeToneClass(g, MUTED_GRADE_TONE), "border-2 border-current") : "border-line text-ink-muted hover:bg-surface-sunken hover:text-ink")}
+          >
+            {g}
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function MockCourseRow({
   row,
@@ -94,7 +95,7 @@ export function MockCourseRow({
   onRemove: () => void;
 }) {
   return (
-    <div className="grid grid-cols-12 items-center gap-3 p-3 rounded-control bg-warning-soft border border-warning-line group">
+    <div className="group mt-3 grid grid-cols-12 items-center gap-3 rounded-control border border-warning-line bg-warning-soft p-3">
       <div className="col-span-12 sm:col-span-6 min-w-0 space-y-1">
         <input
           value={row.name === "مادة افتراضية" ? "" : row.name}
@@ -107,7 +108,7 @@ export function MockCourseRow({
             value={row.code === "—" ? "" : row.code}
             onChange={(e) => onChange("code", e.target.value.toUpperCase())}
             placeholder="CODE"
-            className="w-20 bg-surface-sunken rounded px-1.5 py-0.5 text-caption font-mono text-ink-muted outline-none focus:bg-surface-sunken"
+            className="w-20 bg-surface-sunken rounded px-1.5 py-0.5 text-caption text-ink-muted outline-none focus:bg-surface-sunken"
           />
           <span className="text-caption font-bold px-1.5 py-0.5 rounded bg-warning-soft text-warning-ink border border-warning-line">
             افتراضية
@@ -126,11 +127,11 @@ export function MockCourseRow({
               Math.max(1, Math.min(6, parseInt(e.target.value, 10) || 1)),
             )
           }
-          className="w-12 bg-surface-sunken rounded px-1.5 py-1 text-caption font-mono outline-none focus:bg-surface-sunken"
+          className="w-12 bg-surface-sunken rounded px-1.5 py-1 text-caption outline-none focus:bg-surface-sunken"
         />
         <span className="text-caption text-ink-muted">ساعة</span>
       </div>
-      <div className="col-span-4 sm:col-span-2 text-caption text-ink-muted font-mono">
+      <div className="col-span-4 sm:col-span-2 text-caption text-ink-muted">
         {((GRADE_POINTS[row.grade] ?? 0) * row.credits).toFixed(2)} نقطة
       </div>
       <div className="col-span-4 sm:col-span-2 flex justify-end items-center gap-2">
@@ -165,12 +166,11 @@ function GradePicker({
   return (
     <div
       className={cn(
-        "relative inline-flex items-center rounded-md border font-mono font-bold text-caption",
+        "relative inline-flex items-center rounded-md border font-bold text-caption",
         tone,
       )}
     >
       <select
-        data-fennec="grades"
         value={value}
         onChange={(e) => onChange(e.target.value as SelectableGrade)}
         aria-label="التقدير المتوقع"

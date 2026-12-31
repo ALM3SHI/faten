@@ -37,6 +37,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FennecHome } from "@/components/fennec/home";
 import { LectureAbsence, NextExam, QuickTools, RoomLink } from "@/components/time/parts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { StartButton } from "@/components/plan/start-button";
@@ -231,21 +232,28 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
   return (
     <div className="space-y-6">
       {/* ── title and the week in one sentence ─────────────────────── */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="relative flex flex-wrap items-end justify-between gap-4">
+        {/* his place: between the title and the buttons on a wide window, beside the buttons on a phone */}
+        <div className="pointer-events-none absolute inset-x-0 -bottom-6 hidden lg:block"><FennecHome from={0.34} to={0.5} /></div>
+        <div className="pointer-events-none absolute inset-x-0 -bottom-6 sm:hidden"><FennecHome from={0.02} to={0.14} /></div>
         <div className="min-w-0">
           <PageTitle />
           {/* Before the first plan the build panel explains the page; no need to say it twice. */}
           {(plan || reviews.length > 0) && (
-            <p className="text-ink-muted mt-1 leading-7">
+            <div className="mt-2 text-body text-ink-muted">
               {totals.sessions > 0 ? (
                 <>
-                  أنجزت <b className="text-ink">{totals.done}</b> من <b className="text-ink">{totals.sessions}</b> جلسات هذا الأسبوع،{" "}
-                  {minutesShort(totals.doneMin)} من {minutesShort(totals.min)} مذاكرة.
+                  <p>
+                    أنجزت <b className="text-ink">{totals.done}</b> من <b className="text-ink">{totals.sessions}</b> جلسات هذا الأسبوع، {minutesShort(totals.doneMin)} من {minutesShort(totals.min)}
+                  </p>
+                  <span className="mt-2 block h-2 w-64 max-w-full overflow-hidden rounded-full bg-surface-sunken" aria-hidden>
+                    <span className="block h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${(totals.done / totals.sessions) * 100}%` }} />
+                  </span>
                 </>
               ) : (
  "ما فيه جلسات هذا الأسبوع. أضف جلسة أو أعد بناء الأسبوع."
               )}
-            </p>
+            </div>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -590,9 +598,9 @@ function DayView({
       {items.length === 0 ? (
         <EmptyDay isDayOff={isDayOff} hasPlan={hasPlan} onAdd={onAdd} />
       ) : (
-        <ol className="space-y-2.5">
+        <ol className="rounded-card border border-line bg-surface px-4 shadow-card">
           {items.map((it, i) => (
-            <li key={`${it.kind}-${it.start}-${i}`}>
+            <li key={`${it.kind}-${it.start}-${i}`} className={it.kind === "prayer" ? undefined : "border-t border-line py-3.5 first:border-t-0"}>
               <DayItem item={it} date={dayKey(date)} today={today} colors={colors} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete} />
             </li>
           ))}
@@ -622,13 +630,7 @@ function EmptyDay({ isDayOff, hasPlan, onAdd }: { isDayOff: boolean; hasPlan: bo
 }
 
 function Clock({ start }: { start: number }) {
-  const [clock, half] = formatMinutes(start).split(" ");
-  return (
-    <span className="w-12 shrink-0 text-center leading-tight pt-0.5">
-      <span className="block text-small font-bold">{clock}</span>
-      <span className="block text-caption text-ink-muted">{half}</span>
-    </span>
-  );
+  return <span className="nums w-16 shrink-0 pt-0.5 text-small font-semibold">{formatMinutes(start)}</span>;
 }
 
 function DayItem({
@@ -650,52 +652,52 @@ function DayItem({
 }) {
   if (item.kind === "prayer") {
     return (
-      <div role="separator" aria-label={`${item.name} ${formatClock(item.time)}`} className="flex items-center gap-3 ps-14 text-caption text-ink-muted">
-        <span className="h-px flex-1 bg-line" />
-        {item.name} {formatClock(item.time)}
-        <span className="h-px flex-1 bg-line" />
+      <div role="separator" aria-label={`${item.name} ${formatClock(item.time)}`} className="flex items-center gap-3 pb-2.5 text-caption text-ink-muted">
+        <span className="nums w-16 shrink-0">{formatClock(item.time)}</span>
+        {item.name}
       </div>
     );
   }
   if (item.kind === "lecture") {
+    const now = new Date();
     return (
-      <div className="flex gap-2 text-small">
+      <div className="flex gap-3">
         <Clock start={item.start} />
-        <div className="flex-1 min-w-0 rounded-card bg-surface-sunken px-3.5 py-3 space-y-2">
+        <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0 text-ink-muted leading-6">
+            <p className="min-w-0 text-small leading-6 text-ink-muted">
               محاضرة{" "}
-              <span className="text-ink font-bold">
+              <span className="text-body font-bold text-ink">
                 <CourseLink code={item.slot.course_code}>{item.slot.course_name || item.slot.course_code}</CourseLink>
               </span>{" "}
               حتى {formatMinutes(item.end)}
               {item.slot.room ? `، قاعة ${item.slot.room}` : ""}
             </p>
-            <RoomLink room={item.slot.room} className="size-8 bg-surface" />
+            <RoomLink room={item.slot.room} className="size-9" />
           </div>
-          <LectureAbsence code={item.slot.course_code} date={date} today={today} />
+          <LectureAbsence code={item.slot.course_code} date={date} today={today} begun={date !== today || item.start <= now.getHours() * 60 + now.getMinutes()} />
         </div>
       </div>
     );
   }
   if (item.kind === "exam") {
     return (
-      <div className="flex items-center gap-2 text-small">
+      <div className="flex gap-3">
         <Clock start={item.start} />
-        <span className="flex-1 min-w-0 truncate rounded-control bg-warning-soft text-warning-ink px-3 py-2 font-semibold">
+        <p className="min-w-0 flex-1 text-body font-bold text-warning-ink">
           {EXAM_TYPE_LABELS[item.exam.exam_type] ?? "اختبار"} {item.exam.subject}
-        </span>
+        </p>
       </div>
     );
   }
   if (item.task.targetDate) {
     return (
-      <div className="flex items-center gap-2 text-small">
+      <div className="flex gap-3">
         <Clock start={item.start} />
-        <span className="flex-1 min-w-0 flex items-center gap-2 rounded-control border border-line px-3 py-2">
-          <span className="text-caption font-bold text-ink-muted shrink-0">{TYPE_LABEL[item.task.taskType ?? "other"] ?? "موعد"}</span>
-          <span className="font-semibold truncate">{item.task.title}</span>
-        </span>
+        <p className="min-w-0 flex-1 text-body">
+          <span className="text-ink-muted">{TYPE_LABEL[item.task.taskType ?? "other"] ?? "موعد"} </span>
+          <span className="font-bold">{item.task.title}</span>
+        </p>
       </div>
     );
   }
@@ -726,9 +728,9 @@ function SessionCard({
   const [why, setWhy] = useState(false);
   const priority = PRIORITY_LABEL[task.priority];
   return (
-    <div className="flex gap-2">
+    <div className="flex gap-3">
       <Clock start={start} />
-      <article className={cn("flex-1 min-w-0 rounded-card border p-4 space-y-3 transition-colors", done ? "border-line bg-surface-sunken" : "border-line-strong bg-surface")}>
+      <article className="min-w-0 flex-1 space-y-1">
         <div className="flex items-start gap-3">
           <Button variant="bare"
             type="button"

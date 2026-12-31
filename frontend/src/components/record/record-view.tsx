@@ -147,7 +147,7 @@ export function RecordView() {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-heading md:text-title font-bold">معدّلي</h1>
+        <h1 className="text-title font-extrabold">معدّلي</h1>
         <p className="text-small text-ink-muted mt-1">معدلك وساعاتك وهدفك، وكيف توصل له.</p>
       </header>
 
@@ -180,6 +180,7 @@ export function RecordView() {
               currentGpa={currentGpa}
               earnedHours={earnedHours}
               completedCount={completedCourses.length}
+              lastTerm={gpaSeries.at(-1)?.semesterGpa ?? null}
             />
             <EarnedHoursKpi
               hydrated={hydrated}

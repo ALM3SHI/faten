@@ -14,6 +14,7 @@ import css from "./scene.module.css";
  */
 export function GpaClimb({ gpa, target, label = "معدلك", children, className }: { gpa: number; target: number; label?: string; children?: ReactNode; className?: string }) {
   const k = climbed(gpa, target);
+  // until he is there the flag stays in sight over his head: he is big, and near the top he would hide it
   const there = target > 0 && gpa >= target;
   const left = target - gpa;
 
@@ -22,10 +23,10 @@ export function GpaClimb({ gpa, target, label = "معدلك", children, classNam
       minute={there ? 1040 : 560}
       band
       mirror
-      className={cn("rounded-dialog shadow-card [--land-min:46rem]", children ? "min-h-[31rem] sm:min-h-[27rem]" : "min-h-[25rem]", className)}
+      className={cn("rounded-dialog shadow-card [--land-min:46rem]", children ? "min-h-[29rem] sm:min-h-[23rem]" : "min-h-[23rem] sm:min-h-[19rem]", className)}
       land={
         <>
-          {gpa > 0 && <Climber k={k} there={there} />}
+          {gpa > 0 && <Climber k={there ? 1 : k * 0.8} there={there} />}
           {target > 0 && (
             <span className={cn(css.goal, "nums rounded-full bg-white px-2.5 py-0.5 text-small font-bold text-[#17152b] shadow-card")} aria-hidden>
               {target.toFixed(2)}

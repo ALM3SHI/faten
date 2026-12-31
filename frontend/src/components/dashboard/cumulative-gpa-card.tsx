@@ -96,7 +96,7 @@ export function CumulativeGpaCard({
 
       {series.length >= 2 && (
         <div className="flex items-center justify-between mt-4 pt-4 border-t border-line text-caption flex-wrap gap-2">
-          <span className="text-ink-muted font-mono">
+          <span className="text-ink-muted">
             {series[0].semester} → {series[series.length - 1].semester}
           </span>
           <div className="flex items-center gap-3">

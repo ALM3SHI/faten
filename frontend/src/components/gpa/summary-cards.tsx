@@ -1,7 +1,6 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { Target, AlertCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { RequiredToGraduate } from "@/lib/graduation";
@@ -17,23 +16,13 @@ export function SummaryCard({
   secondaryLabel,
   secondaryValue,
   delta,
-  icon,
-  accent,
 }: {
   label: string;
   primary: string;
   secondaryLabel: string;
   secondaryValue?: string;
   delta?: number;
-  icon: React.ReactNode;
-  accent: "emerald" | "cyan" | "uqu";
 }) {
-  const tone = {
-    emerald: "bg-success-soft border-success-line",
-    cyan: "bg-info-soft border-info-line",
-    uqu: "bg-info-soft border-info-line",
-  }[accent];
-
   const deltaSign = delta != null ? (delta > 0 ? "+" : delta < 0 ? "" : "±") : "";
   const deltaColor =
     delta == null || Math.abs(delta) < 0.005
@@ -48,24 +37,21 @@ export function SummaryCard({
         <h2 className="text-small font-bold tracking-wide text-ink-muted">
           {label}
         </h2>
-        <div className={cn("w-9 h-9 rounded-control flex items-center justify-center border", tone)}>
-          {icon}
-        </div>
       </div>
       <div className="space-y-2">
-        <div className="text-title md:text-title leading-none font-bold tracking-tighter font-mono">
+        <div className="text-title md:text-title leading-none font-bold">
           {primary}
         </div>
         <div className="flex items-baseline justify-between gap-2 text-caption">
           <span className="text-ink-muted font-semibold">{secondaryLabel}</span>
           {secondaryValue !== undefined && (
-            <span className="font-mono font-bold text-ink">{secondaryValue}</span>
+            <span className="font-bold text-ink">{secondaryValue}</span>
           )}
         </div>
         {delta != null && (
           <div
             className={cn(
-              "text-caption font-semibold font-mono mt-1 pt-2 border-t border-line",
+              "text-caption font-semibold mt-1 pt-2 border-t border-line",
               deltaColor,
             )}
           >
@@ -96,9 +82,6 @@ export function RequiredToGraduateCard({
           <h2 className="text-small font-bold tracking-wide text-ink-muted">
             اللي تحتاجه لين تتخرج
           </h2>
-          <div className="w-9 h-9 rounded-control flex items-center justify-center border bg-surface-sunken border-line">
-            <Target className="w-5 h-5 text-ink-muted" />
-          </div>
         </div>
         <div className="text-title md:text-title leading-none font-bold text-ink-muted mb-2">—</div>
         <p className="text-caption text-ink-muted leading-relaxed">
@@ -120,9 +103,6 @@ export function RequiredToGraduateCard({
           <h2 className="text-small font-bold tracking-wide text-ink-muted">
             اللي تحتاجه لين تتخرج
           </h2>
-          <div className="w-9 h-9 rounded-control flex items-center justify-center border bg-warning-soft border-warning-line">
-            <AlertCircle className="w-5 h-5 text-warning-ink" />
-          </div>
         </div>
         <div className="text-title md:text-title leading-none font-bold text-ink-muted mb-2">—</div>
         <p className="text-caption text-ink-muted leading-relaxed">
@@ -162,11 +142,8 @@ export function RequiredToGraduateCard({
         <h2 className="text-small font-bold tracking-wide opacity-90">
           اللي تحتاجه لين تتخرج
         </h2>
-        <div className="w-9 h-9 rounded-control flex items-center justify-center border border-line bg-surface-sunken">
-          <Target className="w-5 h-5" />
-        </div>
       </div>
-      <div className="text-title md:text-title leading-none font-bold tracking-tighter font-mono mb-1">
+      <div className="text-title md:text-title leading-none font-bold mb-1">
         {display}
       </div>
       <div className="text-caption font-semibold opacity-90">

@@ -4,7 +4,7 @@ import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Upload, FileText, AlertCircle, Eye, Trash2, CalendarPlus, Moon } from "lucide-react";
+import { Upload, FileText, AlertCircle, Trash2, CalendarPlus, Moon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useLatch } from "@/lib/use-latch";
@@ -18,9 +18,14 @@ import { toast } from "@/lib/toast";
 import { count, formatDayTime } from "@/lib/format-date";
 import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
+import { Button as DsButton } from "@/components/ds/button";
+import { CourseLink } from "@/components/course/course-link";
+import { lectureWhen, nextLecture } from "@/lib/today";
 import { formatClock } from "@/lib/agenda";
 
 const PRAYER_PREF_KEY = "uqu_show_prayers";
+
+const DeskCanvas = dynamic(() => import("@/components/fennec/desk-canvas"), { ssr: false });
 
 type ParseState =
   | { kind: "idle" }
@@ -63,6 +68,13 @@ export default function SchedulePage() {
   // already persisted in the store. The fresh result takes precedence.
   const slotsToRender: ScheduleSlot[] =
     parseState.kind === "success" ? parseState.schedule : existingSchedule;
+
+  const [clock, setClock] = useState<Date | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the client's own time, after the first paint
+    setClock(new Date());
+  }, []);
+  const coming = clock ? nextLecture(slotsToRender, clock) : null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
@@ -119,10 +131,18 @@ export default function SchedulePage() {
             title="الجدول"
             text={
               slotsToRender.length > 0
-                ? `${count(slotsToRender.length, "محاضرة محفوظة", "محاضرات محفوظة", "محاضرتان محفوظتان")}${lastUpdated ? `، آخر تحديث ${formatDayTime(lastUpdated)}` : ""}.`
+                ? coming && clock
+                  ? <>محاضرتك الجاية <b>{coming.slot.course_name || coming.slot.course_code}</b>، {lectureWhen(coming, clock)}{coming.slot.room && <>، قاعة <bdi className="whitespace-nowrap">{coming.slot.room}</bdi></>}.</>
+                  : `${count(slotsToRender.length, "محاضرة", "محاضرات", "محاضرتين")} في الأسبوع.`
                 : "ارفع جدول المحاضرات (PDF)، ونقراه ونحفظه لك."
             }
-          />
+          >
+            {slotsToRender.length > 0 && parseState.kind !== "uploading" && (
+              <DsButton variant="picture" onClick={() => exportToCalendar(slotsToRender)}>
+                <CalendarPlus aria-hidden /> أضف لتقويم جوالي
+              </DsButton>
+            )}
+          </Stage>
         </div>
 
         {/* Upload card OR loading state OR result */}
@@ -134,59 +154,32 @@ export default function SchedulePage() {
           <ErrorCard message={parseState.message} onRetry={handleReset} />
         ) : (
           <div className="space-y-6">
-            {/* Re-upload affordance + meta */}
-            <div>
-              <div className="flex flex-wrap gap-x-2 gap-y-4 lg:gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowPrayers((v) => !v)}
-                  aria-pressed={showPrayers}
-                  className={cn(
-                    "tap-area rounded-control border border-line bg-surface shadow-card gap-2",
-                    showPrayers && "border-success-line text-success-ink ",
-                  )}
-                >
-                  <Moon className="w-4 h-4" />
-                  {showPrayers ? "إخفاء أوقات الصلاة" : "أوقات الصلاة"}
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => exportToCalendar(slotsToRender)}
-                  className="tap-area rounded-control gap-2 bg-brand hover:bg-brand-hover text-on-brand"
-                >
-                  <CalendarPlus className="w-4 h-4" />
-                  أضف لتقويم جوالي
-                </Button>
-                <input
-                  type="file"
-                  id="schedule-upload"
-                  className="hidden"
-                  accept=".pdf"
-                  onChange={(e) => {
-                    handleFileChange(e);
-                    setParseState({ kind: "idle" });
-                  }}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => document.getElementById("schedule-upload")?.click()}
-                  className="tap-area rounded-control border border-line bg-surface shadow-card gap-2"
-                >
-                  <Upload className="w-4 h-4" />
-                  رفع جدول جديد
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setConfirmDelete(true)}
-                  className="tap-area rounded-control border border-line bg-surface shadow-card border-danger-line text-danger-ink gap-2"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  حذف
-                </Button>
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <DsButton size="sm" onClick={() => setShowPrayers((v) => !v)} aria-pressed={showPrayers} className={cn("tap-area", showPrayers && "border-success-line text-success-ink")}>
+                <Moon aria-hidden />
+                {showPrayers ? "إخفاء أوقات الصلاة" : "أوقات الصلاة"}
+              </DsButton>
+              <input
+                type="file"
+                id="schedule-upload"
+                className="hidden"
+                accept=".pdf"
+                onChange={(e) => {
+                  handleFileChange(e);
+                  setParseState({ kind: "idle" });
+                }}
+              />
+              <DsButton size="sm" onClick={() => document.getElementById("schedule-upload")?.click()} className="tap-area">
+                <Upload aria-hidden />
+                رفع جدول جديد
+              </DsButton>
+              <DsButton size="sm" variant="quiet" onClick={() => setConfirmDelete(true)} className="tap-area text-danger-ink">
+                <Trash2 aria-hidden />
+                حذف
+              </DsButton>
+              <span className="text-caption text-ink-muted sm:ms-auto">
+                {count(slotsToRender.length, "محاضرة محفوظة", "محاضرات محفوظة", "محاضرتان محفوظتان")}{lastUpdated ? `، آخر تحديث ${formatDayTime(lastUpdated)}` : ""}
+              </span>
             </div>
 
             {file && parseState.kind !== "success" && (
@@ -199,7 +192,7 @@ export default function SchedulePage() {
               </Card>
             )}
 
-            <ScheduleGrid slots={slotsToRender} showPrayers={showPrayers} />
+            <ScheduleGrid slots={slotsToRender} showPrayers={showPrayers} next={coming?.slot ?? null} />
             {confirmMounted && <ConfirmDialog
               open={confirmDelete}
               onOpenChange={setConfirmDelete}
@@ -264,16 +257,16 @@ function UploadCard({
   );
 }
 
+/** فطن reads the file while the server does. */
 function LoadingCard() {
   return (
-    <div className="border border-line bg-surface shadow-card rounded-card p-20 text-center flex flex-col items-center gap-8">
-      <div className="relative">
-        <div className="w-24 h-24 rounded-full border-4 border-info-line border-t-brand animate-spin" />
-        <Eye className="w-8 h-8 text-info-ink absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse" />
+    <div role="status" className="flex flex-col items-center gap-4 rounded-card border border-line bg-surface px-6 py-10 text-center shadow-card">
+      <div className="h-36">
+        <DeskCanvas tool="leaf" done={0} size={132} />
       </div>
-      <div className="space-y-2">
-        <h2 className="text-heading font-bold">نقرأ جدولك…</h2>
-        <p className="text-ink-muted">نمرّر الجدول على نموذج بصري متعدد الوسائط لقراءة الشبكة كاملةً كما يراها الإنسان.</p>
+      <div>
+        <h2 className="text-heading font-bold">أقرأ جدولك…</h2>
+        <p className="mt-1 text-body text-ink-muted">أيامك وأوقاتك وقاعاتك. تاخذ لين دقيقة.</p>
       </div>
     </div>
   );
@@ -284,7 +277,7 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry: () => void 
     <Card className="p-6 border-danger-line bg-danger-soft text-danger-ink rounded-card flex items-center gap-4">
       <AlertCircle className="w-8 h-8 shrink-0" />
       <div>
-        <h4 className="font-bold">فشل التحليل</h4>
+        <h2 className="font-bold">ما قدرت أقرأ الملف</h2>
         <p className="text-small opacity-90">{message}</p>
       </div>
       <Button onClick={onRetry} variant="outline" className="mr-auto rounded-control border-danger-line text-danger-ink">
@@ -310,7 +303,7 @@ type DayItem =
   | { kind: "slot"; slot: ScheduleSlot; prayer: PrayerTime | null; at: number }
   | { kind: "prayer"; prayer: PrayerTime; at: number };
 
-function ScheduleGrid({ slots, showPrayers }: { slots: ScheduleSlot[]; showPrayers: boolean }) {
+function ScheduleGrid({ slots, showPrayers, next }: { slots: ScheduleSlot[]; showPrayers: boolean; /** The lecture in progress or next. */ next: ScheduleSlot | null }) {
   // Prayer times for each weekday of the current week (client clock).
   const [today, setToday] = useState<Date | null>(null);
   useEffect(() => {
@@ -342,20 +335,24 @@ function ScheduleGrid({ slots, showPrayers }: { slots: ScheduleSlot[]; showPraye
           })),
           ...prayers.map((prayer) => ({ kind: "prayer" as const, prayer, at: toMinutes(prayer.time) })),
         ].sort((a, b) => a.at - b.at);
+        const isToday = today !== null && weekdayIndex(day) === today.getDay();
         const empty = daySlots.length === 0 && prayers.length === 0;
         return (
           <section key={day} aria-label={day}>
-            <div className="mb-2 flex items-baseline justify-between gap-2 border-b-2 border-line pb-2">
-              <h3 className="font-bold">{day}</h3>
+            <div className={cn("mb-2 flex items-baseline justify-between gap-2 border-b-2 pb-2", isToday ? "border-brand" : "border-line")}>
+              <h3 className="font-bold">
+                {day}
+                {isToday && <span className="ms-2 rounded-full bg-brand px-2 py-0.5 text-caption text-on-brand">اليوم</span>}
+              </h3>
               <span className="text-caption text-ink-muted">
-                {daySlots.length === 0 ? "فاضي" : count(daySlots.length, "محاضرة", "محاضرات", "محاضرتان")}
+                {daySlots.length === 0 ? "فاضي" : daySlots.length === 1 ? "محاضرة وحدة" : count(daySlots.length, "محاضرة", "محاضرات", "محاضرتين")}
               </span>
             </div>
             {/* an empty day is just its header on phones; full height beside the others on wide screens */}
             <div className={cn("flex-col gap-2", empty ? "hidden" : "flex")}>
               {items.map((it, i) =>
                 it.kind === "slot" ? (
-                  <SlotCard key={`${day}-s${i}`} slot={it.slot} prayer={it.prayer} />
+                  <SlotCard key={`${day}-s${i}`} slot={it.slot} prayer={it.prayer} next={it.slot === next} />
                 ) : (
                   <PrayerRow key={`${day}-p${i}`} prayer={it.prayer} />
                 ),
@@ -383,12 +380,13 @@ function PrayerRow({ prayer }: { prayer: PrayerTime }) {
   );
 }
 
-function SlotCard({ slot, prayer }: { slot: ScheduleSlot; prayer?: PrayerTime | null }) {
+function SlotCard({ slot, prayer, next }: { slot: ScheduleSlot; prayer?: PrayerTime | null; next: boolean }) {
   const isLab = slot.type === "عملي";
   const room = [slot.building, slot.room].filter(Boolean).join(" / ");
   return (
-    <div className={cn("rounded-control border-s-4 px-3 py-2.5", isLab ? "border-warning-ink bg-warning-soft" : "border-brand bg-info-soft")}>
-      <p className="text-small font-bold">{slot.course_name || slot.course_code || "—"}</p>
+    <div className={cn("rounded-control border-s-4 px-3 py-2.5", isLab ? "border-warning-ink bg-warning-soft" : "border-brand bg-info-soft", next && "ring-2 ring-brand")}>
+      {next && <p className="text-caption font-bold text-info-ink">الجاية</p>}
+      <p className="text-small font-bold">{slot.course_code ? <CourseLink code={slot.course_code}>{slot.course_name || slot.course_code}</CourseLink> : slot.course_name || "—"}</p>
       <p className="mt-0.5 text-caption text-ink">
         {formatClock(slot.start_time)} إلى {formatClock(slot.end_time)}
       </p>

@@ -19,5 +19,5 @@
   .picture { background-image: var(--art); background-size: 230% 100%; background-position: 82% 0; }
 }
 @media (max-width: 639px) {
-  .picture::after { background: linear-gradient(to bottom, rgb(18 14 66 / 0.42), rgb(18 14 66 / 0.18) 62%, transparent); }
+  .picture::after { background: linear-gradient(to bottom, rgb(18 14 66 / 0.62), rgb(18 14 66 / 0.42) 45%, transparent 85%); }
 }

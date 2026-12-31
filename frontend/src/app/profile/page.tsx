@@ -135,14 +135,7 @@ export default function ProfilePage() {
           art="profile"
           title="الملف الشخصي"
           text={[draft.basic.name, draft.basic.major].filter(Boolean).join("، ") || "اكتب بياناتك مرة وحدة، ويقرأ منها الموقع كله."}
-        >
-          {/* logoutAndPurge wipes every saved slot and the browser's own storage
-              before a hard navigation to /login, so the next user on this
-              browser starts clean (lib/auth-utils.ts). */}
-          <DsButton variant="pictureQuiet" onClick={() => void logoutAndPurge("/login")}>
-            <LogOut aria-hidden /> خروج
-          </DsButton>
-        </Stage>
+        />
 
         <PageTabs
           label="أقسام الملف الشخصي"
@@ -403,6 +396,15 @@ export default function ProfilePage() {
             },
           ]}
         />
+
+        {/* logoutAndPurge wipes every saved slot and the browser's own storage
+            before a hard navigation to /login, so the next user on this
+            browser starts clean (lib/auth-utils.ts). */}
+        <div className="border-t border-line pt-4">
+          <DsButton variant="quiet" onClick={() => void logoutAndPurge("/login")} className="text-danger-ink">
+            <LogOut aria-hidden /> خروج
+          </DsButton>
+        </div>
 
         {/* Unsaved edits (basic info, goals, preferences) — one save bar for all tabs. */}
         {dirty && (

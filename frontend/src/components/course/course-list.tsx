@@ -13,6 +13,7 @@ import { dayKey, daysBetween, upcomingExams, whenLabel } from "@/lib/exams";
 import { lectureWhen, nextLecture } from "@/lib/today";
 import { useCourses } from "@/lib/use-courses";
 import { useExamsStore } from "@/store/examsStore";
+import { count } from "@/lib/format-date";
 import { SubjectCover } from "@/components/course/subject-cover";
 
 export function CourseList() {
@@ -27,7 +28,7 @@ export function CourseList() {
   return (
     <div className="space-y-6">
       <SectionTabs />
-      <PageHeader title="موادي" text="كل مادة ومحاضراتها واختباراتها وغيابها في صفحة وحدة." />
+      <PageHeader title="موادي" text="كل شي عن المادة في صفحة وحدة." />
       {current.length === 0 ? (
         <EmptyState
           mood="listen"
@@ -47,7 +48,7 @@ export function CourseList() {
             const next = nextLecture(c.slots, now);
             const st = absences.find((r) => courseKey(r.code) === c.key)?.st;
             const flag = st && st.level !== "safe" ? (
-                    <Pill tone={st.level === "warning" ? "warning" : "danger"}>{st.level === "deprived" ? "تجاوزت حد الغياب" : st.remaining === 0 ? "آخر حد للغياب" : `باقي لك ${st.remaining} ${st.remaining === 1 ? "غياب" : "غيابات"}`}</Pill>
+                    <Pill tone={st.level === "warning" ? "warning" : "danger"}>{st.level === "deprived" ? "تجاوزت حد الغياب" : st.remaining === 0 ? "آخر حد للغياب" : `باقي لك ${st.remaining === 1 ? "غياب واحد" : count(st.remaining, "غياب", "غيابات", "غيابين")}`}</Pill>
                   ) : exam ? (
                     <Pill tone="info">اختبار {whenLabel(daysBetween(today, exam.date))}</Pill>
                   ) : null;

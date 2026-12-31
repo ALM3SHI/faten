@@ -250,7 +250,8 @@ export class Walker {
   private hides(x: number, y: number) {
     const s = this.size;
     let n = 0;
-    for (const [dx, dy] of [[-0.3, 0.12], [0.3, 0.12], [0, 0.3], [-0.12, 0.6], [0.2, 0.6]]) {
+    // the whole of him, tail and ears too, on whichever side they are
+    for (const [dx, dy] of [[-0.5, 0.22], [-0.25, 0.12], [0.25, 0.12], [0.5, 0.22], [-0.1, 0.38], [0.15, 0.4], [-0.25, 0.68], [0.1, 0.68], [0.35, 0.68], [0.1, 0.92]]) {
       for (const el of document.elementsFromPoint(x + dx * s, y - dy * s)) {
         if (el === this.canvas || this.hit.parentElement?.contains(el)) continue;
         if (el.closest("a,button,input,select,textarea,label,[role=button],[role=tab]") && !el.matches("[type=range]")) n += 1.4;
@@ -268,14 +269,22 @@ export class Walker {
   private rest(boxes: Box[]): { box: Box; x: number } | null {
     const home = this.home(boxes);
     if (home) return { box: home, x: home.left + this.spot(this.known.get(home.id)!, 0.2 + Math.random() * 0.6) };
-    let best: { box: Box; x: number; cost: number } | null = null;
+    const places: { box: Box; x: number; cost: number }[] = [];
     for (const box of boxes) {
       if (!this.inView(box) || box.right - box.left < this.size * 0.8) continue;
       for (const k of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
         const x = box.left + this.spot(this.known.get(box.id)!, k);
-        const cost = this.hides(x, box.top - 2) * 260 + Math.abs(box.top - window.innerHeight * 0.6) + Math.abs(x - this.x) * 0.25;
-        if (!best || cost < best.cost) best = { box, x, cost };
+        const cut = x < this.size * 0.62 || x > window.innerWidth - this.size * 0.62 ? 200 : 0;
+        places.push({ box, x, cost: cut + Math.abs(box.top - window.innerHeight * 0.6) + Math.abs(x - this.x) * 0.25 });
       }
+    }
+    // the nearest first, and no further once nothing nearer could be better
+    places.sort((a, b) => a.cost - b.cost);
+    let best: (typeof places)[number] | null = null;
+    for (const p of places) {
+      if (best && p.cost >= best.cost) break;
+      const cost = p.cost + this.hides(p.x, p.box.top - 2) * 260;
+      if (!best || cost < best.cost) best = { ...p, cost };
     }
     return best;
   }

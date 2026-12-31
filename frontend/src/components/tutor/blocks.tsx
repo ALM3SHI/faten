@@ -5,6 +5,7 @@ import { SketchCheck, SketchCircle } from "@/components/sketch";
 import { Button } from "@/components/ds/button";
 import {
   AlertTriangle,
+  CheckCircle2,
   ChevronLeft,
   Flag,
   Clock,
@@ -17,6 +18,7 @@ import {
   Stethoscope,
   Target,
   Trophy,
+  XCircle,
 } from "lucide-react";
 import { BotMarkdown } from "@/components/bot-markdown";
 import { LessonVisual } from "@/components/tutor/lesson-visual";
@@ -29,7 +31,7 @@ import { cn } from "@/lib/utils";
 import { count } from "@/lib/format-date";
 import { CONTEXT_LABEL, STATUS_LABEL, STATUS_TONE, pct, type AnswerPayload, type Block, type Confidence, type Lecture, type QuestionBlock, type ReportReason, type TutorState } from "@/lib/tutor";
 import { MatchInput, OrderInput } from "@/components/tutor/question-inputs";
-import { Fennec } from "@/components/fennec/fennec";
+import { StagePicture, onStage } from "@/components/look/stage";
 
 /** The course around the blocks, for the ones that show where the student is in it. */
 export const CourseContext = createContext<{ lecture: Lecture; state: TutorState; onGoto: (topicId: string) => void } | null>(null);
@@ -149,14 +151,15 @@ function LessonPage({ block, onSlide }: { block: Block } & Common) {
   const own = !block.remedial && !block.alternative;
   const { status, tools, video, searches } = useLessonTools(own ? block.topicId : undefined, block.segment);
   const visual = block.visual && <LessonVisual visual={block.visual} topicId={block.topicId} segment={block.segment} onSlide={onSlide} />;
+  const topic = useContext(CourseContext)?.lecture.topics.find((t) => t.id === block.topicId)?.title;
   const numbered = typeof block.segment === "number" && block.total;
   return (
     <article className={cn("space-y-6", !own && "rounded-card border p-4 sm:p-6", block.remedial && "border-warning-line", block.alternative && "border-info-line")}>
       <header className="space-y-3">
         {numbered ? (
           <div className="flex items-center gap-3">
-            <span className="nums whitespace-nowrap text-small font-bold text-info-ink">الجزء {block.segment + 1} من {block.total}</span>
-            <span className="flex flex-1 gap-1" aria-hidden>
+            <span className="nums min-w-0 truncate text-small font-bold text-info-ink">{topic && <bdi>{topic}، </bdi>}الجزء {block.segment + 1} من {block.total}</span>
+            <span className="flex min-w-16 flex-1 gap-1" aria-hidden>
               {Array.from({ length: block.total }, (_, i) => (
                 <span key={i} className={cn("h-1 flex-1 rounded-full", i <= block.segment ? "bg-brand" : "bg-surface-sunken")} />
               ))}
@@ -196,7 +199,9 @@ function MapCard({ block, onSlide, busy }: { block: Block } & Common & QuestionP
   const minutes = course?.lecture.estMinutes ?? block.estMinutes;
   return (
     <article className="space-y-6">
-      <header className="rounded-card bg-brand p-5 text-on-brand sm:p-8">
+      <header className={cn(onStage, "rounded-dialog px-5 pt-5 pb-36 shadow-card sm:min-h-60 sm:px-8 sm:py-8")}>
+        <StagePicture art="study" />
+        <div className="sm:max-w-[58%]">
         <h2 className="text-title font-bold text-balance">
           <span className="mb-1 flex items-center gap-1.5 text-small text-white/85"><Route className="size-4" aria-hidden /> خريطة المحاضرة: </span>
           <span dir="auto">{block.title}</span>
@@ -206,6 +211,7 @@ function MapCard({ block, onSlide, busy }: { block: Block } & Common & QuestionP
           <span>{count(topics.length, "وحدة", "وحدات", "وحدتان")}</span>
           {minutes ? <span className="flex items-center gap-1.5"><Clock className="size-3.5" aria-hidden /> نحو {Math.max(5, Math.round(minutes / 5) * 5)} دقيقة، قسّمها على أكثر من جلسة</span> : null}
         </p>
+        </div>
       </header>
       <ol className="grid gap-3 @2xl:grid-cols-2">
         {topics.map((t, i) => {
@@ -469,7 +475,7 @@ function FeedbackCard({ block, onSlide, onReport, busy }: { block: Block } & Com
   return (
     <Card className={cn(ok ? "border-success-line bg-success-soft" : skipped ? "border-line-strong" : partial ? "border-warning-line bg-warning-soft" : "border-danger-line bg-danger-soft")}>
       <div className="flex items-center gap-2 font-bold mb-1.5">
-        <Fennec still mood={ok ? "proud" : skipped ? "neutral" : partial || block.retry ? "think" : "worried"} className="-my-1 size-12 shrink-0" />
+        {ok ? <CheckCircle2 className="size-5 shrink-0 text-success-ink" aria-hidden /> : skipped ? null : <XCircle className={cn("size-5 shrink-0", partial ? "text-warning-ink" : "text-danger-ink")} aria-hidden />}
         {ok ? "إجابة صحيحة" : skipped ? "الإجابة" : partial ? "إجابة صحيحة جزئياً" : block.retry ? "ليست بعد" : "إجابة غير صحيحة"}
       </div>
       {block.confidentError && (

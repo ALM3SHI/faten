@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useBumpOnIncrease } from "@/lib/use-bump";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -28,6 +28,9 @@ import {
   todayYmd,
 } from "@/lib/pomodoro";
 import { feel } from "@/store/fennecStore";
+import { StartButton } from "@/components/plan/start-button";
+import { buildAgenda, formatMinutes } from "@/lib/agenda";
+import { useAgendaInput } from "@/lib/use-study-plan";
 
 export default function PomodoroPage() {
   // ── Pomodoro store ────────────────────────────────────────────────
@@ -248,10 +251,10 @@ export default function PomodoroPage() {
   return (
     <div className="ds-page min-h-screen bg-canvas text-ink">
       <Navbar />
-      <main className={cn(PAGE, "space-y-10")}>
+      <main className={cn(PAGE, "space-y-8")}>
         <div className="space-y-4">
           <SectionTabs />
-          <Stage art="focus" title="جلسة تركيز" className="sm:min-h-[34rem]">
+          <Stage art="focus" title="جلسة تركيز" className="sm:min-h-[28rem]">
             {/* What this session is for */}
             {activeTask && mode === "focus" ? (
               <div className="mb-5 flex items-start justify-between gap-3 rounded-control bg-white/15 px-4 py-3">
@@ -341,11 +344,7 @@ export default function PomodoroPage() {
           </span>
         </p>
 
-        <div className="grid gap-x-8 gap-y-5 md:grid-cols-3">
-          <Tip title={`قاعدة ${pomodoroFocus}:${pomodoroShortBreak}`} text={`ركّز ${count(pomodoroFocus, "دقيقة", "دقايق")}، ثم ارتاح ${count(pomodoroShortBreak, "دقيقة", "دقايق")}.`} />
-          <Tip title="ارتاح صدق" text="ابعد عن الشاشات وقت الاستراحة، عقلك يحتاجها." />
-          <Tip title="بدون مشتتات" text="أغلق إشعارات الجوال وحطه بعيد عنك." />
-        </div>
+        <FocusOn active={activeTask?.planTaskKey ?? null} rule={`ركّز ${count(pomodoroFocus, "دقيقة", "دقايق")}، ثم ارتاح ${count(pomodoroShortBreak, "دقيقة", "دقايق")} بعيد عن الشاشات.`} />
       </main>
     </div>
   );
@@ -410,11 +409,32 @@ function ModeBtn({ label, active, onClick }: { label: string; active: boolean; o
   );
 }
 
-function Tip({ title, text }: { title: string; text: string }) {
+/** Today's sessions still to do, each one press from the timer; with none, the rule of it. */
+function FocusOn({ active, rule }: { active: string | null; rule: string }) {
+  const input = useAgendaInput();
+  const mounted = useHydrated();
+  const today = useMemo(() => (mounted ? buildAgenda(new Date(), input) : []), [mounted, input]);
+  const left = today.flatMap((i) => (i.kind === "task" && !i.task.targetDate && !i.done && i.key !== active ? [i] : []));
   return (
-    <div>
-      <h3 className="font-bold">{title}</h3>
-      <p className="mt-1 text-small text-ink-muted">{text}</p>
-    </div>
+    <section aria-labelledby="focus-on" className="space-y-3">
+      <div>
+        <h2 id="focus-on" className="text-heading font-bold">{left.length ? "على وش تركز؟" : "ابدأ على اللي تبي"}</h2>
+        <p className="text-small text-ink-muted">{rule}</p>
+      </div>
+      {left.length > 0 && (
+        <ul className="divide-y divide-line rounded-card border border-line bg-surface shadow-card">
+          {left.map((i) => (
+            <li key={i.key} className="flex items-center gap-4 px-5 py-3.5">
+              <span className="nums w-16 shrink-0 text-small font-semibold">{formatMinutes(i.start)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{i.task.title}</span>
+                <span className="block text-small text-ink-muted">{[i.task.courseName, count(i.task.durationMinutes, "دقيقة", "دقايق")].filter(Boolean).join("، ")}</span>
+              </span>
+              <StartButton size="sm" task={i.task} sessionKey={i.key} className="shrink-0" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { MapPin } from "lucide-react";
 import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -11,6 +10,7 @@ import type { Room, RoomGroup } from "@/data/mapData";
 export const GROUP_ORDER: RoomGroup[] = ["قاعات", "مكاتب", "مرافق"];
 
 const GROUP_LIMIT_DEFAULT = 5; // collapsed view per group
+const QUICK = ["library", "mosque", "amphitheater", "wc"];
 
 
 // ──────────────────────────────────────────────────────────────────
@@ -30,8 +30,19 @@ export function GroupedList({
   selectedId: string | null;
   onSelect: (r: Room) => void;
 }) {
+  // what is looked for most and is not a number: one press, not a scroll to the last group
+  const quick = QUICK.flatMap((type) => (grouped.get("مرافق") ?? []).find((r) => r.type === type) ?? []);
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
+      {quick.length > 0 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="أماكن يكثر السؤال عنها">
+          {quick.map((r) => (
+            <Button key={r.id} size="sm" onClick={() => onSelect(r)} className="rounded-full" aria-label={`اختصار ${r.label}`}>
+              {r.label}
+            </Button>
+          ))}
+        </div>
+      )}
       {GROUP_ORDER.map((g) => {
         const items = grouped.get(g) ?? [];
         if (items.length === 0) return null;
@@ -40,20 +51,19 @@ export function GroupedList({
         return (
           <section key={g}>
             <div className="flex items-baseline justify-between mb-2 px-1">
-              <h2 className="text-caption font-bold uppercase tracking-wider text-ink-muted">
-                {g}
-                <span className="font-mono text-ink-muted mr-1.5">· {items.length}</span>
+              <h2 className="text-subheading font-bold">
+                {g} <span className="nums text-small font-normal text-ink-muted">{items.length}</span>
               </h2>
               {items.length > GROUP_LIMIT_DEFAULT && (
                 <Button variant="bare"
                   onClick={() => onToggleGroup(g)}
-                  className="text-caption text-info-ink hover:text-info-ink font-bold"
+                  className="tap-area text-small font-bold text-info-ink"
                 >
                   {isOpen ? "إخفاء" : `عرض الكل (${items.length})`}
                 </Button>
               )}
             </div>
-            <div className="space-y-1.5">
+            <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
               {visible.map((r) => (
                 <RoomRow
                   key={r.id}
@@ -88,19 +98,15 @@ export function SearchResults({
     );
   }
   return (
-    <div className="space-y-1.5">
-      <div className="text-caption font-bold uppercase tracking-wider text-ink-muted px-1 mb-1">
-        نتائج البحث
-        <span className="font-mono text-ink-muted mr-1.5">· {results.length}</span>
+    <div className="space-y-2">
+      <p className="px-1 text-subheading font-bold">
+        نتائج البحث <span className="nums text-small font-normal text-ink-muted">{results.length}</span>
+      </p>
+      <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
+        {results.map((r) => (
+          <RoomRow key={r.id} room={r} selected={r.id === selectedId} onClick={() => onSelect(r)} />
+        ))}
       </div>
-      {results.map((r) => (
-        <RoomRow
-          key={r.id}
-          room={r}
-          selected={r.id === selectedId}
-          onClick={() => onSelect(r)}
-        />
-      ))}
     </div>
   );
 }
@@ -116,27 +122,13 @@ function RoomRow({
   onClick: () => void;
 }) {
   return (
-    <Button variant="bare"
+    <Button
+      variant="bare"
       onClick={onClick}
-      className={cn(
-        "w-full text-right p-3 rounded-control border transition-all group",
-        selected
-          ? "bg-info-soft border-info-line "
-          : "bg-surface border-line hover:border-line-strong",
-      )}
+      className={cn("focus-ring flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-start transition-colors", selected ? "bg-info-soft" : "bg-surface hover:bg-surface-sunken")}
     >
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <span className="text-small font-bold truncate text-ink">
-          {room.label}
-        </span>
-        <span className="text-caption font-bold px-1.5 py-0.5 rounded-md bg-surface-sunken text-ink-muted shrink-0">
-          {roomTypeAr(room.type)}
-        </span>
-      </div>
-      <div className="text-caption text-ink-muted flex items-center gap-1">
-        <MapPin className="w-3 h-3" />
-        الدور الأرضي
-      </div>
+      <span className="truncate text-body font-semibold">{room.label}</span>
+      <span className="shrink-0 text-small text-ink-muted">{roomTypeAr(room.type)}</span>
     </Button>
   );
 }
