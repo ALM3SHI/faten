@@ -50,4 +50,10 @@ describe("فطن's mind", () => {
     expect(brief({ ...calm, lecturesLeft: 2, sessionsToday: 1 })).toBe("باقي لك محاضرتين اليوم وجلسة وحدة للمذاكرة، وأقرب اختبار قواعد البيانات بعد 20 يوماً.");
     expect(brief({ ...calm, hasRecord: false, hasSchedule: false })).toContain("ارفع سجلك");
   });
+
+  it("asks about the lecture that just ended, once, and can write the absence down", () => {
+    const all = thoughts({ ...calm, ended: { code: "CS1", name: "الشبكات", day: "2026-11-15" } });
+    expect(all[0]).toMatchObject({ text: "خلصت محاضرة الشبكات. حضرتها؟", no: "إيه حضرت", absent: { code: "CS1", day: "2026-11-15" } });
+    expect(pick(all, { said: { [all[0].id]: NOW - 1000 } }, NOW)?.id).not.toBe(all[0].id);
+  });
 });

@@ -1,11 +1,12 @@
 /* «سماء يومك»: the day as a sky. The sun's place is the time (--k, 0 at the
    start of the day and 1 at its end; time runs right to left), so the arc, the
    marks on it and the sun need no measuring. */
-.sky { position: relative; isolation: isolate; overflow: hidden; min-height: 31rem; color: #fff; background: linear-gradient(var(--sky-1), var(--sky-2) 62%, var(--sky-3)); }
+.frame { container-type: inline-size; display: grid; min-width: 0; }
+.sky { position: relative; isolation: isolate; overflow: hidden; min-height: 27rem; color: #fff; background: linear-gradient(var(--sky-1), var(--sky-2) 62%, var(--sky-3)); }
 .stars { position: absolute; inset: 0; z-index: -1; width: 100%; height: 80%; opacity: var(--night); }
-.words { position: relative; z-index: 3; max-width: 34rem; padding: 1.5rem 1.5rem 0; pointer-events: none; }
+.words { position: relative; z-index: 3; max-width: 34rem; padding: 1.5rem 1.5rem 14.5rem; pointer-events: none; }
 .words > * > * { pointer-events: auto; }
-.arc { position: absolute; inset: auto 0 11rem; height: 9.75rem; }
+.arc { position: absolute; inset: auto 0 9rem; height: 7.5rem; }
 .path { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .path path { fill: none; stroke: #fff; stroke-opacity: 0.4; stroke-width: 3; stroke-dasharray: 1 11; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .mark, .sun { position: absolute; right: calc(3% + 94% * var(--k)); top: calc(100% - 400% * var(--k) * (1 - var(--k))); translate: 50% -50%; border-radius: 50%; pointer-events: none; }
@@ -15,7 +16,7 @@
 .mark[data-near] { scale: 1.5; background: #ffd166; opacity: 1; }
 .sun { width: 4.25rem; height: 4.25rem; background: radial-gradient(circle at 40% 35%, #fff6cf, #ffc94d 60%, #ffae2b); box-shadow: 0 0 0 11px rgb(255 224 138 / 0.2), 0 0 60px 14px rgb(255 217 112 / 0.35); transition: background 0.4s, box-shadow 0.4s; }
 .sun[data-moon] { background: radial-gradient(circle at 70% 32%, transparent 0 44%, #f7f3ff 46%); box-shadow: none; filter: drop-shadow(0 0 12px rgb(255 255 255 / 0.5)); }
-.scrub { position: absolute; z-index: 2; inset: auto 0 8.5rem; width: 100%; height: 13.5rem; margin: 0; opacity: 0; cursor: grab; touch-action: pan-y; }
+.scrub { position: absolute; z-index: 2; inset: auto 0 6.5rem; width: 100%; height: 11.5rem; margin: 0; opacity: 0; cursor: grab; touch-action: pan-y; }
 .scrub:active { cursor: grabbing; }
 .sky:has(.scrub:focus-visible) { outline: 3px solid var(--ds-accent); outline-offset: 3px; }
 .land { position: absolute; inset: auto 0 0; aspect-ratio: 2112 / 599; background: var(--land) center / cover; filter: brightness(var(--light)); pointer-events: none; }
@@ -27,12 +28,22 @@
 :global([data-look="desert"]) .sky { padding-bottom: 26px; }
 :global([data-look="desert"]) .floor { bottom: 26px; }
 :global([data-look="desert"]) .land { bottom: 22px; }
-@media (max-width: 640px) {
-  .sky { min-height: 33rem; }
-  .land { aspect-ratio: auto; height: 14.5rem; background-image: var(--land-small); background-position: 66% bottom; }
+/* beside the day's list, and on a phone */
+@container (max-width: 620px) {
+  .land { aspect-ratio: auto; height: 12.5rem; background-image: var(--land-small); background-position: 66% bottom; }
   .lamps { display: none; }
-  .arc { inset: auto 0 11.5rem; height: 8rem; }
+  .sun { width: 3.25rem; height: 3.25rem; }
+  .arc { inset: auto 0 8.75rem; height: 5.5rem; }
+  .scrub { inset: auto 0 6.5rem; height: 9.5rem; }
   /* a longer text makes the sky taller instead of running into the sun */
-  .words { padding: 1.25rem 1.25rem 18.75rem; }
+  .words { padding: 1.25rem 1.25rem 16.25rem; }
+  /* a low window: the ground is still in it, and he on it */
+  @media (max-height: 740px) and (min-width: 1024px) {
+    .sky { min-height: 23.5rem; align-self: start; }
+    .land { height: 10rem; }
+    .arc { inset: auto 0 7rem; height: 4.5rem; }
+    .scrub { inset: auto 0 5rem; height: 8.5rem; }
+    .words { padding-bottom: 12.75rem; }
+  }
 }
 @media (prefers-reduced-motion: reduce) { .mark, .sun { transition: none; } }

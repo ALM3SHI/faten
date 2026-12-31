@@ -59,6 +59,11 @@ test("a silent server is not mistaken for a new student, and a new student is no
   // Firestore answered and holds nothing: she is new
   await expect(page.getByRole("heading", { name: /^أهلاً/ })).toBeVisible();
   await expect(page.getByText("ما قدرنا نجيب بياناتك")).toHaveCount(0);
+  // the way in, not empty boxes
+  const steps = page.getByRole("region", { name: "عطني ثلاث أشياء" });
+  await expect(steps.getByRole("listitem")).toHaveCount(3);
+  await expect(steps.getByRole("link", { name: "ارفعه: سجلك الأكاديمي" })).toHaveAttribute("href", /\/transcript/);
+  await expect(page.getByRole("heading", { name: "أسبوعك" })).toHaveCount(0);
 
   // neither answered: say so, and do not ask for the transcript again
   await page.evaluate(() => localStorage.setItem("e2e:firestore-down", "1"));

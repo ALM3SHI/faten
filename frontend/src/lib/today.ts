@@ -6,7 +6,9 @@
 import { AR_WEEKDAYS, getCurrentTerm, weekdayIndex } from "@/lib/academic-term";
 import { parseTimeToMinutes } from "@/lib/schedule-grid";
 import type { ScheduleSlot } from "@/store/scheduleStore";
-import { formatClock } from "@/lib/agenda";
+import { formatClock, formatMinutes, type AgendaItem } from "@/lib/agenda";
+import type { AbsenceStatus } from "@/lib/attendance";
+import { count } from "@/lib/format-date";
 
 export interface NextLecture {
   slot: ScheduleSlot;
@@ -71,4 +73,36 @@ export function termWeek(now: Date): { term: string; week: number } | null {
   if (day < term.start || day > term.lastTeachingDay) return null;
   const week = Math.floor((day.getTime() - term.start.getTime()) / (7 * 86_400_000)) + 1;
   return { term: term.term, week };
+}
+
+const some = (n: number, one: string, many: string, two: string) => (n === 1 ? one : count(n, one, many, two));
+
+/** The day in one sentence, from what is really in it: what is left, and when it ends. */
+export function dayLine(items: AgendaItem[], nowMin: number, dayOff = false): string {
+  const all = items.filter((i) => i.kind !== "prayer");
+  if (!all.length) return dayOff ? "يوم راحتك، ما فيه شي مجدول." : "يومك فاضي من المحاضرات والجلسات.";
+  const undone = all.filter((i) => i.kind === "task" && !i.done && !i.task.targetDate).length;
+  const left = all.filter((i) => Math.max(i.end, i.start + 1) > nowMin && !(i.kind === "task" && i.done));
+  if (!left.length) return undone ? `خلص يومك، وباقي ${some(undone, "جلسة ما سويتها", "جلسات ما سويتها", "جلستين ما سويتهم")}.` : "خلصت يومك كامل. ارتاح.";
+  const lectures = left.filter((i) => i.kind === "lecture").length;
+  const sessions = left.filter((i) => i.kind === "task" && !i.task.targetDate).length;
+  const exams = left.filter((i) => i.kind === "exam").length;
+  const dates = left.length - lectures - sessions - exams;
+  const parts = [
+    exams ? some(exams, "اختبار", "اختبارات", "اختبارين") : "",
+    lectures ? some(lectures, "محاضرة", "محاضرات", "محاضرتين") : "",
+    sessions ? some(sessions, "جلسة مذاكرة", "جلسات مذاكرة", "جلستين مذاكرة") : "",
+    dates ? some(dates, "موعد", "مواعيد", "موعدين") : "",
+  ].filter(Boolean);
+  const begun = left.length < all.length || left.some((i) => i.start <= nowMin);
+  return `${begun ? "باقي لك" : "عندك اليوم"} ${parts.join(" و")}، وتخلص ${formatMinutes(Math.max(...left.map((i) => i.end)))}.`;
+}
+
+/** What missing one more would cost, said only when it is close. */
+export function absenceNote(st: Pick<AbsenceStatus, "level" | "remaining" | "total">): string | null {
+  if (st.total <= 0) return null;
+  if (st.level === "deprived") return "تعدّيت حد الغياب";
+  if (st.remaining === 0) return "لا تغيب، ما بقى لك ولا غياب";
+  if (st.remaining === 1) return "باقي لك غياب واحد بس";
+  return null;
 }

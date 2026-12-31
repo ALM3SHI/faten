@@ -14,12 +14,13 @@
  * page and the week never disagree.
  */
 
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, MapPin } from "lucide-react";
 import { buildAgenda, formatClock, formatMinutes, nextUpWhen, roomHref, weekDates, type AgendaInput, type AgendaItem, type NextUp } from "@/lib/agenda";
 import { EXAM_TYPE_LABELS, dayKey } from "@/lib/exams";
+import { count } from "@/lib/format-date";
 import { courseColors, weekPlan } from "@/lib/plan-week";
 import { prayerTimesFor } from "@/lib/prayer-times";
 import { toggleSession } from "@/lib/study-session";
@@ -33,6 +34,8 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { CourseLink } from "@/components/course/course-link";
 import { StartButton } from "@/components/plan/start-button";
 import { LectureAbsence } from "@/components/time/parts";
+import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
+import { absenceNote } from "@/lib/today";
 import { WeekStrip } from "@/components/time/week-view";
 
 const TYPE_LABEL: Record<string, string> = { study: "مذاكرة", exam: "اختبار", quiz: "كويز", assignment: "تسليم", project: "مشروع", other: "موعد" };
@@ -54,6 +57,8 @@ export function NextUpBody({
   picked: boolean;
 }) {
   const today = dayKey(todayDate);
+  const attendance = useAttendanceRows();
+  const hasRecord = useTranscriptStore((s) => s.completedCourses.length + s.currentCourses.length > 0);
 
   if (!next) {
     const nothingAtAll = input.schedule.length === 0 && input.tasks.length === 0 && input.exams.length === 0;
@@ -72,24 +77,33 @@ export function NextUpBody({
         <p className="font-heading text-title font-bold">{nothingAtAll ? "رتّب أسبوعك وخلّ فطن يذكّرك" : "ما فيه شي قدامك هالأسبوع"}</p>
         <p className="max-w-lg text-body text-white/90">
           {nothingAtAll
-            ? "ارفع جدولك الدراسي وابنِ خطة مذاكرة، ويصير هنا أول شي عليك: المحاضرة الجاية أو جلسة المذاكرة."
+            ? "ويصير هنا أول شي عليك كل يوم: المحاضرة الجاية، أو جلسة المذاكرة."
             : "استغلها: ابنِ خطة مذاكرة للأسبوع أو أضف جلسة."}
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
-          {input.schedule.length === 0 && (
+          {nothingAtAll && !hasRecord && (
+            <Link data-fennec="upload-record" href="/transcript" prefetch={false} className={buttonClass({ variant: "picture" })}>
+              ارفع سجلك
+            </Link>
+          )}
+          {input.schedule.length === 0 && (hasRecord || !nothingAtAll) && (
             <Link data-fennec="upload-schedule" href="/schedule" prefetch={false} className={buttonClass({ variant: "picture" })}>
               ارفع جدولك
             </Link>
           )}
-          <Link href="/time" prefetch={false} className={buttonClass({ className: "border-white/40 bg-transparent text-white hover:bg-white/10" })}>
-            ابنِ خطتك
-          </Link>
+          {input.schedule.length > 0 && (
+            <Link href="/time" prefetch={false} className={buttonClass({ variant: "picture" })}>
+              ابنِ خطتك
+            </Link>
+          )}
         </div>
       </div>
     );
   }
 
   const { item } = next;
+  const st = item.kind === "lecture" ? attendance.find((a) => a.code === item.slot.course_code)?.st : undefined;
+  const risk = st ? absenceNote(st) : null;
   const when = nextUpWhen(next, now);
   let kind = "";
   let title = "";
@@ -117,6 +131,7 @@ export function NextUpBody({
           </h2>
           <p className="font-heading text-title font-bold text-balance">{title}</p>
           {detail && <p className="text-body text-white/90">{detail}</p>}
+          {risk && <p className="text-body font-bold text-lamp">{risk}</p>}
         </div>
         <span className={cn("nums shrink-0 rounded-full px-3 py-1 text-small font-semibold", next.now ? "bg-white text-brand" : "bg-white/15 text-white")}>{when}</span>
       </div>
@@ -127,7 +142,8 @@ export function NextUpBody({
             <Link data-fennec="room" href={roomHref(item.slot.room)} prefetch={false} className={buttonClass({ variant: "picture" })}>
               <MapPin aria-hidden /> وين القاعة؟
             </Link>
-            {next.dayOffset === 0 && (
+            {/* absent from what has begun: before that there is nothing to have missed */}
+            {next.now && (
               <span className="[&_button]:h-11 [&_button]:border-white/40 [&_button]:bg-transparent [&_button]:px-4 [&_button]:text-white [&_button]:hover:bg-white/10 [&_button[aria-pressed=true]]:bg-white [&_button[aria-pressed=true]]:text-brand">
                 <LectureAbsence code={item.slot.course_code} date={today} today={today} compact />
               </span>
@@ -163,46 +179,63 @@ export function TodayTimeline({ now }: { now: Date }) {
   const isDayOff = DAY_OFF_INDEX[dayOff] === now.getDay();
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const today = dayKey(now);
+  const attendance = useAttendanceRows();
+  // the line of now goes between what is over and what is not
+  const real = items.filter((it) => it.kind !== "prayer");
+  const over = (it: AgendaItem) => Math.max(it.end, it.start + 1) <= nowMin;
+  const nowAt = real.some(over) ? items.findIndex((it) => !over(it)) : -1;
 
   return (
-    <section aria-labelledby="today-title" className="space-y-3">
-      <div className="flex items-baseline justify-between px-1">
-        <h2 id="today-title" className="text-subheading font-bold">اليوم</h2>
+    <section data-fennec="day-list" aria-labelledby="today-title" className="flex min-w-0 flex-col rounded-dialog border border-line bg-surface shadow-card">
+      <div className="flex items-baseline justify-between px-5 pt-5 pb-2">
+        <h2 id="today-title" className="text-heading font-bold">اليوم</h2>
         <Link href="/time" prefetch={false} className="inline-flex items-center gap-0.5 rounded-control text-small font-semibold text-info-ink hover:underline focus-ring">
           الأسبوع كامل <ChevronLeft className="size-4" aria-hidden />
         </Link>
       </div>
       {items.length === 0 ? (
-        <EmptyState mood="sleepy" title={isDayOff ? "يوم راحتك — ما فيه شي مجدول. ارتاح." : "ما عندك محاضرات ولا جلسات اليوم."} className="py-8" />
+        <EmptyState mood="sleepy" title={isDayOff ? "يوم راحتك" : "ما عندك محاضرات ولا جلسات اليوم."} text={isDayOff ? "ما فيه شي مجدول. ارتاح." : undefined} className="m-3 flex-1 border-0 py-4 sm:py-8" />
       ) : (
-        <ol className="space-y-2 rounded-card border border-line bg-surface p-3 shadow-card">
+        <ol className="px-5 pb-3">
           {items.map((it, i) => (
-            <TimelineRow key={`${it.kind}-${it.start}-${i}`} item={it} past={it.end <= nowMin && it.kind !== "prayer"} today={today} />
+            <Fragment key={`${it.kind}-${it.start}-${i}`}>
+              {i === nowAt && <NowLine minute={nowMin} />}
+              <TimelineRow item={it} past={over(it)} begun={it.start <= nowMin} today={today} note={it.kind === "lecture" && !over(it) ? noteOf(it.slot.course_code) : null} />
+            </Fragment>
           ))}
+          {nowAt === -1 && real.every(over) && <NowLine minute={nowMin} />}
         </ol>
       )}
     </section>
   );
+
+  function noteOf(code: string) {
+    const row = attendance.find((a) => a.code === code);
+    return row ? absenceNote(row.st) : null;
+  }
 }
 
-function TimelineRow({
-  item,
-  past,
-  today,
-}: {
-  item: AgendaItem;
-  past: boolean;
-  today: string;
-}) {
+function NowLine({ minute }: { minute: number }) {
+  return (
+    <li className="flex items-center gap-3 py-1 text-caption font-bold text-info-ink">
+      <span className="nums w-16 shrink-0">الحين</span>
+      <span className="h-0.5 flex-1 rounded-full bg-brand" aria-hidden />
+      <span className="nums">{formatMinutes(minute)}</span>
+    </li>
+  );
+}
+
+function TimelineRow({ item, past, begun, today, note }: { item: AgendaItem; past: boolean; begun: boolean; today: string; /** What missing it would cost. */ note: string | null }) {
   const pick = useDayFocus((st) => st.pick);
   if (item.kind === "prayer") {
     return (
-      <li className="py-0.5 text-center text-caption text-ink-muted">
-        {item.name} {formatClock(item.time)}
+      <li className="flex items-center gap-3 py-1.5 text-caption text-ink-muted">
+        <span className="nums w-16 shrink-0">{formatClock(item.time)}</span>
+        {item.name}
       </li>
     );
   }
-  // The hour also moves the sun above to it.
+  // The hour also moves the sun beside it to it.
   const time = (
     <Button
       variant="bare"
@@ -211,66 +244,55 @@ function TimelineRow({
         window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       }}
       aria-label={`${formatMinutes(item.start)}، شوفها في سماء يومك`}
-      className="nums w-14 shrink-0 rounded-control pt-0.5 text-start text-body font-semibold leading-tight hover:text-info-ink"
+      className="nums min-h-11 w-16 shrink-0 rounded-control text-start text-small font-semibold hover:text-info-ink"
     >
-      {formatMinutes(item.start).split(" ")[0]}
-      <span className="block text-caption font-normal text-ink-muted">{formatMinutes(item.start).split(" ")[1]}</span>
+      {formatMinutes(item.start)}
     </Button>
   );
   return (
-    <li className={cn("relative flex items-start gap-2 rounded-control bg-surface-sunken px-3 py-3", past ? "text-ink-muted" : "text-ink")}>
+    <li className={cn("flex items-center gap-3 border-t border-line py-2 first:border-t-0", past ? "text-ink-muted" : "text-ink")}>
       {time}
-      <div className="flex-1 min-w-0">
-        {item.kind === "lecture" && (
-          <div className="space-y-1.5">
-            <p className="text-body">
-              <span className="font-semibold">
-                <CourseLink code={item.slot.course_code}>{item.slot.course_name || item.slot.course_code}</CourseLink>
-              </span>
-              <span className="text-ink-muted"> محاضرة حتى {formatMinutes(item.end)}{item.slot.room ? `، قاعة ${item.slot.room}` : ""}</span>
+      {item.kind === "lecture" && (
+        <>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-body font-semibold">
+              <CourseLink code={item.slot.course_code}>{item.slot.course_name || item.slot.course_code}</CourseLink>
             </p>
-            <LectureAbsence code={item.slot.course_code} date={today} today={today} compact />
-          </div>
-        )}
-        {item.kind === "exam" && (
-          <p className="text-body font-semibold text-warning-ink">
-            {EXAM_TYPE_LABELS[item.exam.exam_type] ?? "اختبار"} {item.exam.subject}
-          </p>
-        )}
-        {item.kind === "task" && item.task.targetDate && (
-          <p className="text-body">
-            <span className="font-medium text-ink-muted">{TYPE_LABEL[item.task.taskType ?? "other"] ?? "موعد"} </span>
-            <span className="font-semibold">{item.task.title}</span>
-          </p>
-        )}
-        {item.kind === "task" && !item.task.targetDate && (
-          <div className="flex items-center gap-1">
-            {/* A 44px target around a 24px circle, pulled into the gutter of the row. */}
-            <IconButton
-              label={item.done ? `إلغاء إنجاز ${item.task.title}` : `تم: ${item.task.title}`}
-              onClick={() => toggleSession(item.key)}
-              aria-pressed={item.done}
-              className="group -my-2 -ms-2.5 shrink-0 rounded-full hover:bg-transparent"
-            >
-              <span
-                className={cn(
-                  "flex size-6 items-center justify-center rounded-full border-2 motion-fast transition-colors",
-                  item.done ? "border-brand bg-brand text-on-brand" : "border-line-strong group-hover:border-brand",
-                )}
-              >
-                {item.done && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
-              </span>
-            </IconButton>
-            <p className={cn("min-w-0 flex-1 text-body", item.done && "text-ink-muted line-through")}>
-              <span className="font-semibold">{item.task.title}</span>
-              <span className="text-ink-muted"> {item.task.durationMinutes} د</span>
-            </p>
-            {!item.done && !past && (
-              <StartButton variant="primary" size="sm" task={item.task} sessionKey={item.key} className="shrink-0" />
+            {!past && (
+              <p className="text-small text-ink-muted">
+                حتى {formatMinutes(item.end)}{item.slot.room ? `، قاعة ${item.slot.room}` : ""}
+              </p>
             )}
+            {note && <p className="text-small font-semibold text-danger-ink">{note}</p>}
           </div>
-        )}
-      </div>
+          {begun && <LectureAbsence code={item.slot.course_code} date={today} today={today} compact />}
+        </>
+      )}
+      {item.kind === "exam" && (
+        <p className="min-w-0 flex-1 text-body font-semibold text-warning-ink">
+          {EXAM_TYPE_LABELS[item.exam.exam_type] ?? "اختبار"} {item.exam.subject}
+        </p>
+      )}
+      {item.kind === "task" && item.task.targetDate && (
+        <p className="min-w-0 flex-1 text-body">
+          <span className="font-medium text-ink-muted">{TYPE_LABEL[item.task.taskType ?? "other"] ?? "موعد"} </span>
+          <span className="font-semibold">{item.task.title}</span>
+        </p>
+      )}
+      {item.kind === "task" && !item.task.targetDate && (
+        <>
+          <p className="min-w-0 flex-1">
+            <span className={cn("block text-body font-semibold", item.done && "text-ink-muted line-through")}>{item.task.title}</span>
+            <span className="block text-small text-ink-muted">{count(item.task.durationMinutes, "دقيقة", "دقايق")}</span>
+          </p>
+          {!item.done && !past && <StartButton size="sm" task={item.task} sessionKey={item.key} className="shrink-0" />}
+          <IconButton label={item.done ? `إلغاء إنجاز ${item.task.title}` : `تم: ${item.task.title}`} onClick={() => toggleSession(item.key)} aria-pressed={item.done} className="group -me-2.5 shrink-0 rounded-full hover:bg-transparent">
+            <span className={cn("flex size-6 items-center justify-center rounded-full border-2 motion-fast transition-colors", item.done ? "border-brand bg-brand text-on-brand" : "border-line-strong group-hover:border-brand")}>
+              {item.done && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
+            </span>
+          </IconButton>
+        </>
+      )}
     </li>
   );
 }

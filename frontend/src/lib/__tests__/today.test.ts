@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { lectureWhen, lecturesLeftToday, nextLecture, termWeek } from "@/lib/today";
+import { lectureWhen, lecturesLeftToday, nextLecture, termWeek, absenceNote, dayLine } from "@/lib/today";
+import type { AgendaItem } from "@/lib/agenda";
 import type { ScheduleSlot } from "@/store/scheduleStore";
 
 const slot = (day: string, start: string, end: string, code = "CS3301"): ScheduleSlot =>
@@ -45,5 +46,32 @@ describe("termWeek", () => {
   it("numbers the teaching weeks from the first day of term", () => {
     expect(termWeek(new Date(2026, 7, 23))).toMatchObject({ week: 1 });
     expect(termWeek(TUE)).toMatchObject({ week: 8 });
+  });
+});
+
+describe("the day in a sentence", () => {
+  const lecture = (start: number, end: number) => ({ kind: "lecture", start, end, slot: {} }) as unknown as AgendaItem;
+  const session = (start: number, end: number, done = false) => ({ kind: "task", start, end, done, key: "k", task: { durationMinutes: 50 } }) as unknown as AgendaItem;
+  const day = [lecture(480, 580), lecture(600, 700), session(720, 810), session(960, 1010)];
+  it("says what is in it, what is left, and when it ends", () => {
+    expect(dayLine(day, 450)).toBe("عندك اليوم محاضرتين وجلستين مذاكرة، وتخلص 4:50 م.");
+    expect(dayLine(day, 710)).toBe("باقي لك جلستين مذاكرة، وتخلص 4:50 م.");
+    expect(dayLine([lecture(480, 580), session(960, 1010)], 480)).toBe("باقي لك محاضرة وجلسة مذاكرة، وتخلص 4:50 م.");
+  });
+  it("does not say the day is done while a session was missed", () => {
+    expect(dayLine(day, 1200)).toBe("خلص يومك، وباقي جلستين ما سويتهم.");
+    expect(dayLine([lecture(480, 580), session(720, 770, true)], 1200)).toBe("خلصت يومك كامل. ارتاح.");
+    expect(dayLine([], 600, true)).toContain("يوم راحتك");
+    expect(dayLine([], 600)).toContain("فاضي");
+  });
+});
+
+describe("what one more absence costs", () => {
+  it("is said only when it is close", () => {
+    expect(absenceNote({ level: "safe", remaining: 4, total: 30 })).toBeNull();
+    expect(absenceNote({ level: "warning", remaining: 1, total: 30 })).toBe("باقي لك غياب واحد بس");
+    expect(absenceNote({ level: "danger", remaining: 0, total: 30 })).toContain("لا تغيب");
+    expect(absenceNote({ level: "deprived", remaining: 0, total: 30 })).toContain("تعدّيت");
+    expect(absenceNote({ level: "safe", remaining: 0, total: 0 })).toBeNull();
   });
 });

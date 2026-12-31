@@ -26,6 +26,8 @@ export interface Situation {
   /** Today's lecture in progress or next. */
   lecture: { name: string; inMin: number; room: string | null; roomHref: string } | null;
   lecturesLeft: number;
+  /** Today's lecture that ended last, within a few hours, with no absence on it. */
+  ended?: { code: string; name: string; day: string } | null;
   exam: { subject: string; days: number; studied: boolean } | null;
   exams: number;
   /** The course closest to being barred from its final. */
@@ -52,6 +54,10 @@ export interface Hint {
   go?: string;
   /** The button in his bubble; it presses `at`, or goes to `go`. */
   label?: string;
+  /** What the other button says, when it is an answer and not «مو الحين». */
+  no?: string;
+  /** The button marks this course absent on this day: he does it himself. */
+  absent?: { code: string; day: string };
   /** Hours before it may be said again. Tips are said once. */
   again: number;
 }
@@ -128,6 +134,16 @@ export function thoughts(s: Situation): Hint[] {
   });
 
   // ── useful: the next good move ──
+  add(s.ended, {
+    id: `attended:${s.ended?.code}:${s.ended?.day}`,
+    weight: "useful",
+    face: "listen",
+    text: `خلصت محاضرة ${s.ended?.name}. حضرتها؟`,
+    label: "لا، سجّل غيابي",
+    no: "إيه حضرت",
+    absent: s.ended ? { code: s.ended.code, day: s.ended.day } : undefined,
+    again: 24 * 30,
+  });
   add(exam && exam.days >= 2 && exam.days <= 7 && !exam.studied && s.path !== "/study", {
     id: `exam-week:${exam?.subject}`,
     weight: "useful",
@@ -236,8 +252,8 @@ export const shownAt = (path: string, hasPlan: boolean): string | null => {
 const PAGES: Record<string, { at: string; text: string }[]> = {
   "/dashboard": [
     { at: "room", text: "محاضرتك الجاية هنا. اضغط وأوديك لقاعتها." },
+    { at: "day-list", text: "هذا يومك بالترتيب. خلّص جلسة؟ علّمها. غبت؟ سجّلها." },
     { at: "exam-next", text: "أقرب اختبار عندك، وكم باقي عليه." },
-    { at: "day-list", text: "هذا يومك بالترتيب: محاضراتك وجلسات مذاكرتك." },
   ],
   "/time": [
     { at: "exam-next", text: "أقرب اختبار، وعليه أرتّب مذاكرتك." },

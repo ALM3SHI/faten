@@ -97,6 +97,22 @@ test("asked where something is, he goes there and points at its button; a questi
   await expect(page.getByText(/27 ديسمبر 2026/).first()).toBeVisible({ timeout: 15_000 });
 });
 
+test("after a lecture he asks if they were there, and writes the absence down himself", async ({ page }) => {
+  test.slow();
+  await page.clock.install({ time: new Date("2026-10-13T12:20:00+03:00") });
+  await signIn(page, undefined, { fennec: true });
+  await page.goto("/dashboard/");
+  const layer = page.locator("[data-companion]");
+  await expect(layer.getByRole("status")).toContainText("خلصت محاضرة قواعد البيانات. حضرتها؟", { timeout: 20_000 });
+  await layer.getByRole("button", { name: "لا، سجّل غيابي" }).click();
+  await expect(layer.getByRole("status")).toContainText("سجّلتها");
+  const day = page.getByRole("region", { name: "اليوم", exact: true });
+  await expect(day.getByRole("button", { name: "سُجّل غياب" })).toBeVisible();
+  // and it can be taken back where it shows
+  await day.getByRole("button", { name: "سُجّل غياب" }).click();
+  await expect(day.getByRole("button", { name: "غبت" })).toBeVisible();
+});
+
 test("the profile decides how much of him there is", async ({ page }) => {
   await signIn(page);
   await page.goto("/profile/#notifications");

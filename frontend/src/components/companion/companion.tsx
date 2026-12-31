@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Send, X } from "lucide-react";
 import { Walker } from "@/components/companion/walker";
-import { situation } from "@/components/companion/situation";
+import { remainingFor, situation } from "@/components/companion/situation";
 import { Button, IconButton } from "@/components/ds/button";
 import { LogoMark } from "@/components/logo";
 import { FACE_OF } from "@/components/fennec/actor";
@@ -24,9 +24,11 @@ import { SHOWN, brief, guide, pick, thoughts, type Hint, type Weight } from "@/l
 import { dayKey } from "@/lib/day";
 import { wayFor } from "@/lib/find-way";
 import { normalizePath } from "@/lib/routes";
+import { count } from "@/lib/format-date";
 import { useLook } from "@/lib/look";
 import { useToastStore } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { useAttendanceStore } from "@/store/attendanceStore";
 import { useCompanion } from "@/store/companionStore";
 import { useFennec } from "@/store/fennecStore";
 import css from "./companion.module.css";
@@ -314,6 +316,15 @@ export default function Companion({ ready }: { ready: boolean }) {
 
   const act = (hint: Hint) => {
     if (hint.id.startsWith("guide:")) return explain();
+    if (hint.absent) {
+      // he writes it down himself, and says what it leaves
+      const { code, day } = hint.absent;
+      useAttendanceStore.getState().addAbsence(code, day, false);
+      hush();
+      walker.current?.feel("worried", 2.4);
+      const left = remainingFor(code);
+      return say({ kind: "words", text: left === null ? "سجّلتها عليك." : left > 0 ? `سجّلتها. باقي لك ${left === 1 ? "غياب واحد" : count(left, "غياب", "غيابات", "غيابين")}.` : "سجّلتها. ما بقى لك ولا غياب، انتبه." });
+    }
     const el = find(hint.at);
     hush();
     walker.current?.feel("happy", 1.6);
@@ -370,7 +381,7 @@ export default function Companion({ ready }: { ready: boolean }) {
               </Button>
             )}
             <Button variant="quiet" size="sm" onClick={() => hush()}>
-              {speech.hint.label ? "مو الحين" : "فهمت"}
+              {speech.hint.no ?? (speech.hint.label ? "مو الحين" : "فهمت")}
             </Button>
           </div>
         )}

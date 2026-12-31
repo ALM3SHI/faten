@@ -59,6 +59,7 @@ export function DaySky({ now }: { now: Date }) {
   const night = minute >= 18 * 60 + 30 || minute < 5 * 60 + 40;
 
   return (
+    <div className={css.frame}>
     <section data-stage aria-labelledby="next-title" className={cn(css.sky, "rounded-dialog shadow-card")} style={skyAt(Math.min(TO, Math.max(FROM, minute)), look)}>
       <svg className={css.stars} viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden>
         {STARS.map((s, i) => (
@@ -115,5 +116,6 @@ export function DaySky({ now }: { now: Date }) {
       {/* فطن lives here; pull the sun and he runs along under it */}
       <FennecHome from={0.08} to={0.4} className={css.floor} />
     </section>
+    </div>
   );
 }

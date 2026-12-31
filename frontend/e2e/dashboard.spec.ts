@@ -67,6 +67,18 @@ test("today: what's next, the week at a glance, and the ask box", async ({ page 
   await expect(page).toHaveURL(/\/chat\/?\?query=/);
 });
 
+test("the day in one sentence and in order; absence is asked about only once a lecture has begun", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-10-13T09:30:00+03:00") });
+  await page.goto("/dashboard/");
+  await expect(page.getByText(/^عندك اليوم محاضرة/)).toBeVisible();
+  const day = page.getByRole("region", { name: "اليوم", exact: true });
+  await expect(day.getByText("قواعد البيانات").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "غبت" })).toHaveCount(0);
+  await page.clock.setFixedTime(new Date("2026-10-13T10:20:00+03:00"));
+  await page.reload();
+  await expect(day.getByRole("button", { name: "غبت" })).toBeVisible();
+});
+
 test("the university calendar and news open from the home page", async ({ page }) => {
   await page.goto("/dashboard/");
   await page.getByRole("button", { name: "التقويم والأخبار" }).click();

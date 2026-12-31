@@ -3,15 +3,13 @@
 /**
  * «اليوم» — what the student has now, today, and this week, in that order.
  *
- *   • Header        — greeting, date and week of term, focus streak
+ *   • Header        — greeting, the day in one sentence, date, focus streak
  *   • One nudge     — the agent's intervention, or missed plan sessions
- *   • سماء يومك     — the day as a sky over the one thing in progress or next
- *   • أقرب اختبار   — countdown to the next exam, whatever comes before it
- *   • اليوم         — today's timeline, every row actionable in place
- *   • أسبوعك        — the «وقتي» week strip, small; a day opens «وقتي» on it
- *   • Status line   — GPA · hours · absences, one tap into «معدّلي»
- *   • Ask Faten     — a question box that opens the chat
- *   • From the UQU  — the next calendar date; calendar and news in a dialog
+ *   • سماء يومك     — the one thing in progress or next, under the day's sun,
+ *     and beside it «اليوم»: the whole day in order, acted on in place.
+ *     Both are in the first screen. A new student has the three first steps there
+ *   • انتبه         — the next exam, and the course closest to its absence limit
+ *   • Then          — the week, the numbers, a question for فطن, the university
  *
  * Everything reads the same agenda as «وقتي» (lib/agenda.ts); the GPA
  * analysis lives in «معدّلي».
@@ -30,7 +28,8 @@ import { AskFaten } from "@/components/dashboard/ask-faten";
 import { StatusStrip } from "@/components/dashboard/status-strip";
 import { TodayTimeline, WeekGlance } from "@/components/dashboard/today-view";
 import { DaySky } from "@/components/dashboard/day-sky";
-import { NextExam } from "@/components/time/parts";
+import { FirstSteps } from "@/components/dashboard/first-steps";
+import { Heed } from "@/components/dashboard/heed";
 import { dayKey } from "@/lib/exams";
 import { UniversityNewsCard } from "@/components/dashboard/university-news-card";
 import { AcademicCalendarCard } from "@/components/dashboard/academic-calendar";
@@ -44,7 +43,10 @@ import { usePomodoroStore } from "@/store/pomodoroStore";
 import { useGraduationProgress } from "@/lib/use-graduation";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useLatch } from "@/lib/use-latch";
-import { termWeek } from "@/lib/today";
+import { dayLine, termWeek } from "@/lib/today";
+import { buildAgenda } from "@/lib/agenda";
+import { DAY_OFF_INDEX, useAgendaInput } from "@/lib/use-study-plan";
+import { count } from "@/lib/format-date";
 import { useDashboardAnalytics } from "@/components/dashboard/use-dashboard-analytics";
 import { AgenticInterventionBanner, InterventionDialogContent } from "@/components/dashboard/agentic-intervention";
 import { usePlanAdherence } from "@/components/dashboard/adherence";
@@ -110,6 +112,11 @@ export default function DashboardPage() {
   // One "now" per visit, so every block on the page agrees on the time.
   const now = useMemo(() => (mounted ? new Date() : null), [mounted]);
   const week = now ? termWeek(now) : null;
+  const input = useAgendaInput();
+  const dayOff = useProfileStore((s) => s.preferences.dayOff);
+  // nothing of theirs is here yet: the way in, not empty boxes
+  const fresh = input.schedule.length === 0 && input.tasks.length === 0 && input.exams.length === 0;
+  const line = now && !fresh ? dayLine(buildAgenda(now, input), now.getHours() * 60 + now.getMinutes(), DAY_OFF_INDEX[dayOff] === now.getDay()) : null;
   const dateLine = now
     ? [
         new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { weekday: "long", day: "numeric", month: "long" }).format(now),
@@ -127,7 +134,8 @@ export default function DashboardPage() {
         <header className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h1 className="text-title font-bold text-balance">{greeting}</h1>
-            <p className="mt-1 text-body text-ink-muted">{dateLine}</p>
+            {line && <p className="text-subheading">{line}</p>}
+            <p className="mt-1 text-small text-ink-muted">{dateLine}</p>
           </div>
           {/* The focus streak. Its name starts with what is shown, then says what it is. */}
           <Link
@@ -137,7 +145,7 @@ export default function DashboardPage() {
           >
             <Flame ref={streakBump} className="size-4 fill-current" aria-hidden />
             <span className="nums text-body font-bold">{streak}</span>
-            <span className="text-small font-medium">يوم</span>
+            <span className="text-small font-medium">{count(streak, "يوم", "أيام").split(" ")[1]}</span>
             <span className="sr-only">— سلسلة التركيز</span>
           </Link>
         </header>
@@ -177,25 +185,28 @@ export default function DashboardPage() {
           </div>
         ) : (
           <>
-          <DaySky now={now} />
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
-            <div className="space-y-6 min-w-0">
-              <NextExam today={dayKey(now)} />
-              <TodayTimeline now={now} />
-            </div>
-
-            <div className="space-y-6 min-w-0">
-              <WeekGlance now={now} />
-              <section aria-labelledby="status-title" className="space-y-2">
-                <h2 id="status-title" className="px-1 text-subheading font-bold">وضعي الأكاديمي</h2>
-                <StatusStrip
-                  hydrated={hydrated}
-                  gpa={currentGpa}
-                  earned={graduation?.earned ?? earnedHours}
-                  planHours={graduation?.planHours ?? null}
-                  absence={attendance[0]?.st.level ?? null}
-                />
-              </section>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            <DaySky now={now} />
+            {fresh ? <FirstSteps /> : <TodayTimeline now={now} />}
+          </div>
+          <Heed today={dayKey(now)} />
+          <div className={cn("grid gap-6 lg:items-start", !fresh && "lg:grid-cols-2")}>
+            {!fresh && (
+              <div className="min-w-0 space-y-6">
+                <WeekGlance now={now} />
+                <section aria-labelledby="status-title" className="space-y-2">
+                  <h2 id="status-title" className="px-1 text-subheading font-bold">وضعي الأكاديمي</h2>
+                  <StatusStrip
+                    hydrated={hydrated}
+                    gpa={currentGpa}
+                    earned={graduation?.earned ?? earnedHours}
+                    planHours={graduation?.planHours ?? null}
+                    absence={attendance[0]?.st.level ?? null}
+                  />
+                </section>
+              </div>
+            )}
+            <div className="min-w-0 space-y-6">
               <AskFaten />
               <FromUniversity />
             </div>
