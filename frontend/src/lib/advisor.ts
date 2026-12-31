@@ -412,7 +412,7 @@ export const advisorApi = {
 export const STRATEGY_LABEL: Record<Strategy, string> = {
   fastest: "الأسرع تخرجاً",
   balanced: "المتوازن",
-  recovery: "التعافي",
+  recovery: "الأخف",
 };
 
 export const STRATEGY_HINT: Record<Strategy, string> = {

@@ -29,6 +29,9 @@ const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
 /** The lecture in progress or the next one, the first day lectures are held. */
 export function nextLecture(schedule: ScheduleSlot[], now: Date): NextLecture | null {
   const nowMin = minutesOf(now);
+  // in the finals this timetable is over: the next term's first day has other lectures
+  const term = getCurrentTerm(now);
+  if (term && now >= addDays(term.lastTeachingDay, 1) && now < addDays(term.end, 1)) return null;
   for (let offset = 0; offset < LOOK_AHEAD; offset++) {
     const dow = (now.getDay() + offset) % 7;
     if (!teachesOn(addDays(now, offset))) continue;

@@ -31,7 +31,7 @@ test("study mode: upload → lecture map → goal → lesson → check with retr
   // wrong first ("2" — as if it were a queue): reason + retry, answer not revealed
   await page.getByRole("radio", { name: "2", exact: true }).click();
   await page.getByRole("button", { name: "متأكد", exact: true }).click();
-  await expect(page.getByText("ليست بعد")).toBeVisible();
+  await expect(page.getByText("لسا، جرّب مرة ثانية")).toBeVisible();
   // wrong while "sure": flagged as a belief to correct, not just a slip
   await expect(page.getByText("كنت متأكداً من هذه الإجابة")).toBeVisible();
   await expect(page.getByText("خلط المكدس بالطابور")).toBeVisible();

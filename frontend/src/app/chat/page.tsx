@@ -19,7 +19,7 @@ const BotMarkdown = dynamic(() => import("@/components/bot-markdown").then((m) =
 import { SourceCards } from "@/components/chat/source-cards";
 import { askChat } from "@/lib/ask-chat";
 import { CARD_PATHS, cardsOf } from "@/lib/result-cards";
-import { followUps, isWork, stepsOf, type Step } from "@/lib/work";
+import { followUps, isWork, jobOf, stepsOf, type Step } from "@/lib/work";
 import { shownAt } from "@/lib/shown-at";
 import { useCompanion } from "@/store/companionStore";
 import { usePlanStore } from "@/store/planStore";
@@ -219,6 +219,7 @@ function ChatPageContent() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const clearAllThreads = useChatHistoryStore((s) => s.clearAll);
   const activeId = useChatHistoryStore((s) => s.activeId);
+  const threadCount = useChatHistoryStore((s) => s.threads.length);
   const deleteThread = useChatHistoryStore((s) => s.deleteThread);
 
   // Chat-history persistence (localStorage). The store materialises a
@@ -245,11 +246,37 @@ function ChatPageContent() {
     },
   );
 
+  // ── Live streaming state (text arrives token by token) ──
+  const [streamText, setStreamText] = useState("");
+  /** What the agent has done for this answer so far, as the server says it. */
+  const [steps, setSteps] = useState<Step[]>([]);
+  /** The same, for the moment the student stops him. */
+  const stepsRef = useRef<Step[]>([]);
+  const work = (next: (cur: Step[]) => Step[]) => setSteps((stepsRef.current = next(stepsRef.current)));
+  const streamBufRef = useRef("");
+  const flushRef = useRef<number | null>(null);
+  const scheduleStreamFlush = () => {
+    if (flushRef.current !== null) return;
+    flushRef.current = requestAnimationFrame(() => {
+      flushRef.current = null;
+      setStreamText(streamBufRef.current);
+    });
+  };
+  const resetStream = useCallback(() => {
+    if (flushRef.current !== null) cancelAnimationFrame(flushRef.current);
+    flushRef.current = null;
+    streamBufRef.current = "";
+    setStreamText("");
+    stepsRef.current = [];
+    setSteps([]);
+  }, []);
+
   const resetToNewConversation = useCallback(
     (options?: { clearInput?: boolean }) => {
       clearUpload();
       visitRef.current++;
       stopRef.current = null;
+      resetStream();
       setIsLoading(false);
       startNewThread();
       setMessages([
@@ -262,7 +289,7 @@ function ChatPageContent() {
       setConversationId(null);
       if (options?.clearInput) setInput("");
     },
-    [setMessages, setInput, startNewThread, clearUpload],
+    [setMessages, setInput, startNewThread, clearUpload, resetStream],
   );
 
   const handleDeleteThread = useCallback(
@@ -291,27 +318,6 @@ function ChatPageContent() {
     const t = setTimeout(() => setSlowReply(true), 8000);
     return () => clearTimeout(t);
   }, [isLoading]);
-
-  // ── Live streaming state (text arrives token by token) ──
-  const [streamText, setStreamText] = useState("");
-  /** What the agent has done for this answer so far, as the server says it. */
-  const [steps, setSteps] = useState<Step[]>([]);
-  const streamBufRef = useRef("");
-  const flushRef = useRef<number | null>(null);
-  const scheduleStreamFlush = () => {
-    if (flushRef.current !== null) return;
-    flushRef.current = requestAnimationFrame(() => {
-      flushRef.current = null;
-      setStreamText(streamBufRef.current);
-    });
-  };
-  const resetStream = () => {
-    if (flushRef.current !== null) cancelAnimationFrame(flushRef.current);
-    flushRef.current = null;
-    streamBufRef.current = "";
-    setStreamText("");
-    setSteps([]);
-  };
 
   useEffect(() => {
     if (streamText && scrollRef.current) follow(scrollRef.current, "auto");
@@ -365,9 +371,9 @@ function ChatPageContent() {
           // preamble — clear it and show what the agent is doing instead.
           streamBufRef.current = "";
           setStreamText("");
-          if (isWork(tool)) setSteps((cur) => [...cur, { tool, about }]);
+          if (isWork(tool)) work((cur) => [...cur, { tool, about }]);
         },
-        onStep: (tool, ok) => here() && setSteps((cur) => {
+        onStep: (tool, ok) => here() && work((cur) => {
           const i = cur.findIndex((s) => s.tool === tool && s.ok === undefined);
           return cur.map((s, j) => (j === i ? { ...s, ok } : s));
         }),
@@ -402,8 +408,11 @@ function ChatPageContent() {
       if (stop.signal.aborted) {
         // what was written so far stays, as his answer
         const soFar = streamBufRef.current.trim();
+        // what he had already changed stays changed: it is said
+        const changed = [...new Set(stepsRef.current.filter((s) => s.ok && jobOf(s.tool).changed).map((s) => jobOf(s.tool).done))];
+        const before = changed.length ? ` قبلها ${changed.join("، و")}.` : "";
         resetStream();
-        const kept: Message[] = [...base, userMessage, { role: "bot", content: soFar ? `${soFar}\n\nوقّفته هنا.` : "وقّفته. اسألني متى ما تبي.", timestamp: new Date() }];
+        const kept: Message[] = [...base, userMessage, { role: "bot", content: soFar ? `${soFar}\n\nوقّفته هنا.${before}` : `وقّفته.${before} اسألني متى ما تبي.`, timestamp: new Date() }];
         setMessages(kept);
         saveActiveThread(kept, conversationId);
         setIsLoading(false);
@@ -512,11 +521,18 @@ function ChatPageContent() {
                   className="gap-2 text-small text-danger-ink focus:bg-danger-soft focus:text-danger-ink"
                 >
                   <Trash2 className="size-4" aria-hidden />
-                  <span>مسح سجل المحادثة</span>
+                  <span>حذف كل المحادثات</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+
+          {/* Heard, not seen: the answer itself is not read out while it is being written. */}
+          <p role="status" className="sr-only">
+            {!isLoading && messages.length > 1 && messages[messages.length - 1].role === "bot" && messages[messages.length - 2]?.role === "user"
+              ? `${messages[messages.length - 1].errorType ? "ما وصل الجواب" : "وصل الجواب"}: ${messages[messages.length - 1].content.replace(/[*_`#>|]+/g, "").slice(0, 160)}`
+              : ""}
+          </p>
 
           {/* Messages Container */}
           <div
@@ -697,14 +713,14 @@ function ChatPageContent() {
       <ConfirmDialog
         open={clearHistoryOpen}
         onOpenChange={setClearHistoryOpen}
-        title="مسح سجل المحادثة"
-        description="تبغى تمسح المحادثة كلها؟ ما ترجع بعدها."
-        confirmLabel="مسح الكل"
+        title="حذف كل المحادثات"
+        description={`بتنحذف محادثاتك كلها${threadCount ? ` (${threadCount})` : ""}، مو بس هذي. ما ترجع بعدها.`}
+        confirmLabel="احذفها كلها"
         destructive
         onConfirm={() => {
           clearAllThreads();
           resetToNewConversation({ clearInput: true });
-          toast.success("تم مسح سجل المحادثة");
+          toast.success("انحذفت كل المحادثات");
         }}
       />
 

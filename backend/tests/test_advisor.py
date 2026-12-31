@@ -377,7 +377,7 @@ def test_10_impossible_graduation_date_is_explained():
     rec = fx.record([fx.course(c, h, "B", fx.T1) for c, h in fx.CS_L1])
     _, r = run(rec, target_term="1449-1", summer=True)
     t = r["scenarios"]["fastest"]["target"]
-    assert t["verdict"] == "impossible" and "مستحيل" in t["message"] and t["earliest_label"]
+    assert t["verdict"] == "impossible" and "ما يصير بهذا المسار" in t["message"] and t["earliest_label"]
     _, ok = run(fx.near_graduation(), target_term="1449-1")
     assert ok["scenarios"]["fastest"]["target"]["verdict"] == "feasible"
 

@@ -360,7 +360,7 @@ def plan(
         assumptions.append(PREP_NOTICE)
     if settings.max_regular_load_is_default:
         assumptions.append(f"حد العبء {settings.max_regular_load} ساعة افتراض تخطيطي من فطن وليس من اللائحة "
-                           "(لا يوجد حد أعلى للفصل العادي في القواعد التنفيذية)؛ عدّله من الإعدادات.")
+                           "(لا يوجد حد أعلى للفصل العادي في القواعد التنفيذية)؛ عدّله من «بياناتك وأهدافك».")
     if electives:
         assumptions.append(f"جُدولت {cur.unlisted_hours} ساعة اختيارية كخانات عامة لأن قائمتها غير منشورة.")
     return PlanResult(
@@ -446,7 +446,7 @@ def target_feasibility(target: Term, first: Term, settings: PlanSettings, lb: di
         why = ("سلسلة المتطلبات المتبقية أطول من المدة المطلوبة" if lb["by"] == "chain"
                else "الساعات المتبقية لا تتسع في هذه الفصول بحد العبء المختار")
         return {**out, "verdict": "impossible",
-                "message": f"مستحيل رياضياً: أبكر تخرج ممكن {earliest.label} لأن {why}.",
+                "message": f"ما يصير بهذا المسار: أبكر تخرج فيه {earliest.label}، لأن {why}.",
                 "earliest_label": earliest.label}
     planned_t = parse_term_key(planned)
     if planned_t and planned_t <= target:

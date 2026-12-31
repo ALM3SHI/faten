@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, MessageSquare, Search, Plus, Trash2 } from "lucide-react";
 import { useChatHistoryStore, type ChatThread } from "@/store/chatHistoryStore";
@@ -8,8 +8,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { toast } from "@/lib/toast";
 import { Button, IconButton } from "@/components/ds/button";
 import { cn } from "@/lib/utils";
-import { formatTime, formatDayShort } from "@/lib/format-date";
-import { count } from "@/lib/format-date";
+import { count, formatDayShort, formatTime } from "@/lib/format-date";
 
 interface ChatHistoryDrawerProps {
   isOpen: boolean;
@@ -57,15 +56,32 @@ export function ChatHistoryDrawer({
   const [query, setQuery] = useState("");
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
-  // Close on Escape — small ergonomics win, matches macOS sheet conventions.
+  // Focus goes in with the drawer, stays in it, and goes back to what opened it.
+  const panel = useRef<HTMLElement>(null);
+  const asking = pendingDeleteId !== null;
   useEffect(() => {
     if (!isOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    panel.current?.focus();
+    return () => opener?.focus?.();
+  }, [isOpen]);
+  useEffect(() => {
+    if (!isOpen || asking) return; // the question over it has its own keys
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      if (e.key !== "Tab" || !panel.current) return;
+      const all = [...panel.current.querySelectorAll<HTMLElement>("button:not([disabled]), input")];
+      const [first, last] = [all[0], all[all.length - 1]];
+      const at = document.activeElement;
+      const outside = !panel.current.contains(at) || at === panel.current;
+      if (e.shiftKey ? outside || at === first : outside || at === last) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, asking]);
 
   const filtered = useMemo<ChatThread[]>(() => {
     if (!query.trim()) return threads;
@@ -98,9 +114,12 @@ export function ChatHistoryDrawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 280, damping: 32 }}
-            className="ds-page fixed top-0 right-0 z-50 flex h-dvh w-full max-w-md flex-col border-s border-line bg-surface-raised text-ink shadow-dialog"
+            className="ds-page fixed top-0 right-0 z-50 flex h-dvh w-full max-w-md flex-col border-s border-line bg-surface-raised text-ink shadow-dialog outline-none"
             dir="rtl"
             role="dialog"
+            aria-modal="true"
+            ref={panel}
+            tabIndex={-1}
             aria-label="سجل الدردشات"
           >
             {/* Header */}
@@ -114,7 +133,7 @@ export function ChatHistoryDrawer({
                   <p className="text-caption font-medium text-ink-muted">
                     {threads.length === 0
                       ? "ما عندك محادثات محفوظة للحين"
-                      : `${count(threads.length, "محادثة", "محادثات", "محادثتين")} محفوظة`}
+                      : `عندك ${count(threads.length, "محادثة", "محادثات", "محادثتين")}`}
                   </p>
                 </div>
               </div>

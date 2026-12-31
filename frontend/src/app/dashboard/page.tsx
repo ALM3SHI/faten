@@ -48,7 +48,8 @@ import { missedSessions } from "@/lib/due";
 import { prayerTimesFor } from "@/lib/prayer-times";
 import { DAY_OFF_INDEX, useAgendaInput } from "@/lib/use-study-plan";
 import { count } from "@/lib/format-date";
-import { useDashboardAnalytics } from "@/components/dashboard/use-dashboard-analytics";
+import { useHydrated } from "@/lib/use-hydrated";
+import { LOW_GPA } from "@/lib/lift";
 import { StudyOffer } from "@/components/dashboard/study-offer";
 import { useAttendanceRows } from "@/components/dashboard/use-attendance-rows";
 import { PAGE } from "@/components/ds/page";
@@ -78,24 +79,12 @@ export default function DashboardPage() {
   const attendance = useAttendanceRows();
 
   const currentGpa = transcriptGpa ?? goals.currentGpa ?? 0;
-  const targetGpa = goals.targetGpa ?? 0;
   const earnedHours = useMemo(
     () => completedCourses.reduce((sum, c) => sum + (c.creditHours ?? 0), 0),
     [completedCourses],
   );
 
-  // Still fetched here for the agent's intervention banner (the backend's
-  // self-healing loop rides on the same analytics call).
-  const { analyticsData, analyticsError, hydrated } = useDashboardAnalytics({
-    currentGpa,
-    targetGpa,
-    earnedHours,
-    completedCourses,
-    currentCourses,
-  });
-  const agenticAction = analyticsData?.agentic_action;
-  // the gap to «the market» has no source we can show: only the student's own GPA is a reason
-  const offer = analyticsError?.kind !== "migration" && agenticAction?.active && agenticAction.trigger !== "skill_gap" ? agenticAction : null;
+  const hydrated = useHydrated();
 
   const [missedOpen, setMissedOpen] = useState(false);
   const missedMounted = useLatch(missedOpen);
@@ -117,6 +106,7 @@ export default function DashboardPage() {
   const items = useMemo(() => (now ? buildAgenda(now, { ...input, prayers: prayerTimesFor(now, ["dhuhr", "asr", "maghrib", "isha"]) }) : []), [now, input]);
   const moment = useMemo(() => (now ? momentOf(now, input, restDay) : null), [now, input, restDay]);
   const line = now && !fresh ? dayLine(items, minute, resting, pauseOn(now)?.title) : null;
+  const offer = now && currentGpa > 0 && currentGpa < LOW_GPA ? { gpa: currentGpa, courses: currentCourses, input, now, restDay } : null;
   // today's own are in the day's list; these are from the days before it
   const today = now ? dayKey(now) : "";
   const missed = useMemo(() => (now ? missedSessions(now, input).filter((d) => d.date !== dayKey(now)) : []), [now, input]);
@@ -166,7 +156,7 @@ export default function DashboardPage() {
 
         {/* One nudge at most: an offer for the GPA comes before missed sessions. */}
         {offer ? (
-          <StudyOffer key={offer.intervention_id} action={offer} />
+          <StudyOffer {...offer} />
         ) : (
           missed.length > 0 && missedKey !== quiet && (
             <div role="status" className="flex items-center gap-3 rounded-card border border-info-line bg-info-soft px-4 py-3 text-info-ink">

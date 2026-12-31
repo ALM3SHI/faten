@@ -5,6 +5,7 @@ import { Mic, Paperclip, Send, Loader2, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ds/button";
 import { AIService } from "@/lib/ai";
+import { toast } from "@/lib/toast";
 import { feel } from "@/store/fennecStore";
 
 // Minimal typings for the browser Web Speech API (not in lib.dom for all browsers).
@@ -188,6 +189,7 @@ export function ChatInput({ value, onChange, onSend, isLoading, onStop, onAttach
           appendTranscript(text);
         } catch (err) {
           console.error("[chat-input] STT failed:", err);
+          toast.error("ما قدرت أحوّل صوتك لنص. جرّب مرة ثانية، أو اكتب سؤالك.");
         } finally {
           if (!listening) setMicState("idle");
         }
@@ -202,6 +204,11 @@ export function ChatInput({ value, onChange, onSend, isLoading, onStop, onAttach
       console.warn("[chat-input] MediaRecorder unavailable:", err);
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
+      if (err instanceof DOMException && err.name === "NotAllowedError") {
+        // refused: the other way would only be refused too, and say nothing
+        toast.error("ما أقدر أسمعك. اسمح للميكروفون من إعدادات المتصفح وجرّب مرة ثانية.");
+        return true;
+      }
       return false;
     }
   };

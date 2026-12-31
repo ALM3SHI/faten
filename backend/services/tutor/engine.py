@@ -28,6 +28,7 @@ from typing import Any, Callable
 from fastapi import HTTPException
 
 from schemas.tutor import course_key
+from common.arabic import counted
 from services.exams import next_by_course
 from services.quota import COST_TUTOR_LESSON, COST_TUTOR_SMALL
 from services.tutor import ai, analytics, mastery, prompts, retrieval, schemas, store, tools, visuals
@@ -1937,7 +1938,7 @@ def _time_up(ctx: Ctx) -> None:
     f["index"] = f["total"]
     f["timedOut"] = len(missed)
     p["pending"] = None
-    ctx.say({"type": "notice", "tone": "warn", "md": f"انتهى وقت الاختبار. {len(missed)} سؤال لم تُجب عنه يُحسب بدون درجة — مثل الاختبار الحقيقي."})
+    ctx.say({"type": "notice", "tone": "warn", "md": f"انتهى وقت الاختبار. اللي ما جاوبت عنه ({counted(len(missed), "سؤال", "أسئلة", "سؤالين")}) ينحسب بدون درجة، مثل الاختبار الحقيقي."})
     _finish_final(ctx)
 
 

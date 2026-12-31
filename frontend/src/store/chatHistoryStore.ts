@@ -67,7 +67,7 @@ function deriveTitle(messages: ChatMessage[]): string {
 function derivePreview(messages: ChatMessage[]): string {
   const last = messages[messages.length - 1];
   if (!last) return "";
-  const t = last.content.trim().replace(/\s+/g, " ");
+  const t = last.content.replace(/[*_`#>|]+/g, "").trim().replace(/\s+/g, " ");
   return t.length > PREVIEW_MAX ? t.slice(0, PREVIEW_MAX - 1) + "…" : t;
 }
 
@@ -161,12 +161,14 @@ export const useChatHistoryStore = create<ChatHistoryState>()(
         ownerUid: s.ownerUid,
         // the account has them all; the device keeps the latest
         threads: s.threads.slice(0, KEPT_HERE),
-        activeId: s.activeId,
+        // not which one is open: its messages are not on the screen after a reload,
+        // and the next question would be saved over it
       }),
       // Date objects don't survive JSON round-trips — restore them.
       onRehydrateStorage: () => (state, error) => {
         if (error || !state) return;
         useChatHistoryStore.setState({
+          activeId: null, // older versions saved it
           threads: state.threads.map((t) => ({
             ...t,
             messages: t.messages.map((m) => ({

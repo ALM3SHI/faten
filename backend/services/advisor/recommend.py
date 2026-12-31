@@ -15,6 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from common.arabic import counted
 from common.grade_scale import GRADE_POINTS
 from services.advisor import equivalence, record_status, rules
 from services.advisor.audit import DegreeAudit, audit
@@ -169,7 +170,7 @@ def detect_risks(profile: StudentProfile, cur: Curriculum, aud: DegreeAudit, pre
         retaking = code in profile.in_progress
         risks.append(Risk(kind="failed_prerequisite" if blocked else "failed_course", severity=sev, basis="fact",
                           message=(f"رسبت في {code} {_times(len(fails))} ولم تجتزه بعد"
-                                   + (f"، وهو متطلب لـ {len(blocked)} مقرر في خطتك" if blocked else "")
+                                   + (f"، ويعتمد عليه {counted(len(blocked), "مقرر", "مقررات", "مقررين")} في خطتك" if blocked else "")
                                    + ("؛ وتعيده هذا الفصل — نجاحك فيه شرط لخطة الفصل القادم." if retaking else ".")),
                           evidence=[f"{a.term_label or 'فصل غير معروف'}: {a.grade}" for a in fails] + sorted(blocked)[:6]))
     for code, n in sorted(profile.repeated.items()):
@@ -179,7 +180,7 @@ def detect_risks(profile: StudentProfile, cur: Curriculum, aud: DegreeAudit, pre
     for code in sorted(profile.incomplete):
         blocked = downstream(code)
         risks.append(Risk(kind="incomplete_grade", severity="medium", basis="fact",
-                          message=f"{code} مرصود «غير مكتمل» ويمنع تسجيل {len(blocked)} مقرر حتى يُعدَّل.",
+                          message=f"{code} مرصود «غير مكتمل» ويمنع تسجيل {counted(len(blocked), "مقرر", "مقررات", "مقررين")} حتى يُعدَّل.",
                           evidence=[rules.cite("ic_blocks_dependents")["text"]]))
 
     standing = academic_standing(profile, prefs)
@@ -248,7 +249,7 @@ def academic_standing(profile: StudentProfile, prefs: AdvisorPreferences) -> dic
     else:
         warning = {"status": "unknown", "basis": "threshold_unknown",
                    "message": (f"لا يمكن الجزم بحالة الإنذار: معدلك {gpa:.2f}، ومعدل التخرج لتخصصك غير منشور. "
-                               "أدخله من الإعدادات إن عرفته من القسم أو من نظام التسجيل.")}
+                               "أدخله من «بياناتك وأهدافك» إن عرفته من القسم أو من نظام التسجيل.")}
     last = max((a.term_key for a in profile.attempts if a.term_key and a.counts_in_gpa), default=None)
     if warning["status"] == "warning" and last and last[1] == 3:
         warning["message"] += " آخر فصل مرصود في سجلك صيفي، والصيفي لا تُمنح فيه إنذارات؛ يُحسم الإنذار بنهاية الفصل العادي التالي."
@@ -335,7 +336,7 @@ def uncertainties(cur: Curriculum, prefs: AdvisorPreferences, standing: dict, fi
         out.append({"topic": "electives", "message": f"{cur.unlisted_hours} ساعة اختيارية بلا قائمة رسمية كاملة.",
                     "effect": "جُدولت كخانات عامة؛ موعد التخرج يفترض أنك ستجد مقررات اختيارية مطروحة بهذا القدر."})
     out.append({"topic": "offerings", "message": "المقررات المطروحة لكل فصل غير منشورة.",
-                "effect": "الخطة ممكنة رياضياً وقد يتأخر مقرر غير مطروح؛ علّم «غير مطروح» ليعيد المخطط الحساب."})
+                "effect": "الخطة ممكنة رياضياً وقد يتأخر مقرر غير مطروح؛ اكتبه في «مقررات تعرف أنها غير مطروحة» ليعيد المخطط الحساب."})
     out.append({"topic": "prerequisite_semantics", "message": "لا يُنص على أن المتطلبات المتعددة «و» أو «أو».",
                 "effect": "نعتبرها كلها لازمة، فقد يقترح المخطط تأجيل مقرر يمكن أخذه فعلاً بمتطلب واحد."})
     if plan_uses_default:

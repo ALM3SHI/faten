@@ -25,9 +25,9 @@ test("advisor: set goals, get a grounded plan, compare paths, check a schedule",
   await expect(page.getByText("علوم الحاسب الآلي").first()).toBeVisible();
 
   // Graduation paths and the impossible target.
-  await expect(page.getByRole("radio", { name: /التعافي.*المقترح لك/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /الأخف.*المقترح لك/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /الأسرع تخرجاً/ })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "مستحيل رياضياً" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "ما يصير بهذا المسار" })).toBeVisible();
 
   // Risks are labelled fact vs estimate; sources are linked.
   await expect(page.getByText(/حقيقة من سجلك/).first()).toBeVisible();

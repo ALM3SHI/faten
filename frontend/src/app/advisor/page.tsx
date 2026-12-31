@@ -75,7 +75,6 @@ export default function AdvisorPage() {
         setPrograms(cat.programs);
         setSettings(s);
         setRun(latest.run);
-        setEditing(!latest.run && !s.program_id);
         setStatus("ready");
       } catch {
         if (alive) setStatus("error");

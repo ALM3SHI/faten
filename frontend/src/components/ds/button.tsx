@@ -57,10 +57,13 @@ export function Button({ variant, size, loading = false, className, children, di
   return (
     <button
       type={type}
-      disabled={disabled || loading}
+      disabled={disabled}
       aria-busy={loading || undefined}
-      className={buttonClass({ variant, size, className })}
+      // not `disabled`: that would drop the keyboard to the top of the page
+      aria-disabled={loading || undefined}
+      className={buttonClass({ variant, size, className: cn(loading && "cursor-default opacity-60", className) })}
       {...props}
+      onClick={loading ? (e) => e.preventDefault() : props.onClick}
     >
       {loading && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />}
       {children}

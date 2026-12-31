@@ -251,7 +251,7 @@ function step(s, action, payload) {
     out.push(say(s, "tutor", [{ type: "text", md: payload.timed ? "**محاكاة اختبار حقيقي** · سؤالان في 10 دقائق." : "**الاختبار الشامل** · سؤالان." }, { type: "question", context: "final", index: 1, total: 2, question: FINAL_Q }]));
   } else if (action === "finish_final") {
     if (st.phase !== "final" || !st.final?.deadline || Date.parse(st.final.deadline) > Date.now()) return { error: [400, "ما زال في وقت الاختبار بقية — أكمل الإجابة."] };
-    out.push(say(s, "tutor", [{ type: "notice", tone: "warn", md: "انتهى وقت الاختبار. 2 سؤال لم تُجب عنه يُحسب بدون درجة — مثل الاختبار الحقيقي." }]));
+    out.push(say(s, "tutor", [{ type: "notice", tone: "warn", md: "انتهى وقت الاختبار. اللي ما جاوبت عنه (سؤالين) ينحسب بدون درجة، مثل الاختبار الحقيقي." }]));
     finishFinal(s, out, 0);
   } else if (action === "ask") {
     // engine.handle_ask: the passages the student selected travel with the question

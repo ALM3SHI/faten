@@ -252,7 +252,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
               {totals.sessions > 0 ? (
                 <>
                   <p className="nums">
-                    أنجزت <b className="text-ink">{totals.done}</b> من <b className="text-ink">{totals.sessions}</b> جلسات هذا الأسبوع، {totals.doneMin > 0 && `${lengthInWords(totals.doneMin)} من `}{lengthInWords(totals.min)}
+                    أنجزت <b className="text-ink">{totals.done}</b> من <b className="text-ink">{totals.sessions}</b> {count(totals.sessions, "جلسة", "جلسات", "جلستين").replace(/^\d+ /, "")} هذا الأسبوع، {totals.doneMin > 0 && `${lengthInWords(totals.doneMin)} من `}{lengthInWords(totals.min)}
                   </p>
                   <span className="mt-2 block h-2 w-64 max-w-full overflow-hidden rounded-full bg-surface-sunken" aria-hidden>
                     <span className="block h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${(totals.done / totals.sessions) * 100}%` }} />

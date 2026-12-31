@@ -399,7 +399,7 @@ export function StudyHome({ onOpenPack, course: preset }: { onOpenPack: (id: str
           </div>
         )}
         {nothingYet && (
-          <EmptyState mood="listen" title="لم ترفع محاضرة بعد." text={nextExam ? "ارفع أول محاضرة، ونشرحها لك ونختبرك فيها." : "ابدأ بأقرب محاضرة عندك اختبار فيها."} className="py-8" />
+          <EmptyState mood="listen" title="ما رفعت محاضرة للحين." text={nextExam ? "ابدأ بأقرب محاضرة عندك اختبار فيها." : "ارفع أول محاضرة، ونشرحها لك ونختبرك فيها."} className="py-8" />
         )}
 
         <ul className="space-y-2">

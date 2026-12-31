@@ -118,7 +118,7 @@ export function LessonParts({
         <ShieldCheck className="mt-1 size-3.5 shrink-0" aria-hidden />
         <span>
           «من ملفك» مأخوذ من شرائحك، و«إضافة توضيحية» شرح من فطن ليس في ملفك.
-          {reviewed ? " راجعنا كل ما وُسم «من ملفك» مقابل صفحاتك." : ""}
+          {reviewed ? " وقارنه فطن آليًا بصفحاتك." : ""}
         </span>
       </p>
     </div>

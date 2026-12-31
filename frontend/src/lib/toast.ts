@@ -26,7 +26,8 @@ export const useToastStore = create<ToastStore>((set, get) => ({
   push: (message, variant, durationMs = DEFAULT_DURATION_MS) => {
     const id = `toast-${++nextId}`;
     set((state) => ({
-      toasts: [...state.toasts, { id, message, variant }],
+      // what failed has now worked: its error is over
+      toasts: [...state.toasts.filter((t) => variant !== "success" || t.variant !== "error"), { id, message, variant }],
       shown: true,
     }));
     window.setTimeout(() => get().remove(id), durationMs);

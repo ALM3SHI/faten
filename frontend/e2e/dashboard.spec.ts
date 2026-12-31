@@ -158,3 +158,24 @@ test("while the server sleeps, what this device has saved is shown and can be us
   await page.reload();
   await expect(page.getByRole("tablist", { name: "أيام الأسبوع" })).toBeVisible();
 });
+
+test("a low GPA: sessions for this term's courses are offered, and only what is taken goes into the week", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-18T09:00:00+03:00"));
+  await page.route(/\/api\/workspace$/, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const json = await response.json();
+    json.transcript.gpa = 2;
+    json.studyPlan = null;
+    json.study_plan = null;
+    return route.fulfill({ response, json });
+  });
+  await page.goto("/dashboard/");
+  const offer = page.getByRole("region", { name: /معدلك 2\.00/ });
+  await expect(offer).toBeVisible();
+  await offer.getByRole("button", { name: "أضفها لأسبوعي" }).click();
+  await expect(page.getByText("أضفتها لأسبوعك. تلقاها في «وقتي».")).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await expect(page.getByText(/^فاتتك/)).toHaveCount(0);
+  await expect(page).toHaveTitle("اليوم · فطن");
+});

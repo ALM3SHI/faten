@@ -106,3 +106,33 @@ test("an answer that comes after another conversation was opened is not shown in
   await page.getByRole("button", { name: "سجل الدردشات" }).click();
   await expect(page.getByRole("dialog", { name: "سجل الدردشات" }).getByRole("button", { name: /^متى الاختبارات النهائية؟/ })).toBeVisible();
 });
+
+test("a question after a reload starts its own conversation; deleting all asks, and Enter does not", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/chat/");
+  const box = page.getByRole("textbox", { name: "اسأل فطن" });
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await expect(page.getByText(/27 ديسمبر 2026/).first()).toBeVisible();
+  await page.reload();
+  await box.fill("كم باقي لي غياب؟");
+  await box.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "وصل الجواب" })).toBeAttached();
+
+  const list = page.getByRole("dialog", { name: "سجل الدردشات" });
+  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await expect(list.getByRole("button", { name: /^متى الاختبارات النهائية؟/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^كم باقي لي غياب؟/ })).toBeVisible();
+  // the keyboard stays in the list, and goes back to where it was
+  await page.keyboard.press("Shift+Tab");
+  expect(await list.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "سجل الدردشات" })).toBeFocused();
+
+  await page.getByRole("button", { name: "الإعدادات" }).click();
+  await page.getByRole("menuitem", { name: "حذف كل المحادثات" }).click();
+  await expect(page.getByRole("dialog", { name: "حذف كل المحادثات" }).getByRole("button", { name: "إلغاء" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await expect(list.getByRole("button", { name: /^كم باقي لي غياب؟/ })).toBeVisible();
+});

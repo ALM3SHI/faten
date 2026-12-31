@@ -16,6 +16,7 @@ import datetime as dt
 import re
 from collections import Counter
 
+from common.arabic import counted
 from services.advisor import equivalence, rules
 from services.advisor.catalog import Catalog
 from services.advisor.planner import PlanSettings, plan
@@ -68,7 +69,7 @@ def compare_programs(
             if cp:
                 perf_pts += cp["avg_points"] * cp["hours"]
                 perf_h += cp["hours"]
-                used.append(f"{p}: {cp['avg_points']:.2f} في {cp['hours']} ساعة")
+                used.append(f"{p}: {cp['avg_points']:.2f} في {counted(cp['hours'], 'ساعة', 'ساعات', 'ساعتين')}")
         related = round(perf_pts / perf_h, 2) if perf_h else None
         interest_hits = []
         if interests:

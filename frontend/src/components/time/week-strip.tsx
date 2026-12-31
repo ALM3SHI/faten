@@ -42,14 +42,14 @@ export function WeekStrip({
   const blocks = week.map((d) => blocksOf(d.items));
   const { from, to, lines } = hoursShown(blocks);
   const at = (m: number) => `${((m - from) / (to - from)) * 100}%`;
-  const month = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { month: "long" }).format(days[6]);
+  const monthOf = (d: Date) => new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { month: "long" }).format(d);
   const has = (kind: Block["kind"]) => blocks.some((d) => d.some((b) => b.kind === kind));
 
   return (
     <section aria-labelledby="week-strip-title" className="rounded-card border border-line bg-surface p-3 sm:p-5">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
         <h2 id="week-strip-title" className="font-bold">
-          أسبوعك <span className="nums">{days[0].getDate()} إلى {days[6].getDate()}</span> {month}
+          أسبوعك <span className="nums">{days[0].getDate()}{days[0].getMonth() !== days[6].getMonth() && ` ${monthOf(days[0])}`} إلى {days[6].getDate()}</span> {monthOf(days[6])}
         </h2>
         <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-muted" aria-label="دليل الألوان">
           <Key className={BLOCK.lecture}>محاضرة</Key>

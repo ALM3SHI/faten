@@ -2,59 +2,84 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ds/button";
-import type { AgenticAction } from "@/components/dashboard/analytics";
-import { formatClock } from "@/lib/agenda";
+import { placeLabel } from "@/components/time/later";
+import { AR_WEEKDAYS } from "@/lib/academic-term";
+import type { AgendaInput } from "@/lib/agenda";
+import { dayKey } from "@/lib/day";
 import { lengthInWords } from "@/lib/due";
+import { liftSessions } from "@/lib/lift";
 import { toast } from "@/lib/toast";
 import { usePlanStore } from "@/store/planStore";
+import type { EnrichedCourse } from "@/store/transcriptStore";
 
-const keyOf = (a: AgenticAction) => `uqu_intervention_applied_${a.intervention_id}`;
-const answered = (a: AgenticAction) => {
+/** When it was last answered, on this device: it is not brought up again for a week. */
+const ANSWERED = "uqu_lift_answered";
+const answeredLately = () => {
   try {
-    return window.localStorage.getItem(keyOf(a)) !== null;
+    return Date.now() - Number(window.localStorage.getItem(ANSWERED) ?? 0) < 7 * 86_400_000;
   } catch {
     return false;
   }
 };
 
+const answerNow = () => {
+  try {
+    window.localStorage.setItem(ANSWERED, String(Date.now()));
+  } catch {
+    /* it may be offered again */
+  }
+};
+
+const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
 /**
- * A GPA that needs a lift, and sessions for the courses that pulled it down.
- * An offer: nothing goes into the week until the student takes it.
+ * A GPA that needs a lift, and sessions for this term's courses: a finished one
+ * cannot raise it. An offer: nothing goes into the week until the student takes
+ * it, and what they take is for these days only.
  */
-export function StudyOffer({ action }: { action: AgenticAction }) {
+export function StudyOffer({ gpa, courses, input, now, restDay }: { gpa: number; courses: EnrichedCourse[]; input: AgendaInput; now: Date; restDay?: number }) {
   const addTask = usePlanStore((s) => s.addTask);
-  const mine = usePlanStore((s) => s.plan?.tasks);
-  const [closed, setClosed] = useState(() => answered(action));
-  const sessions = action.scheduled_tasks.filter((t) => !mine?.some((m) => m.title === t.title && m.suggestedDay === t.suggestedDay));
-  if (closed || !sessions.length) return null;
+  const [closed, setClosed] = useState(answeredLately);
+  const sessions = closed ? [] : liftSessions(courses, input, now, restDay);
+  if (!sessions.length) return null;
 
   const answer = (take: boolean) => {
     if (take) {
-      for (const t of sessions) addTask({ title: t.title, courseCode: t.courseCode, courseName: t.courseName || null, durationMinutes: t.durationMinutes, suggestedDay: t.suggestedDay, suggestedTime: t.suggestedTime, priority: t.priority, reason: t.reason });
+      for (const { course, place, minutes } of sessions)
+        addTask({
+          title: `مذاكرة ${course.name}`,
+          courseCode: course.code,
+          courseName: course.name,
+          durationMinutes: minutes,
+          suggestedDay: AR_WEEKDAYS[place.date.getDay()],
+          suggestedTime: clock(place.start),
+          priority: "high",
+          reason: "من مواد هالفصل، وهي اللي ترفع معدلك",
+          targetDate: dayKey(place.date),
+          taskType: "study",
+        });
       toast.success("أضفتها لأسبوعك. تلقاها في «وقتي».");
     }
-    try {
-      window.localStorage.setItem(keyOf(action), new Date().toISOString());
-    } catch {
-      /* it may be offered again */
-    }
+    answerNow();
     setClosed(true);
   };
 
   return (
     <section aria-labelledby="offer-title" className="rounded-card border border-info-line bg-info-soft p-4 sm:px-5">
-      <h2 id="offer-title" className="font-bold">معدلك يبغاله دفعة. أضيف لك جلسات هالأسبوع؟</h2>
+      <h2 id="offer-title" className="font-bold">
+        معدلك <span className="nums">{gpa.toFixed(2)}</span>، وأقرب شي يرفعه مواد هالفصل. أضيف لك جلسات؟
+      </h2>
       <ul className="mt-2 space-y-1 text-small">
-        {sessions.map((t) => (
-          <li key={`${t.suggestedDay}${t.suggestedTime}`}>
-            <b>{t.courseName || t.title}</b>
-            <span className="nums text-ink-muted">، {t.suggestedDay} {formatClock(t.suggestedTime)}، {lengthInWords(t.durationMinutes)}</span>
+        {sessions.map(({ course, place, minutes }) => (
+          <li key={course.code}>
+            <b>{course.name}</b>
+            <span className="nums text-ink-muted">، {placeLabel(place, now)}، {lengthInWords(minutes)}</span>
           </li>
         ))}
       </ul>
       <div className="mt-3 flex gap-2">
         <Button variant="primary" size="sm" onClick={() => answer(true)}>أضفها لأسبوعي</Button>
-        <Button variant="quiet" size="sm" onClick={() => answer(false)}>مو الحين</Button>
+        <Button variant="quiet" size="sm" onClick={() => answer(false)}>مو هالأسبوع</Button>
       </div>
     </section>
   );

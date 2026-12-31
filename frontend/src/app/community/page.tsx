@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils";
 import { SubjectCover } from "@/components/course/subject-cover";
 import { PAGE } from "@/components/ds/page";
 import { Stage } from "@/components/look/stage";
+import { ErrorState } from "@/components/ds/states";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 // ── Types mirrored from backend/services/community.py ────────────────
 type RatingKey = "difficulty" | "workload" | "usefulness";
@@ -70,6 +72,8 @@ export default function CommunityPage() {
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [selected, setSelected] = useState<CourseDetail | null>(null);
   const [loadingCourse, setLoadingCourse] = useState<string | null>(null);
+  /** The list, or the course asked for, did not come. */
+  const [failed, setFailed] = useState<string | null>(null);
 
   // Courses from the student's own record — the ones they can review.
   const myCourses = useMemo(() => {
@@ -83,9 +87,10 @@ export default function CommunityPage() {
     try {
       const data = await api.get(`/api/community/courses?q=${encodeURIComponent(q)}`);
       setCourses(data.courses ?? []);
+      setFailed(null);
     } catch (e) {
-      setCourses([]);
-      toast.error(e instanceof Error ? e.message : "تعذّر تحميل المواد");
+      // not an empty list: «nobody has reviewed» would be untrue
+      setFailed(e instanceof Error ? e.message : "تعذّر تحميل المواد");
     }
   }, []);
 
@@ -101,6 +106,11 @@ export default function CommunityPage() {
       setLoadingCourse(null);
     }
   }, []);
+  /** The open course is in the address: Back closes it, and the page can be sent to a friend. */
+  const showCourse = (code: string) => {
+    window.history.pushState(null, "", `?course=${encodeURIComponent(code)}`);
+    void openCourse(code);
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -110,10 +120,18 @@ export default function CommunityPage() {
 
   // /community?course=CS2352 (from the course's own page) opens that course.
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("course");
-    if (!user || !code) return;
-    const t = setTimeout(() => void openCourse(code), 0);
-    return () => clearTimeout(t);
+    if (!user) return;
+    const read = () => {
+      const code = new URLSearchParams(window.location.search).get("course");
+      if (code) void openCourse(code);
+      else setSelected(null);
+    };
+    const t = setTimeout(read, 0);
+    window.addEventListener("popstate", read);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("popstate", read);
+    };
   }, [user, openCourse]);
 
   if (!authLoading && !user) {
@@ -134,7 +152,10 @@ export default function CommunityPage() {
       {selected ? (
         <CourseView
           course={selected}
-          onBack={() => setSelected(null)}
+          onBack={() => {
+            window.history.pushState(null, "", window.location.pathname);
+            setSelected(null);
+          }}
           onChanged={(c) => {
             setSelected(c);
             loadCourses(query);
@@ -149,7 +170,7 @@ export default function CommunityPage() {
                 {(allMine ? myCourses : myCourses.slice(0, 6)).map((c) => (
                   <DsButton variant="bare"
                     key={c.code}
-                    onClick={() => openCourse(c.code)}
+                    onClick={() => showCourse(c.code)}
                     className="px-3 py-1.5 rounded-control border border-line bg-surface shadow-card text-small hover:border-info-line transition-colors flex items-center gap-2"
                   >
                     {loadingCourse === c.code && <Loader2 className="w-3 h-3 animate-spin" />}
@@ -166,7 +187,9 @@ export default function CommunityPage() {
             </section>
           )}
 
-          {courses === null ? (
+          {failed ? (
+            <ErrorState title="ما قدرنا نجيب التقييمات" text={failed} onRetry={() => void loadCourses(query)} />
+          ) : courses === null ? (
             <div className="flex justify-center py-16">
               <Loader2 className="w-6 h-6 animate-spin text-info-ink" />
             </div>
@@ -181,11 +204,11 @@ export default function CommunityPage() {
                   key={c.code}
                   role="button"
                   tabIndex={0}
-                  onClick={() => openCourse(c.code)}
+                  onClick={() => showCourse(c.code)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      openCourse(c.code);
+                      showCourse(c.code);
                     }
                   }}
                   className="card-key group focus-ring border border-line bg-surface rounded-card p-5 cursor-pointer hover:border-info-line transition-colors space-y-4"
@@ -200,7 +223,7 @@ export default function CommunityPage() {
                   </div>
                   <RatingBars averages={c.averages} />
                   {c.recommend_pct !== null && (
-                    <Recommended pct={c.recommend_pct} className="text-small text-ink-muted" />
+                    <Recommended pct={c.recommend_pct} of={c.count} className="text-small text-ink-muted" />
                   )}
                 </Card>
               ))}
@@ -244,13 +267,22 @@ function Shell({ children, search }: { children: React.ReactNode; /** The page's
 const barTone = (k: RatingKey, v: number) => (k === "usefulness" ? "bg-success-ink" : v >= 4 ? "bg-warning-ink" : "bg-ink-muted");
 const reviews = (n: number) => (n === 1 ? "تقييم واحد" : count(n, "تقييم", "تقييمات", "تقييمين"));
 
-function Recommended({ pct, className }: { pct: number; className?: string }) {
+/** Fewer than this and a percentage would look settled. */
+const ENOUGH = 5;
+
+function Recommended({ pct, of, className }: { pct: number; of: number; className?: string }) {
   const most = pct >= 50;
   const Icon = most ? ThumbsUp : ThumbsDown;
   return (
     <p className={cn("flex items-center gap-1.5", className)}>
       <Icon className={cn("size-4 shrink-0", most ? "text-success-ink" : "text-danger-ink")} aria-hidden />
-      {pct === 0 ? "ولا أحد ينصح فيها" : `${pct}% ينصحون فيها`}
+      {of < ENOUGH
+        ? pct > 0
+          ? `${Math.round((pct * of) / 100)} من ${of} ينصحون فيها`
+          : of === 1
+            ? "اللي قيّمها ما ينصح فيها"
+            : `ولا واحد من ${of} ينصح فيها`
+        : pct === 0 ? "ولا أحد ينصح فيها" : `${pct}% ينصحون فيها`}
     </p>
   );
 }
@@ -266,7 +298,7 @@ function RatingBars({ averages }: { averages: Averages }) {
             <div className="flex-1 h-2 rounded-full bg-surface-sunken overflow-hidden">
               <div className={cn("h-full rounded-full", barTone(k, v ?? 0))} style={{ width: `${((v ?? 0) / 5) * 100}%` }} />
             </div>
-            <span className="w-8 text-left">{v ?? "—"}</span>
+            <span className="nums w-14 text-left">{v === null ? "—" : `${v} من 5`}</span>
           </div>
         );
       })}
@@ -287,7 +319,7 @@ function CourseView({
   const others = course.reviews.filter((r) => !r.mine);
   return (
     <div className="space-y-6 animate-in fade-in">
-      <DsButton variant="bare" onClick={onBack} className="text-small text-ink-muted hover:text-ink">
+      <DsButton variant="bare" onClick={onBack} className="tap-area text-small text-ink-muted hover:text-ink">
         → كل المواد
       </DsButton>
       <Card className="border border-line bg-surface shadow-card rounded-card p-6 space-y-5">
@@ -302,7 +334,7 @@ function CourseView({
           <>
             <RatingBars averages={course.averages} />
             {course.recommend_pct !== null && (
-              <Recommended pct={course.recommend_pct} className="text-body" />
+              <Recommended pct={course.recommend_pct} of={course.count} className="text-body" />
             )}
           </>
         ) : (
@@ -328,7 +360,7 @@ function CourseView({
       <section className="space-y-3">
         <h3 className="font-bold flex items-center gap-2">
           <MessageSquareQuote className="w-5 h-5 text-info-ink" />
-          نصائح الطلاب
+          نصايح الطلاب
         </h3>
         {others.filter((r) => r.tip).length === 0 && (
           <p className="text-small text-ink-muted">ما فيه نصايح مكتوبة للحين.</p>
@@ -369,7 +401,7 @@ function ReviewCard({ review, code }: { review: Review; code: string }) {
         <DsButton variant="bare"
           onClick={report}
           disabled={reported}
-          className="mr-auto flex items-center gap-1 hover:text-danger-ink disabled:opacity-50"
+          className="tap-area mr-auto flex items-center gap-1 hover:text-danger-ink disabled:opacity-50"
           title="إبلاغ عن محتوى غير لائق"
         >
           <Flag className="w-3 h-3" />
@@ -381,11 +413,11 @@ function ReviewCard({ review, code }: { review: Review; code: string }) {
   );
 }
 
-function StarInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+function StarInput({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   return (
-    <div className="flex gap-1" dir="ltr">
+    <div className="flex" dir="ltr" role="group" aria-label={label}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <DsButton variant="bare" key={n} type="button" onClick={() => onChange(n)} aria-label={`${n} من 5`}>
+        <DsButton variant="bare" key={n} type="button" onClick={() => onChange(n)} aria-label={`${n} من 5`} aria-pressed={n === value} className="focus-ring grid size-11 place-items-center rounded-control">
           <Star
             className={cn("w-6 h-6 transition-colors", n <= value ? "fill-brand text-info-ink" : "text-ink")}
           />
@@ -404,6 +436,7 @@ function ReviewForm({ course, onChanged }: { course: CourseDetail; onChanged: (c
   const [tip, setTip] = useState(mine?.tip ?? "");
   const [semester, setSemester] = useState(mine?.semester ?? "");
   const [saving, setSaving] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   const complete = Object.values(ratings).every((v) => v > 0) && recommend !== null;
 
@@ -448,16 +481,17 @@ function ReviewForm({ course, onChanged }: { course: CourseDetail; onChanged: (c
               1 = {RATING_LABELS[k].low} · 5 = {RATING_LABELS[k].high}
             </p>
           </div>
-          <StarInput value={ratings[k]} onChange={(v) => setRatings((r) => ({ ...r, [k]: v }))} />
+          <StarInput label={RATING_LABELS[k].label} value={ratings[k]} onChange={(v) => setRatings((r) => ({ ...r, [k]: v }))} />
         </div>
       ))}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2" role="group" aria-label="تنصح فيها؟">
         <span className="text-small font-semibold ml-2">تنصح فيها؟</span>
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={() => setRecommend(true)}
+          aria-pressed={recommend === true}
           className={cn("rounded-control gap-1", recommend === true && "border-success-line text-success-ink")}
         >
           <ThumbsUp className="w-4 h-4" /> نعم
@@ -467,6 +501,7 @@ function ReviewForm({ course, onChanged }: { course: CourseDetail; onChanged: (c
           variant="outline"
           size="sm"
           onClick={() => setRecommend(false)}
+          aria-pressed={recommend === false}
           className={cn("rounded-control gap-1", recommend === false && "border-danger-line text-danger-ink")}
         >
           <ThumbsDown className="w-4 h-4" /> لا
@@ -475,6 +510,7 @@ function ReviewForm({ course, onChanged }: { course: CourseDetail; onChanged: (c
       <Input
         value={semester}
         onChange={(e) => setSemester(e.target.value)}
+        aria-label="متى درستها؟ (اختياري)"
         placeholder="متى درستها؟ (اختياري) مثل: الأول 1447"
         maxLength={40}
         className="h-10 rounded-control"
@@ -485,13 +521,14 @@ function ReviewForm({ course, onChanged }: { course: CourseDetail; onChanged: (c
           onChange={(e) => setTip(e.target.value)}
           maxLength={600}
           rows={4}
-          placeholder="نصيحة لمن سيدرسها: كيف تذاكرها؟ وش أهم شي فيها؟ (بدون أسماء أو روابط)"
+          aria-label="نصيحتك للي بيدرسها"
+          placeholder="نصيحتك للي بيدرسها: كيف تذاكرها؟ وش أهم شي فيها؟ (بدون أسماء أو روابط)"
           className="w-full rounded-control border border-line bg-transparent p-3 text-small outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
         <p className="text-caption text-ink-muted text-left">{tip.length}/600</p>
       </div>
       <p className="text-caption text-ink-muted">
-        يظهر تقييمك بدون اسمك. التقييم الذي يُبلَّغ عنه من 3 طلاب يُخفى تلقائيًا.
+        يظهر تقييمك بدون اسمك. إذا بلّغ عنه 3 طلاب ينخفي تلقائيًا.
       </p>
       <div className="flex gap-2">
         <Button onClick={save} disabled={!complete || saving} className="rounded-control bg-brand hover:bg-brand-hover">
@@ -499,11 +536,12 @@ function ReviewForm({ course, onChanged }: { course: CourseDetail; onChanged: (c
           {mine ? "تحديث التقييم" : "نشر التقييم"}
         </Button>
         {mine && (
-          <Button variant="outline" onClick={remove} disabled={saving} className="rounded-control text-danger-ink gap-1">
+          <Button variant="outline" onClick={() => setAsking(true)} disabled={saving} className="rounded-control text-danger-ink gap-1">
             <Trash2 className="w-4 h-4" /> حذف
           </Button>
         )}
       </div>
+      <ConfirmDialog open={asking} onOpenChange={setAsking} title="حذف تقييمك" description="بينحذف تقييمك ونصيحتك لهذي المادة. ما ترجع بعدها." confirmLabel="احذفه" destructive onConfirm={() => void remove()} />
     </Card>
   );
 }
