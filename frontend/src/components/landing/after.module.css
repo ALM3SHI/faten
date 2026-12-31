@@ -3,8 +3,8 @@
 :global([data-look="desert"]) .care { background: linear-gradient(#ffe9cf, var(--ds-surface) 85%); }
 :global(.dark) .care { background: linear-gradient(#1a1940, var(--ds-surface) 85%); }
 :global(.dark[data-look="desert"]) .care { background: linear-gradient(#33211a, var(--ds-surface) 85%); }
-.said { margin-top: 1rem; font-family: var(--font-heading, inherit); font-size: clamp(1.5rem, 3.6vw, 2.5rem); font-weight: 700; line-height: 1.75; text-wrap: pretty; }
-.number { color: var(--ds-info-ink); font-weight: 800; font-size: 1.28em; line-height: 1; padding-inline: 0.06em; font-variant-numeric: tabular-nums; }
+.said { margin-top: 1rem; font-family: var(--font-voice); font-size: clamp(1.5rem, 3.6vw, 2.5rem); font-weight: 700; line-height: 1.75; text-wrap: pretty; }
+.number { color: var(--ds-info-ink); font-weight: 800; font-family: var(--font-plex-arabic), var(--font-cairo), sans-serif; font-size: 1.28em; line-height: 1; padding-inline: 0.06em; font-variant-numeric: tabular-nums; }
 
 /* The regulations: painted spines (public/landing), the titles on them real
    text. A spine's two ends keep their gold; its middle is as long as it needs. */
@@ -23,7 +23,7 @@
   display: flex; align-items: center; justify-content: center; width: var(--w); height: var(--h); margin-inline-start: var(--x); padding-bottom: 1px;
   border: solid transparent; border-width: 0 calc(var(--h) * var(--end) / var(--thick)); border-image: var(--b1) 0 var(--end) fill stretch;
   /* its own colour under the picture: the title reads without it too */
-  background: var(--c1) content-box; color: var(--gold); font-family: var(--font-heading, inherit); font-size: clamp(0.8125rem, 0.6rem + 0.7vw, 1rem); font-weight: 700; white-space: nowrap; text-shadow: 0 1px 1px rgb(20 10 30 / 0.55);
+  background: var(--c1) content-box; color: var(--gold); font-family: var(--font-voice); font-size: clamp(0.8125rem, 0.6rem + 0.7vw, 1rem); font-weight: 700; white-space: nowrap; text-shadow: 0 1px 1px rgb(20 10 30 / 0.55);
   transition: translate 0.25s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 .book + .book { margin-top: -2px; }

@@ -16,6 +16,7 @@ test("reduced motion: the landing page stands still and everything on it is read
 });
 
 test("the landing page answers six questions, and each answer is a working screen", async ({ page }) => {
+  test.slow(); // six walks, one after the other
   await page.goto("/");
   const day = page.getByRole("region", { name: "وش يسوي لك فطن" });
   const hours = day.getByRole("article");

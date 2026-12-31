@@ -42,7 +42,7 @@
 /* what it was called in the mess, then what the room is called */
 .said, .name { display: inline-block; overflow: hidden; vertical-align: bottom; transition: max-width 0.3s, opacity 0.3s, margin 0.3s; }
 .said { max-width: 11rem; }
-.name { max-width: 0; opacity: 0; margin-inline-start: -0.4rem; }
+.name { font-family: var(--font-voice); max-width: 0; opacity: 0; margin-inline-start: -0.4rem; }
 .tidy .said { max-width: 0; opacity: 0; }
 .tidy .name { max-width: 6rem; opacity: 1; margin-inline-start: 0; }
 .tidy .said, .tidy .name, .tidy .face { transition-delay: calc(var(--i) * 0.42s + 0.9s); }

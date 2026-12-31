@@ -63,7 +63,7 @@ export function Navbar() {
             <Link href="/" prefetch={false} className="app-topbar-brand flex items-center gap-2 group" aria-label="فطن — الصفحة الرئيسية">
               <LogoMark />
               <div className="hidden md:block">
-                <span className="font-bold text-lg">فطن</span>
+                <span className="font-heading text-lg font-bold">فطن</span>
               </div>
             </Link>
 

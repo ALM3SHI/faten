@@ -47,7 +47,9 @@ const NEXT = 0.9;
 /** This far off an hour, he sets out for the one after it: the world never rests between two. */
 const LEAVE = 0.38;
 /** How hard the world is pulled to where it is going: there in under a second, off and on softly. */
-const PULL = 30;
+const PULL = 42;
+/** The last of the way, in window widths, is walked at an even pace: a spring alone would creep for a second more. */
+const LAST = 0.006;
 
 export interface RoadState {
   /** Where on the way: 0 the opening, 1… the hours. */
@@ -115,7 +117,8 @@ export function Road({ hours, hero }: { hours: Hour[]; hero: ReactNode }) {
       const want = arrive();
       const from = x;
       speed += ((want - from) * PULL - speed * 2 * Math.sqrt(PULL)) * dt;
-      const there = Math.abs(want - from) < 0.0006 && Math.abs(speed) < 0.01;
+      if (Math.abs(want - from) < LAST && Math.abs(speed) < 0.06) speed = Math.sign(want - from) * 0.04;
+      const there = Math.abs(want - from) <= Math.max(0.0004, Math.abs(speed) * dt) && Math.abs(speed) < 0.06;
       const next = there ? want : from + speed * dt;
       if (there) speed = 0;
       s.drift = ((next - from) * stage.current!.clientWidth) / dt;
