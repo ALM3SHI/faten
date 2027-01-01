@@ -178,60 +178,12 @@ class HighRoiCourse(BaseModel):
     label: str = Field(description="Arabic one-liner explaining why this course is high-ROI.")
 
 
-class InterventionTask(BaseModel):
-    """A single pomodoro session the agent has scheduled to close a gap.
-
-    The frontend dispatcher persists these into `usePlanStore.addTask`
-    on first render of a given `intervention_id`, gated by a local
-    flag so the dashboard never re-schedules the same intervention.
-    """
-
-    title: str
-    courseCode: str = ""
-    courseName: str = ""
-    durationMinutes: int = Field(default=25, ge=15, le=50)
-    suggestedDay: str = Field(description="Arabic day name")
-    suggestedTime: str = Field(description="HH:MM 24-hour")
-    priority: Literal["high", "medium", "low"] = "high"
-    reason: str = ""
-
-
-class DecisionLogEntry(BaseModel):
-    """One row of the "AI Decision Log" surfaced in the intervention dialog.
-
-    Two strings per row so the UI can render both the raw machine fact
-    (small mono font, debuggable) AND a friendly Arabic translation
-    (large body copy, narrative). Severity drives the row's color band.
-    """
-
-    fact: str = Field(description="Machine-style assertion, e.g. 'current_gpa = 2.10'")
-    interpretation: str = Field(description="Plain-Arabic explanation of the fact.")
-    severity: Literal["info", "warn", "alert"] = "info"
-
-
 class AgenticAction(BaseModel):
-    """The 'Self-Healing UI' descriptor surfaced as a top-of-dashboard banner.
-
-    The agent emits this when it detects a drop in academic resilience
-    (low GPA) or a severe Vision 2030 skill gap. Frontend renders the
-    glowing banner AND dispatches `scheduled_tasks` into the plan store
-    (idempotent via `intervention_id`).
-    """
+    """Always inactive: the site now offers study sessions by itself
+    (frontend: lib/lift.ts). Kept for pages still open from an older version,
+    which read `active`."""
 
     active: bool = False
-    intervention_id: str = Field(
-        default="",
-        description="Deterministic id used by the frontend to avoid duplicate task injection.",
-    )
-    trigger: Literal["none", "low_gpa", "skill_gap", "combined"] = "none"
-    severity: Literal["low", "medium", "high"] = "low"
-    headline: str = ""
-    body: str = ""
-    scheduled_tasks: list[InterventionTask] = Field(default_factory=list)
-    reasoning: list[DecisionLogEntry] = Field(
-        default_factory=list,
-        description="Decision-log rows shown inside the intervention dialog.",
-    )
 
 
 class AnalyticsResponse(BaseModel):

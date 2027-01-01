@@ -41,22 +41,17 @@ from collections import OrderedDict
 
 from fastapi import APIRouter, Depends, HTTPException
 
-import hashlib
-from datetime import date as _date, timedelta
 
 from common.log_text import one_line
 from auth.bearer import verify_firebase_token
 from schemas.analytics import (
     AdvisorRecommendation,
-    AgenticAction,
     AnalyticsRequest,
     AnalyticsResponse,
     ChartPoint,
     CourseItem,
     CurrentCourseItem,
-    DecisionLogEntry,
     HighRoiCourse,
-    InterventionTask,
     RadarCategoryPoint,
     RadarCourseRef,
     TargetAnalysis,
@@ -180,11 +175,8 @@ MARKET_DEMAND_VISION2030: dict[str, float] = {
     _DEFAULT_CATEGORY:                3.00,
 }
 
-# Gap thresholds (positive = student below market).
-# Used by _maybe_emit_agentic_action and the radar tooltip styling.
-_SKILL_GAP_SEVERE = 1.00     # any single category this far below = high severity
-_SKILL_GAP_MODERATE = 0.50
-_LOW_GPA_THRESHOLD = 2.5     # current_gpa below this triggers recovery loop
+
+
 
 # Reliability threshold for the Skills DNA radar. A category with fewer
 # than this many credit hours of completed coursework is flagged as
@@ -267,7 +259,7 @@ UQU_GPA_SCALE = 4.0
 
 
 @router.post("/dashboard", response_model=AnalyticsResponse)
-async def dashboard_analytics(
+def dashboard_analytics(
     body: AnalyticsRequest,
     user_id: str = Depends(verify_firebase_token),
 ) -> AnalyticsResponse:
@@ -297,12 +289,6 @@ async def dashboard_analytics(
                 current_gpa=body.current_gpa,
                 graded_hours=graded_hours,
                 top_n=2,
-            ),
-            agentic_action=_maybe_emit_agentic_action(
-                current_gpa=body.current_gpa,
-                completed_courses=body.completed_courses,
-                current_courses=body.current_courses,
-                radar=radar,
             ),
             gpa_trend_analysis=_analyze_gpa_trend(chart_data),
         )
@@ -661,282 +647,6 @@ def _compute_high_roi_courses(
     # hours sees the bigger delta first).
     ranked.sort(key=lambda r: (-r.max_point_contribution, -r.projected_delta))
     return ranked[:top_n]
-
-
-# ──────────────────────────────────────────────────────────────────
-# Agentic Self-Healing — banner + auto-scheduled recovery sessions
-# ──────────────────────────────────────────────────────────────────
-# Arabic weekday names matching the rest of the app (plan store /
-# pomodoro store / chat client-actions). Index 0 = Sunday so that
-# datetime.weekday() conversions below stay readable.
-_AR_DAYS = ("الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
-
-
-def _ar_day_for_date(d: _date) -> str:
-    """`date.weekday()` is Mon=0..Sun=6; map to our Sun=0..Sat=6 order."""
-    # Python: Mon=0 Tue=1 Wed=2 Thu=3 Fri=4 Sat=5 Sun=6
-    # We want:    Sun=0 Mon=1 Tue=2 Wed=3 Thu=4 Fri=5 Sat=6
-    return _AR_DAYS[(d.weekday() + 1) % 7]
-
-
-def _next_three_school_days(start: _date | None = None) -> list[_date]:
-    """Return the next 3 calendar days starting tomorrow, skipping Fridays
-    (the conventional Saudi weekend day; Saturday is a school day at UQU).
-    Pure helper — no side effects.
-    """
-    cursor = (start or _date.today()) + timedelta(days=1)
-    out: list[_date] = []
-    while len(out) < 3:
-        # weekday() == 4 → Friday on Python's Mon=0 calendar.
-        if cursor.weekday() != 4:
-            out.append(cursor)
-        cursor += timedelta(days=1)
-    return out
-
-
-def _weakest_completed_courses(
-    completed: list[CourseItem],
-    *,
-    top_n: int = 3,
-) -> list[CourseItem]:
-    """Return the `top_n` completed courses with the lowest gradePoints —
-    these are the recovery targets when the student's overall GPA is low.
-    """
-    scored = [
-        c
-        for c in completed
-        if c.gradePoints is not None and c.credits > 0 and c.code
-    ]
-    scored.sort(key=lambda c: (c.gradePoints or 0.0, -c.credits))
-    return scored[:top_n]
-
-
-def _build_intervention_tasks(
-    *,
-    trigger: str,
-    weakest: list[CourseItem],
-    weakest_radar_category: str | None,
-    current_courses: list[CurrentCourseItem],
-) -> list[InterventionTask]:
-    """Build exactly 3 recovery pomodoro sessions spread across the next
-    3 school days at 20:00 (a reasonable default for the energy peak
-    when we don't have access to the student's preferences here).
-
-    Targeting rule:
-      • low_gpa  → cycle through the student's weakest completed
-                   courses (retake / reinforcement focus).
-      • skill_gap → target current-term courses whose category matches
-                   the weakest radar spoke (or the first current course
-                   if no match exists).
-      • combined → blend: pull weakest historical first, then current.
-    """
-    days = _next_three_school_days()
-
-    # Pick targets — a list of (code, name) tuples of length up to 3.
-    targets: list[tuple[str, str]] = []
-
-    if trigger in ("low_gpa", "combined") and weakest:
-        for c in weakest[:3]:
-            targets.append((c.code, c.code))  # historical courses lack Arabic name in the wire
-    if trigger in ("skill_gap", "combined") and weakest_radar_category:
-        matched = [
-            c for c in current_courses
-            if _categorize_course(c.code, c.name) == weakest_radar_category
-        ]
-        for c in matched[:3]:
-            targets.append((c.code, c.name or c.code))
-
-    # Fallbacks so we always emit 3 tasks (the banner copy commits to "3").
-    if not targets and current_courses:
-        for c in current_courses[:3]:
-            targets.append((c.code, c.name or c.code))
-    if not targets:
-        targets = [("", "مراجعة عامة")] * 3
-    while len(targets) < 3:
-        # Repeat the first target rather than synthesize a fake one — the
-        # frontend's title dedup will still display them as distinct slots.
-        targets.append(targets[0])
-    targets = targets[:3]
-
-    reason_by_trigger = {
-        "low_gpa": "جلسة استدراك للمواد الأضعف في سجلك",
-        "skill_gap": "جلسة لردم الفجوة بين مهاراتك وسوق العمل (رؤية 2030)",
-        "combined": "جلسة استدراك مزدوجة — رفع الأداء وردم فجوة المهارات",
-    }
-    reason = reason_by_trigger.get(trigger, "جلسة استدراك ذكية")
-
-    tasks: list[InterventionTask] = []
-    for (code, name), d in zip(targets, days):
-        tasks.append(
-            InterventionTask(
-                title=f"جلسة استرجاع نشط — {name}",
-                courseCode=code,
-                courseName=name,
-                durationMinutes=25,
-                suggestedDay=_ar_day_for_date(d),
-                suggestedTime="20:00",
-                priority="high",
-                reason=reason,
-            )
-        )
-    return tasks
-
-
-def _intervention_id(
-    *,
-    trigger: str,
-    severity: str,
-    weakest_codes: tuple[str, ...],
-    weakest_category: str | None,
-) -> str:
-    """Deterministic hash so the frontend can skip re-dispatching the
-    same intervention on every dashboard refresh.
-
-    Keyed on the situation (trigger + severity + the specific courses /
-    category being remediated) — NOT on the student id or wall-clock
-    time, so two visits five minutes apart produce the same id and the
-    second one is a no-op.
-    """
-    raw = "|".join((trigger, severity, weakest_category or "", *weakest_codes))
-    digest = hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
-    return f"intv_{digest}"
-
-
-def _maybe_emit_agentic_action(
-    *,
-    current_gpa: float,
-    completed_courses: list[CourseItem],
-    current_courses: list[CurrentCourseItem],
-    radar: list[RadarCategoryPoint],
-) -> AgenticAction:
-    """Decide whether to surface the dashboard self-healing banner.
-
-    Triggers (any one of these activates the action):
-      • current_gpa < _LOW_GPA_THRESHOLD              → "low_gpa"
-      • max skill_gap in radar > _SKILL_GAP_SEVERE    → "skill_gap"
-      • both                                          → "combined"
-
-    Returns an `active=False` placeholder when none fire — the frontend
-    treats that as "render nothing", so the dashboard stays clean for
-    students who don't need an intervention.
-    """
-    low_gpa = current_gpa > 0 and current_gpa < _LOW_GPA_THRESHOLD
-    # Sprint-3: ignore unreliable categories (< 9 credits) when picking the
-    # gap to intervene on. We don't want to fire a "severe skill gap"
-    # alert based on a 2-credit elective the student took once.
-    reliable_radar = [r for r in radar if r.is_reliable]
-    max_gap_point = max(reliable_radar, key=lambda r: r.skill_gap) if reliable_radar else None
-    severe_gap = bool(max_gap_point and max_gap_point.skill_gap >= _SKILL_GAP_SEVERE)
-
-    if not (low_gpa or severe_gap):
-        return AgenticAction(active=False)
-
-    trigger = "combined" if (low_gpa and severe_gap) else ("low_gpa" if low_gpa else "skill_gap")
-    severity = "high" if (low_gpa and current_gpa < 2.0) or (max_gap_point and max_gap_point.skill_gap >= 1.5) else "medium"
-
-    weakest = _weakest_completed_courses(completed_courses, top_n=3)
-    weakest_category = max_gap_point.category if (max_gap_point and severe_gap) else None
-
-    tasks = _build_intervention_tasks(
-        trigger=trigger,
-        weakest=weakest,
-        weakest_radar_category=weakest_category,
-        current_courses=current_courses,
-    )
-
-    iid = _intervention_id(
-        trigger=trigger,
-        severity=severity,
-        weakest_codes=tuple(c.code for c in weakest),
-        weakest_category=weakest_category,
-    )
-
-    # Compose the banner copy — Arabic, past-tense to mirror the spec
-    # ("the AI has automatically scheduled..."). The frontend dispatcher
-    # makes that promise true by inserting `scheduled_tasks` into the
-    # plan store on first render of this `intervention_id`.
-    if trigger == "low_gpa":
-        headline = "حلقة التعافي الذكي نشطة"
-        body = (
-            f"لاحظنا انخفاضاً في مرونتك الأكاديمية (المعدل {current_gpa:.2f} / 4.00). "
-            "قام الذكاء الاصطناعي تلقائياً بجدولة 3 جلسات بومودورو استدراكية "
-            "في خطتك لهذا الأسبوع لردم الفجوة."
-        )
-    elif trigger == "skill_gap" and max_gap_point:
-        headline = "تنبيه فجوة المهارات (رؤية 2030)"
-        body = (
-            f"في مجال «{max_gap_point.category}» معدلك {max_gap_point.student_competency:.2f} "
-            f"بينما يتطلب سوق العمل {max_gap_point.market_demand:.2f}. "
-            "قام الذكاء الاصطناعي تلقائياً بجدولة 3 جلسات بومودورو لردم الفجوة هذا الأسبوع."
-        )
-    else:  # combined
-        gap_phrase = ""
-        if max_gap_point:
-            gap_phrase = f" بالإضافة إلى فجوة في «{max_gap_point.category}» مقارنة بسوق العمل،"
-        headline = "تدخّل ذكي مزدوج — تعافٍ ورفع مهارات"
-        body = (
-            f"معدلك {current_gpa:.2f} / 4.00 يحتاج عناية،{gap_phrase} "
-            "قام الذكاء الاصطناعي تلقائياً بجدولة 3 جلسات بومودورو هذا الأسبوع "
-            "لإعادة التوازن لأدائك ومسارك المهني."
-        )
-
-    # Build the AI Decision Log surfaced inside the intervention dialog.
-    # The frontend renders one row per entry, color-coded by severity,
-    # so the user can SEE which signals fired. We don't try to be
-    # exhaustive — only the signals that actually drove the decision.
-    reasoning: list[DecisionLogEntry] = []
-    if low_gpa:
-        reasoning.append(
-            DecisionLogEntry(
-                fact=f"current_gpa = {current_gpa:.2f} < threshold {_LOW_GPA_THRESHOLD:.2f}",
-                interpretation=(
-                    f"معدلك التراكمي {current_gpa:.2f} أقل من حد التعافي "
-                    f"{_LOW_GPA_THRESHOLD:.2f}، فعّل النظام حلقة الاستدراك تلقائياً."
-                ),
-                severity="alert" if current_gpa < 2.0 else "warn",
-            )
-        )
-    if severe_gap and max_gap_point:
-        reasoning.append(
-            DecisionLogEntry(
-                fact=(
-                    f"max_skill_gap = {max_gap_point.skill_gap:.2f} "
-                    f"(category='{max_gap_point.category}') > {_SKILL_GAP_SEVERE:.2f}"
-                ),
-                interpretation=(
-                    f"الفارق بين كفاءتك ({max_gap_point.student_competency:.2f}) "
-                    f"وما يتطلبه سوق العمل ({max_gap_point.market_demand:.2f}) "
-                    f"في «{max_gap_point.category}» تجاوز عتبة التدخل."
-                ),
-                severity="alert" if max_gap_point.skill_gap >= 1.5 else "warn",
-            )
-        )
-    # Always include the action summary as the final "what we did" row
-    # so the log is self-contained.
-    reasoning.append(
-        DecisionLogEntry(
-            fact=(
-                f"scheduled_pomodoro_sessions = {len(tasks)} "
-                f"(target_minutes = {sum(t.durationMinutes for t in tasks)})"
-            ),
-            interpretation=(
-                f"تمت جدولة {len(tasks)} جلسات بومودورو استدراكية "
-                f"بإجمالي {sum(t.durationMinutes for t in tasks)} دقيقة على مدى الأيام الثلاثة القادمة."
-            ),
-            severity="info",
-        )
-    )
-
-    return AgenticAction(
-        active=True,
-        intervention_id=iid,
-        trigger=trigger,            # type: ignore[arg-type]
-        severity=severity,          # type: ignore[arg-type]
-        headline=headline,
-        body=body,
-        scheduled_tasks=tasks,
-        reasoning=reasoning,
-    )
 
 
 # ──────────────────────────────────────────────────────────────────

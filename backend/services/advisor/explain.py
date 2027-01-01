@@ -194,7 +194,7 @@ async def ask(run: dict, question: str, client, model: str, history: list[dict] 
     problems = validate_answer(parsed or {}, facts) if parsed else ["لم يُرجع JSON"]
     if problems:
         logger.info("advisor explain rejected: %s", problems)
-        return {"source": "deterministic", "reason": "رُفضت صياغة الذكاء الاصطناعي لأنها خرجت عن الحقائق", "problems": problems,
+        return {"source": "deterministic", "reason": "هذا جوابك من حساب خطتك مباشرة", "problems": problems,
                 "summary": fallback}
     return {"source": "llm_validated", "answer": parsed["answer"], "points": [p for p in parsed.get("points", []) if isinstance(p, str)][:8],
             "next_step": parsed.get("next_step") if isinstance(parsed.get("next_step"), str) else None}

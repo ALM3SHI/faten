@@ -35,7 +35,7 @@ test("the map can be zoomed and reset", async ({ page }) => {
 
 test("the plan says what it covers, and is read by the names the list uses", async ({ page }) => {
   await page.goto("/locations/?target=Room_75");
-  await expect(page.getByText("الدور الأرضي لمبنى واحد.")).toBeVisible();
+  await expect(page.getByText("الدور الأرضي، مبنى 12.")).toBeVisible();
   await expect(page.locator("img.floor-plan")).toHaveAttribute("src", "/floor-plan.webp");
   await expect(page.locator("svg text", { hasText: /^76$/ })).toHaveCount(1);
   await expect(page.locator("svg text", { hasText: /^G\d/ })).toHaveCount(0);

@@ -33,6 +33,12 @@ function resolveFile(urlPath) {
   const file = path.join(root, clean);
   if (!file.startsWith(root)) return null;
   if (fs.existsSync(file) && fs.statSync(file).isFile()) return file;
+  // a page's prefetched part, «__next.time.__PAGE__.txt»: a build made on Windows keeps it in folders
+  const part = path.basename(file).match(/^__next\.(.+)\.(__PAGE__\.txt)$/);
+  if (part) {
+    const inFolders = path.join(path.dirname(file), "__next." + part[1].replaceAll(".", path.sep), part[2]);
+    if (fs.existsSync(inFolders)) return inFolders;
+  }
   const index = path.join(file, "index.html");
   if (fs.existsSync(index)) return index;
   return null;

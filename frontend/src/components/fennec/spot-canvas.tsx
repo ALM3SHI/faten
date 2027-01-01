@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { CALM, LIVELY, pace } from "@/lib/pace";
 import { Actor, FACE_OF } from "@/components/fennec/actor";
 import { coatOf } from "@/components/fennec/draw";
 import type { PoseName } from "@/lib/fennec-pose";
@@ -40,7 +41,6 @@ export default function SpotCanvas({ mood = "neutral", pose = "sit", size, talk,
     actor.settle(want.current.pose, face());
     // his look's colours are on <html> by the first frame, not before
     let coat = coatOf(canvas);
-    let frame = 0;
     let last = 0;
     let seen = true;
     const paint = () => {
@@ -52,10 +52,11 @@ export default function SpotCanvas({ mood = "neutral", pose = "sit", size, talk,
       const r = canvas.getBoundingClientRect();
       actor.gaze = { x: (e.clientX - (r.left + r.width / 2)) / (size / 100), y: (e.clientY - (r.top + r.height * 0.45)) / (size / 100) };
     };
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
-      if (!seen || document.hidden || now - last < 30) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
+    let rested = false;
+    const step = (now: number) => {
+      if (!seen) return 600;
+      if (now - last < LIVELY - 4) return 0;
+      const dt = Math.min(rested ? 0.2 : 0.05, (now - last) / 1000);
       last = now;
       actor.posture = want.current.pose;
       actor.face = face();
@@ -65,12 +66,15 @@ export default function SpotCanvas({ mood = "neutral", pose = "sit", size, talk,
       }
       actor.step(dt);
       paint();
+      rested = actor.calm && !saying.current;
+      return rested ? CALM : LIVELY;
     };
-    frame = requestAnimationFrame((now) => {
+    let loop: ReturnType<typeof pace> | undefined;
+    const frame = requestAnimationFrame((now) => {
       coat = coatOf(canvas);
       if (still) return paint();
       last = now;
-      tick(now);
+      loop = pace(step);
     });
     const off = still ? useFennec.subscribe(() => { actor.settle(want.current.pose, face()); paint(); }) : undefined;
     if (!still) window.addEventListener("pointermove", move, { passive: true });
@@ -78,6 +82,7 @@ export default function SpotCanvas({ mood = "neutral", pose = "sit", size, talk,
     watch.observe(canvas);
     return () => {
       cancelAnimationFrame(frame);
+      loop?.stop();
       window.removeEventListener("pointermove", move);
       watch.disconnect();
       off?.();

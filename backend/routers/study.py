@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from auth.dependencies import get_current_user
-from services.quota import COST_STUDY_PDF, require_ai_credits
+from services.quota import COST_STUDY_PDF, paid, require_ai_credits
 from services.study import MAX_PDF_BYTES, StudyError, study_from_pdf
 
 router = APIRouter(prefix="/api/study", tags=["Study"])
@@ -30,8 +30,8 @@ async def study_pdf(
         raise HTTPException(status_code=400, detail=_MESSAGES["not a pdf"])
     if len(data) > MAX_PDF_BYTES:
         raise HTTPException(status_code=400, detail=_MESSAGES["too large"])
-    require_ai_credits(user_id, COST_STUDY_PDF)
     try:
-        return await study_from_pdf(data, questions, language)
+        async with paid(user_id, COST_STUDY_PDF, take=require_ai_credits):
+            return await study_from_pdf(data, questions, language)
     except StudyError as exc:
         raise HTTPException(status_code=400, detail=_MESSAGES.get(str(exc), _MESSAGES["bad response"])) from exc

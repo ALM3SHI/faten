@@ -26,7 +26,7 @@ export function BottomNav() {
       <nav
         data-bottom-nav
         aria-label="التنقل الرئيسي"
-        className="fixed bottom-0 inset-x-0 z-40 lg:hidden border-t border-border bg-background/90 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
+        className="fixed bottom-0 inset-x-0 z-40 lg:hidden border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
       >
         <ul className="grid grid-cols-5 h-16">
           {sections.map(({ id, label, href, Icon }) => {
@@ -35,7 +35,7 @@ export function BottomNav() {
               <li key={id}>
                 <Link
                   href={href}
-                  // No prefetch: each tab loads its code when opened (see navbar.tsx).
+                  // fetched after the first page is at rest (route-progress.tsx), never beside it
                   prefetch={false}
                   aria-current={on ? "page" : undefined}
                   className={cn(

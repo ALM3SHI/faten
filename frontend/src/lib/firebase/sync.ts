@@ -59,6 +59,8 @@ import {
   saveTranscriptToBackend,
   suppressChatsLegacyFallback,
 } from "@/lib/workspace";
+// with the rest of what only a signed-in student needs, not on every page
+export { hydrateWorkspaceFromApi } from "@/lib/workspace";
 import { useProfileStore } from "@/store/profileStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
 import { useScheduleStore } from "@/store/scheduleStore";
@@ -70,6 +72,7 @@ import { useStudyStore } from "@/store/studyStore";
 import { useExamsStore } from "@/store/examsStore";
 import { normalizeExam, type Exam } from "@/lib/exams";
 import { mergeStudySnapshots, sameSnapshot, type StudySnapshot } from "@/lib/study-sync";
+import { markSent, unsentChats, withUnsent } from "@/lib/unsent-chats";
 
 // ─────────────────────────────────────────────────────────────────
 // Sync gating — pause pushes while we're pulling, to prevent loops.
@@ -490,7 +493,7 @@ export async function hydrateUserWorkspace(uid: string, beforeApply?: () => void
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
       useChatHistoryStore.setState({
-        threads,
+        threads: withUnsent(threads, useChatHistoryStore.getState().threads),
         // Don't auto-resume a thread; the chat page decides via its own
         // load/start logic. We just expose the history.
         activeId: null,
@@ -715,23 +718,30 @@ export function attachStoreSync(): void {
     for (const thread of newThreads) {
       const prev = prevById.get(thread.id);
       if (!prev || prev.updatedAt !== thread.updatedAt) {
-        debouncedPush(`chat:${thread.id}`, () =>
-          safeRun("pushChat", async () => {
-            const hasUserMessage =
-              Array.isArray(thread.messages) &&
-              thread.messages.some((m) => m.role === "user");
-            if (!hasUserMessage) return;
-            try {
-              await saveChatThreadToBackend(thread);
-            } catch (err) {
-              console.error("[firebase-sync] saveChatThreadToBackend failed:", err);
-              await syncChat(uid, thread);
-            }
-          }),
-        );
+        debouncedPush(`chat:${thread.id}`, () => pushChat(uid, thread));
       }
     }
   });
+}
+
+/** One conversation to the account: the server first, Firestore if that fails. It counts as unsent until one of them has it. */
+function pushChat(uid: string, thread: ChatThread) {
+  return safeRun("pushChat", async () => {
+    if (!thread.messages?.some((m) => m.role === "user")) return;
+    try {
+      await saveChatThreadToBackend(thread);
+    } catch (err) {
+      console.error("[firebase-sync] saveChatThreadToBackend failed:", err);
+      await syncChat(uid, thread);
+    }
+    markSent(thread.id);
+  });
+}
+
+/** Conversations an earlier visit did not get to send. Called once the account is here. */
+export function sendUnsentChats(uid: string): void {
+  const unsent = unsentChats();
+  for (const thread of useChatHistoryStore.getState().threads) if (unsent.has(thread.id)) void pushChat(uid, thread);
 }
 
 // ─────────────────────────────────────────────────────────────────

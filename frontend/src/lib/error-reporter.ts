@@ -8,6 +8,8 @@
  * page load, each distinct error once.
  */
 
+import { isMissingPart } from "@/lib/missing-part";
+
 const API_ORIGIN = process.env.NEXT_PUBLIC_AGENT_BASE_URL || "http://localhost:8000";
 const ENDPOINT = `${API_ORIGIN}/api/reports/client-error`;
 const MAX_PER_PAGE = 8;
@@ -29,7 +31,6 @@ const IGNORED = [
   /^Script error\.?$/i, // cross-origin script without details
   /AbortError|The user aborted|signal is aborted/i,
   /Failed to fetch|NetworkError|Load failed|تعذّر الاتصال بالخادم/i,
-  /ChunkLoadError|Loading chunk \d+ failed/i, // an old tab after a deploy; it reloads
 ];
 const EXTENSION_SOURCE = /^(chrome|moz|safari|safari-web)-extension:/;
 
@@ -57,6 +58,8 @@ export function buildReport(
   // An ApiError is the server's answer, already shown to the student and logged there.
   if (value instanceof Error && value.name === "ApiError") return null;
   if (!message.trim() || IGNORED.some((re) => re.test(message))) return null;
+  // a part of the site that did not come without a network is not a fault; with one, it is counted
+  if (isMissingPart(value) && typeof navigator !== "undefined" && navigator.onLine === false) return null;
   if (EXTENSION_SOURCE.test(source) || /(chrome|moz)-extension:\/\//.test(stack)) return null;
   return {
     kind,

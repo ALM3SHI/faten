@@ -13,6 +13,7 @@ import { count } from "@/lib/format-date";
 import { useCurrentCourses } from "@/lib/use-courses";
 import { cn } from "@/lib/utils";
 import { PageIcon, hasPageIcon } from "@/components/look/page-icon";
+import { useAuth } from "@/components/auth-provider";
 
 const GROUP_ICON: Record<CommandGroup, typeof Search> = { courses: BookOpen, pages: FileText, actions: Zap, rooms: MapPin, ask: Sparkles };
 
@@ -32,6 +33,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
   const [active, setActive] = useState(0);
   const [rooms, setRooms] = useState<Command[]>([]);
   const [admin, setAdmin] = useState(false);
+  const uid = useAuth().user?.uid;
 
   useEffect(() => {
     if (!open) return;
@@ -39,13 +41,13 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
     import("@/data/mapData")
       .then((m) => alive && setRooms(roomCommands(m.MAP_DATA.filter((r) => m.isSelectableRoom(r) && m.hasWay(r)))))
       .catch(() => undefined);
-    isAdmin()
+    if (uid) isAdmin(uid)
       .then((ok) => alive && setAdmin(ok))
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [open]);
+  }, [open, uid]);
 
   const mine = useCurrentCourses();
   const absences = useAttendanceRows();

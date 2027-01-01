@@ -36,6 +36,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from services.llm import make_llm_client
 
+from common.body_limit import BodyLimit
 from config import get_settings
 from db.firestore import init_firestore
 from common.errors import install_error_handlers
@@ -156,6 +157,7 @@ _origins = [o.strip() for o in get_settings().ALLOWED_ORIGINS.split(",") if o.st
     or ["http://localhost:3000", "http://127.0.0.1:3000"]
 if "*" in _origins:
     logger.warning("⚠️  ALLOWED_ORIGINS='*' — any website may call this API")
+app.add_middleware(BodyLimit)  # inside CORS, so the site can read the refusal
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins,

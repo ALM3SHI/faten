@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -81,6 +82,12 @@ export function SetupForm({
                 </option>
               ))}
             </select>
+            {!programId && (
+              <p className="text-caption leading-6 text-ink-muted">
+                المرشد يغطي الحين تخصصات كلية الحاسبات بس ({programs.length}). تخصصك مو هنا؟{" "}
+                <Link href="/gpa" className="underline">محاكي المعدل</Link> يشتغل مع أي تخصص.
+              </p>
+            )}
             {program && (
               <p className="text-caption text-ink-muted leading-6">
                 الخطة {VERIFICATION_LABEL[program.curriculum.verification]} من{" "}
@@ -117,7 +124,7 @@ export function SetupForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="adv-target">متى تريد أن تتخرج؟ (اختياري)</Label>
+            <Label htmlFor="adv-target">متى تبغى تتخرج؟ (اختياري)</Label>
             <select id="adv-target" className={FIELD} value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">بدون هدف محدد</option>
               {terms.map((t) => (

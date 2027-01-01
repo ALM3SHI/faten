@@ -9,6 +9,8 @@ verified token, never from the request body).
 
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -143,8 +145,8 @@ class AskIn(BaseModel):
 @router.post("/ask")
 async def ask(body: AskIn, user_id: str = Depends(get_current_user)) -> dict:
     db = dbmod.get_db()
-    run = svc.load_run(db, user_id, body.run_id)
-    day = require_ai_credits(user_id, COST_ADVISOR_ASK)
+    run = await asyncio.to_thread(svc.load_run, db, user_id, body.run_id)
+    day = await asyncio.to_thread(require_ai_credits, user_id, COST_ADVISOR_ASK)
     from agent.loop import get_openai_client
 
     client = get_openai_client()
@@ -156,7 +158,7 @@ async def ask(body: AskIn, user_id: str = Depends(get_current_user)) -> dict:
         except Exception:
             pass
     if out.get("source") != "llm_validated":
-        refund_ai_credits(user_id, COST_ADVISOR_ASK, day)
+        await asyncio.to_thread(refund_ai_credits, user_id, COST_ADVISOR_ASK, day)
     return out
 
 

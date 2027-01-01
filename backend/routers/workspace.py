@@ -151,7 +151,7 @@ async def delete_workspace_chat_thread(
     thread_id: str,
     user_id: str = Depends(get_current_user),
 ) -> ChatThreadDeleteResponse:
-    """Delete UI chat thread at users/{uid}/chats/{thread_id}. No chat_history delete."""
+    """Delete UI chat thread at users/{uid}/chats/{thread_id}, and its old copy in chat_history."""
     try:
         db = get_db()
         data = await delete_chat_thread(user_id, db, thread_id)

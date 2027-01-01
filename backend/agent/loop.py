@@ -261,6 +261,10 @@ async def _gemini_fallback(messages: list[dict], system_prompt: str) -> str | No
         return None
 
 
+#: Said when the tools did their work and the model then stopped answering.
+DONE_WITHOUT_WORDS = "هذي النتيجة. انقطع الرد قبل ما أكمل شرحي، اسألني عن أي شي فيها."
+
+
 async def run_agent_loop(
     messages: list[dict],
     user_id: str,
@@ -346,6 +350,9 @@ async def run_agent_loop(
                     "[AGENT] Model call failed and is not a tools-schema error (%s) — propagating",
                     type(first_err).__name__,
                 )
+                if any((a.get("result") or {}).get("success") for a in actions_log):
+                    # the work is saved: the student gets its card and its undo, not «it failed»
+                    return _finalize_and_return({"content": DONE_WITHOUT_WORDS, "actions_log": actions_log, "reasoning": None}, summary_stats, model_name)
                 raise
             logger.warning(
                 "[AGENT] Tools-schema rejected by NIM (%s) — retrying without tools",

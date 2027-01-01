@@ -183,6 +183,6 @@ test("the same file can verify the record for course reviews", async ({ page }) 
   const post = page.waitForRequest((r) => r.url().endsWith("/api/community/verification") && r.method() === "POST");
   await card(page).getByRole("button", { name: "وثّقه" }).click();
   await post;
-  await expect(page.getByText("تم توثيق سجلك: 5 مادة.")).toBeVisible();
+  await expect(page.getByText("تم توثيق سجلك: 5 مواد.")).toBeVisible();
   await expect(card(page)).toHaveCount(0);
 });

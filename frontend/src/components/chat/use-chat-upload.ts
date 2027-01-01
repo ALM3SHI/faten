@@ -6,6 +6,7 @@ import { studyFile } from "@/lib/study-file";
 import { toast } from "@/lib/toast";
 import { useScheduleStore } from "@/store/scheduleStore";
 import type { UploadResult } from "@/lib/chat-upload";
+import { count } from "@/lib/format-date";
 
 export type ChatUpload = { file: File } & (
   | { kind: "reading"; schedule: boolean }
@@ -69,7 +70,7 @@ export function useChatUpload(onExchange: (user: string, bot: string, paths: str
     try {
       const { verifyRecord } = await import("@/components/community/verify-record");
       const out = await verifyRecord(file);
-      toast.success(`تم توثيق سجلك: ${out.count} مادة.`);
+      toast.success(`تم توثيق سجلك: ${count(out.count, "مادة", "مواد", "مادتين")}.`);
       if (turn.current === mine) clear();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذّر توثيق السجل");

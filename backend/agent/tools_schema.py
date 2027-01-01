@@ -11,7 +11,7 @@ import datetime
 
 # دالة مساعدة لتوليد أداة التقويم الديناميكية
 def get_dynamic_calendar_tool():
-    today = datetime.datetime.now()
+    today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3)))  # Riyadh
     current_date_str = today.strftime("%Y-%m-%d")
     
   
@@ -200,24 +200,6 @@ TOOLS_SCHEMA: list[dict] = [
                     "deadline": {"type": "string", "description": "الموعد النهائي للخطة YYYY-MM-DD"}
                 },
                 "required": []
-            }
-        }
-    },
-
-    # ── 3. Send Notification ──
-    {
-        "type": "function",
-        "function": {
-            "name": "send_notification",
-            "description": "أرسل إشعاراً أو رسالة تحفيزية للطالب في قائمة التنبيهات.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "message": {"type": "string", "description": "نص الرسالة"},
-                    "type":    {"type": "string", "enum": ["motivational", "reminder", "warning", "info", "achievement"], "description": "نوع الإشعار"},
-                    "title":   {"type": "string", "description": "عنوان الإشعار"}
-                },
-                "required": ["message", "type"]
             }
         }
     },
@@ -427,26 +409,6 @@ TOOLS_SCHEMA: list[dict] = [
                     }
                 },
                 "required": ["field", "value"]
-            }
-        }
-    },
-
-    # ── 14. Navigate to Page ──
-    {
-        "type": "function",
-        "function": {
-            "name": "navigate_to_page",
-            "description": "انتقل بالطالب إلى صفحة محددة في التطبيق. استخدمها عندما يطلب فتح صفحة: المعدل، الخطة، البومودورو، القاعات، الملف الشخصي، أو اللوحة.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "page": {
-                        "type": "string",
-                        "enum": ["dashboard", "gpa", "plan", "pomodoro", "locations", "profile", "chat"],
-                        "description": "dashboard=اللوحة, gpa=المعدل, plan=الخطة, pomodoro=بومودورو, locations=القاعات, profile=الملف الشخصي, chat=الدردشة"
-                    }
-                },
-                "required": ["page"]
             }
         }
     },

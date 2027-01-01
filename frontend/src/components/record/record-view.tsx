@@ -25,13 +25,18 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useProfileStore } from "@/store/profileStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { useSoon } from "@/lib/use-soon";
 
 const MigrationBoundary = dynamic(() => import("@/components/dashboard/migration-boundary").then((m) => m.MigrationBoundary), { ssr: false });
 
 /** Terms shown before the whole record. */
 const RECENT = 4;
 
+/** What the first presses here open. */
+const SOON = [() => import("@/components/dashboard/graduation-card"), () => import("@/components/dashboard/target-gpa")];
+
 export function RecordView() {
+  useSoon(SOON);
   const hydrated = useHydrated();
   const target = useProfileStore((s) => s.goals.targetGpa) || 0;
   const completed = useTranscriptStore((s) => s.completedCourses);

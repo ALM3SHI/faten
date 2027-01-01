@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import dynamic from "next/dynamic";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import { SketchCheck, SketchCircle } from "@/components/sketch";
 import { Button } from "@/components/ds/button";
 import {
@@ -28,6 +28,7 @@ import { LessonVideo, VideoSearch } from "@/components/tutor/lesson-video";
 import { TeachingTool } from "@/components/tutor/tools/teaching-tool";
 import { useLessonTools } from "@/components/tutor/tools/use-lesson-tools";
 import { ConceptChips } from "@/components/tutor/concept-chips";
+import { radioKeys, radioTab } from "@/lib/radio-keys";
 import { cn } from "@/lib/utils";
 import { count } from "@/lib/format-date";
 import { CONTEXT_LABEL, STATUS_LABEL, STATUS_TONE, pct, type AnswerPayload, type Block, type Confidence, type Lecture, type QuestionBlock, type ReportReason, type TutorState } from "@/lib/tutor";
@@ -343,6 +344,8 @@ function QuestionCard({ block, pendingId, busy, onAnswer, onReport, onSlide }: {
   const live = pendingId === q.id && !!onAnswer;
   const [choice, setChoice] = useState<number | null>(null);
   const [text, setText] = useState("");
+  /** Esc was pressed in the code box: the next Tab leaves it. */
+  const leaving = useRef(false);
   const [order, setOrder] = useState<number[]>(() => (q.items ?? []).map((_, i) => i));
   const [matches, setMatches] = useState<(number | null)[]>(() => (q.lefts ?? []).map(() => null));
   const ready =
@@ -371,13 +374,14 @@ function QuestionCard({ block, pendingId, busy, onAnswer, onReport, onSlide }: {
       <div className="font-bold" dir="auto"><BotMarkdown content={q.prompt} onSlide={onSlide} /></div>
 
       {q.format === "choice" ? (
-        <div className="grid gap-2 mt-3" role="radiogroup" aria-label="الخيارات">
+        <div className="grid gap-2 mt-3" role="radiogroup" aria-label="الخيارات" onKeyDown={radioKeys}>
           {q.options!.map((opt, i) => (
             <Button variant="bare"
               key={i}
               type="button"
               role="radio"
               aria-checked={choice === i}
+              tabIndex={radioTab(choice === i, i === 0, choice === null)}
               disabled={!live || busy}
               onClick={() => setChoice(i)}
               className={cn(
@@ -416,7 +420,10 @@ function QuestionCard({ block, pendingId, busy, onAnswer, onReport, onSlide }: {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (q.format === "code" && e.key === "Tab") {
+              // Tab indents, but the keyboard is never held here: Shift+Tab goes back, and Tab after Esc goes on
+              if (e.key === "Escape") leaving.current = true;
+              else if (e.key !== "Tab") leaving.current = false;
+              if (q.format === "code" && e.key === "Tab" && !e.shiftKey && !leaving.current) {
                 e.preventDefault();
                 const el = e.currentTarget;
                 const { selectionStart: s, selectionEnd: en } = el;
@@ -463,7 +470,7 @@ function QuestionCard({ block, pendingId, busy, onAnswer, onReport, onSlide }: {
               </Button>
             ))}
           </div>
-          {(q.format === "text" || q.format === "code") && <span className="block text-caption text-ink-muted">Ctrl+Enter = «أظن»</span>}
+          {(q.format === "text" || q.format === "code") && <span className="block text-caption text-ink-muted">Ctrl+Enter = «أظن»{q.format === "code" && "، وللخروج من المربع Esc ثم Tab"}</span>}
           {q.format === "fill" && <span className="block text-caption text-ink-muted">Enter = «أظن»</span>}
         </div>
       )}
@@ -481,7 +488,7 @@ function FeedbackCard({ block, onSlide, onReport, busy, fox }: { block: Block } 
     <Card className={cn(ok ? "border-success-line bg-success-soft" : skipped ? "border-line-strong" : partial ? "border-warning-line bg-warning-soft" : "border-danger-line bg-danger-soft")}>
       <div className={cn("mb-1.5 flex items-center gap-2 font-bold", fox && !skipped && "min-h-16")}>
         {ok ? <CheckCircle2 className="size-5 shrink-0 text-success-ink" aria-hidden /> : skipped ? null : <XCircle className={cn("size-5 shrink-0", partial ? "text-warning-ink" : "text-danger-ink")} aria-hidden />}
-        {ok ? "إجابة صحيحة" : skipped ? "الإجابة" : partial ? "إجابة صحيحة جزئياً" : block.retry ? "ليست بعد" : "إجابة غير صحيحة"}
+        {ok ? "إجابة صحيحة" : skipped ? "الإجابة" : partial ? "إجابة صحيحة جزئياً" : block.retry ? "لسا، جرّب مرة ثانية" : "إجابة غير صحيحة"}
         {/* the line of the verdict is short, and the rest of it is empty: he takes nothing there */}
         {fox && !skipped && (
           <span className="pointer-events-none ms-auto -my-1 shrink-0" aria-hidden>
@@ -589,7 +596,7 @@ function TopicSummaryCard({ block, onDeepDive, busy }: { block: Block } & Common
 function FinalReport({ block, onSlide }: { block: Block } & Common) {
   return (
     <Card className="border-info-line">
-      <div className="flex items-center gap-2 font-bold text-subheading mb-1"><Trophy className="w-5 h-5 text-info-ink" aria-hidden /> نتيجة الاختبار الشامل — {pct(block.score)}</div>
+      <div className="flex items-center gap-2 font-bold text-subheading mb-1">{block.score >= 0.7 && <Trophy className="w-5 h-5 text-info-ink" aria-hidden />} نتيجة الاختبار الشامل: {pct(block.score)}</div>
       {typeof block.change === "number" && (
         <p className="text-small text-ink-muted mb-2">مقارنة بالمحاولة السابقة: {block.change >= 0 ? "+" : ""}{Math.round(block.change * 100)} نقطة</p>
       )}
@@ -613,7 +620,7 @@ function FinalReport({ block, onSlide }: { block: Block } & Common) {
           ))}
         </div>
       )}
-      <h4 className="font-bold text-body mb-2">خطة المراجعة المقترحة</h4>
+      {block.plan.length > 0 && <h4 className="font-bold text-body mb-2">خطة المراجعة المقترحة</h4>}
       <ol className="space-y-1.5 text-small">
         {(block.plan as { topicId: string; title: string; action: string; due: string | null; pages: number[]; priority: number }[]).map((p) => (
           <li key={p.topicId} className="flex gap-2">

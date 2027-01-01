@@ -19,7 +19,6 @@ import {
   NotebookPen,
   Loader2,
   PauseCircle,
-  PlayCircle,
   Presentation,
   RotateCcw,
 } from "lucide-react";
@@ -71,12 +70,14 @@ import { useProfileStore } from "@/store/profileStore";
 import { reviewQueue } from "@/lib/review-queue";
 import { finishSession } from "@/lib/study-session";
 import { useStudyStore } from "@/store/studyStore";
+import { count } from "@/lib/format-date";
 
 // Loaded when first needed, so the lesson opens with less to download: the
 // original-slide dialog, the phone's course drawer and the restart dialog.
 const SlideViewer = dynamic(() => import("@/components/tutor/slide-viewer").then((m) => m.SlideViewer), { ssr: false });
 const TopicPanel = dynamic(() => import("@/components/tutor/topic-panel").then((m) => m.TopicPanel), { ssr: false });
 const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
+const PauseDialog = dynamic(() => import("@/components/tutor/pause-dialog").then((m) => m.PauseDialog), { ssr: false });
 const MistakesDialog = dynamic(() => import("@/components/tutor/mistakes-dialog").then((m) => m.MistakesDialog), { ssr: false });
 const DeskCanvas = dynamic(() => import("@/components/fennec/desk-canvas"), { ssr: false });
 const ExamClock = dynamic(() => import("@/components/tutor/exam-clock").then((m) => m.ExamClock), { ssr: false });
@@ -200,6 +201,12 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
       fresh?.find((m) => m.role === "tutor") ??
       (before ? shown[0] : ([...shown].reverse().find((m) => m.blocks.some((b) => b.type === "lesson" || b.type === "goal" || b.type === "map")) ?? shown[shown.length - 1]));
     const row = el.querySelector<HTMLElement>(`[data-seq="${target?.seq}"]`);
+    // the button that was pressed may be gone: the keyboard goes on from what is new
+    if (row && fresh && document.activeElement === document.body) {
+      row.tabIndex = -1;
+      row.style.outline = "none";
+      row.focus({ preventScroll: true });
+    }
     if (row) el.scrollTo({ top: Math.max(0, row.offsetTop - el.offsetTop - 16), behavior: fresh ? "smooth" : "auto" });
   }, [shown, section]);
   const teacher = useCompanion((s) => s.mode !== "off");
@@ -216,6 +223,8 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
   // The question sits under its lesson: say so while it is off screen.
   const pendingQid = session?.state.pending?.question.id ?? null;
   const [questionSeen, setQuestionSeen] = useState(true);
+  /** The last answer missed, and there is another go at it. */
+  const retry = Boolean(messages[messages.length - 1]?.blocks.some((b) => b.type === "feedback" && b.retry));
   const questionRow = useCallback(() => {
     const seq = pendingQid ? lastSeqWithQuestion(messages, pendingQid) : -1;
     return scrollRef.current?.querySelector<HTMLElement>(`[data-seq="${seq}"]`) ?? null;
@@ -314,7 +323,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
       if (existing) {
         const { added } = mergeTerms(existing.key_terms, terms);
         addTermsToPack(existing.id, terms);
-        toast.success(added ? `أضفت ${added} بطاقة إلى «${existing.title}» في صفحة المذاكرة.` : "المصطلحات موجودة في بطاقاتك من قبل.");
+        toast.success(added ? `أضفت ${count(added, "بطاقة", "بطاقات", "بطاقتين")} إلى «${existing.title}» في صفحة المذاكرة.` : "المصطلحات موجودة في بطاقاتك من قبل.");
       } else {
         addPack({
           fileName: lec.fileName,
@@ -324,7 +333,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
           quiz: [],
           lectureId: lec.id,
         });
-        toast.success(`أضفت ${terms.length} بطاقة مراجعة — تجدها في «ذاكر محاضرة ← ملفاتك».`);
+        toast.success(`أضفت ${count(terms.length, "بطاقة", "بطاقات", "بطاقتين")} للمراجعة، تجدها في «ذاكر محاضرة ← ملفاتك».`);
       }
     },
     [session, packs, addPack, addTermsToPack],
@@ -350,6 +359,11 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
     },
     [id],
   );
+
+  const resume = () => {
+    setPaused(false);
+    if (focus.mode !== "idle" && focus.pausedAt) changeFocus(resumeFocus(focus, nowWithSkew(skew)));
+  };
 
   // opened with «ابدأ» on a session of the plan: finish it from here
   const planned = usePomodoroStore((s) => (s.activeTask?.lectureId === id ? s.activeTask : null));
@@ -567,9 +581,17 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
         <div className="relative mx-auto w-full max-w-4xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 space-y-2 sm:px-8">
           {actions.length > 0 && !busy && (
             <div className="flex flex-wrap gap-2">
-              {pendingId && !questionSeen && (
-                <Button variant="primary" size="sm" className="h-10" onClick={() => questionRow()?.scrollIntoView({ block: "start", behavior: "smooth" })}>
-                  <ArrowDown aria-hidden /> جاهز للسؤال؟
+              {pendingId && (retry || !questionSeen) && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="h-10"
+                  onClick={() => {
+                    questionRow()?.scrollIntoView({ block: "start", behavior: "smooth" });
+                    questionRow()?.querySelector<HTMLElement>('[role="radio"][tabindex="0"], textarea, input')?.focus({ preventScroll: true });
+                  }}
+                >
+                  <ArrowDown aria-hidden /> {retry ? "جرّب مرة ثانية" : "جاهز للسؤال؟"}
                 </Button>
               )}
               {actions.map((a, i) => (
@@ -633,30 +655,7 @@ function StudySession({ id, startReview, linkTopic, onExit }: { id: string; star
         <MistakesDialog lectureId={id} open={notebookOpen} busy={!!busy} onClose={() => setNotebookOpen(false)} onPractice={() => void act("practice_mistakes")} onSlide={setSlide} />
       )}
       {slide !== null && <SlideViewer lecture={lecture} page={slide} onPageChange={setSlide} onClose={() => setSlide(null)} />}
-      {paused && (
-        <div className="fixed inset-0 z-50 bg-surface flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label="الجلسة متوقفة">
-          <div className="max-w-sm text-center space-y-4">
-            <PauseCircle className="w-12 h-12 text-info-ink mx-auto" aria-hidden />
-            <h2 className="text-heading font-bold">الجلسة متوقفة</h2>
-            <p className="text-small text-ink-muted leading-7">تقدّمك محفوظ بعد كل خطوة. ترجع متى ما حبيت — من هذا الجهاز أو غيره — وتكمل من نفس النقطة.</p>
-            <div className="flex flex-col gap-2">
-              <Button variant="bare"
-                type="button"
-                onClick={() => {
-                  setPaused(false);
-                  if (focus.mode !== "idle" && focus.pausedAt) changeFocus(resumeFocus(focus, nowWithSkew(skew)));
-                }}
-                className="h-11 key rounded-control border border-transparent bg-brand text-on-brand font-bold inline-flex items-center justify-center gap-2"
-              >
-                <PlayCircle className="w-4 h-4" aria-hidden /> استكمال
-              </Button>
-              <Button variant="bare" type="button" onClick={onExit} className="h-11 key rounded-control border border-line-strong bg-surface font-bold">
-                الخروج إلى محاضراتي
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {paused && <PauseDialog onResume={resume} onExit={onExit} />}
       <PauseTimerWhenPaused paused={paused} focus={focus} skew={skew} onChange={changeFocus} />
       {resetOpen && (
         <ConfirmDialog

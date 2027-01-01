@@ -31,30 +31,13 @@ async def _analyze_transcript(ctx: ToolContext, args: dict) -> dict:
     if not courses:
         return {"success": False, "message": "لا يوجد سجل أكاديمي محفوظ بعد"}
 
-    # Official UQU 4.00 grade-point scale (common/grade_scale.py).
-    GP = GRADE_POINTS
-
     scored = []
     for c in courses:
-        grade_str = c.get("grade", "")
-        gp = GP.get(grade_str)
-        if gp is None:
-            # v3 enriched courses carry a numeric `gradePoints` too —
-            # use it before falling back to numeric parse.
-            gp_num = c.get("gradePoints")
-            if gp_num is not None:
-                try:
-                    gp = float(gp_num)
-                except (ValueError, TypeError):
-                    gp = 0
-            else:
-                try:
-                    gp = float(grade_str)
-                except (ValueError, TypeError):
-                    gp = 0
+        gp = _points(c)
+        if gp is None:  # withdrawn, in progress: not a grade, and not a zero
+            continue
         # Normalize display name across schemas (flat vs enriched).
-        display_name = c.get("name") or c.get("nameAr") or c.get("nameEn") or ""
-        scored.append({**c, "name": display_name, "gp": gp})
+        scored.append({**c, "name": c.get("name") or c.get("nameAr") or c.get("nameEn") or "", "gp": gp})
 
     # Thresholds on the UQU 4.00 scale: < 2.00 (below C) = weakness;
     # ≥ 3.75 (A or A+) = strength.
@@ -69,12 +52,12 @@ async def _analyze_transcript(ctx: ToolContext, args: dict) -> dict:
         avg_gpa = 0
 
     # Save analysis to Firestore
-    user_ref.update({
-        "analysis.weaknesses": [c.get("name", "") for c in weaknesses],
-        "analysis.strengths":  [c.get("name", "") for c in strengths],
-        "analysis.cgpa":       avg_gpa,
-        "analysis.updatedAt":  now_iso,
-    })
+    user_ref.set({"analysis": {
+        "weaknesses": [c.get("name", "") for c in weaknesses],
+        "strengths":  [c.get("name", "") for c in strengths],
+        "cgpa":       avg_gpa,
+        "updatedAt":  now_iso,
+    }}, merge=True)
 
     return {
         "success": True,
@@ -140,7 +123,7 @@ async def _predict_gpa_pathway(ctx: ToolContext, args: dict) -> dict:
         points = float(record.get("gpa") or profile.get("currentGpa") or 0) * graded
     gpa = points / graded if graded else 0.0
 
-    target = float(args.get("target_gpa") or profile.get("targetGpa") or 0)
+    target = float(args.get("target_gpa") or (udata.get("goals") or {}).get("targetGpa") or profile.get("targetGpa") or 0)
     plan = plan_hours(udata, record)
     remaining = None if plan is None else max(0, round(float(plan) - earned))
     verdict = _compute_target_analysis(gpa, graded, target, remaining)
@@ -226,19 +209,7 @@ async def _add_semester_gpa(ctx: ToolContext, args: dict) -> dict:
         "createdAt": now_iso,
     }
     _, ref = user_ref.collection("semesters").add(semester)
-    # Sync canonical goals.currentGpa (workspace / profile UI read path).
-    snap = user_ref.get()
-    user_data = snap.to_dict() if snap.exists else {}
-    goals = dict(user_data.get("goals") or {})
-    goals["currentGpa"] = float(args["gpa"])
-    user_ref.set(
-        {
-            "goals": goals,
-            "lastUpdated": now_iso,
-            "updatedAt": now_iso,
-        },
-        merge=True,
-    )
+    # one term's GPA: the cumulative one is the record's, and is not touched
     return {
         "success": True,
         "id": ref.id,

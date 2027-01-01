@@ -56,14 +56,6 @@ REVIEW_INTERVALS = [1, 3, 7, 14, 30]
 
 STATUSES = ("not_started", "in_progress", "needs_review", "review_due", "mastered")
 
-STATUS_AR = {
-    "not_started": "لم يبدأ",
-    "in_progress": "قيد الدراسة",
-    "needs_review": "يحتاج إلى مراجعة",
-    "review_due": "حان وقت مراجعته",
-    "mastered": "متقن",
-}
-
 BLOOM_AR = {"remember": "تذكّر", "understand": "فهم", "apply": "تطبيق", "analyze": "تحليل"}
 
 

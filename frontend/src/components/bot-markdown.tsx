@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Link from "next/link";
@@ -32,7 +33,8 @@ const INTERNAL_PATH_RE = /^\/[a-zA-Z0-9_\-/?&=#%.]*$/;
  * `onSlide` (study mode): citations like «[ص 12]» become buttons that open
  * page 12 of the original lecture. Without it nothing changes.
  */
-export function BotMarkdown({ content, onSlide }: { content: string; onSlide?: (page: number) => void }) {
+/** Remembered by its text: a long conversation is not read again for every letter typed under it. */
+export const BotMarkdown = memo(function BotMarkdown({ content, onSlide }: { content: string; onSlide?: (page: number) => void }) {
   return (
     <div className="break-words text-body text-inherit [&_p]:my-0 [&_p+p]:mt-2 [&>:first-child]:mt-0 [&>:last-child]:mb-0">
       <ReactMarkdown
@@ -68,6 +70,8 @@ export function BotMarkdown({ content, onSlide }: { content: string; onSlide?: (
             </blockquote>
           ),
           hr: () => <hr className="my-3 border-line" />,
+          // the lesson and the cards show pictures; an answer's text has no business loading one from any site
+          img: ({ alt }) => (alt ? <span className="text-ink-muted">{alt}</span> : null),
           strong: ({ children }) => (
             <strong className="font-bold">{children}</strong>
           ),
@@ -176,4 +180,4 @@ export function BotMarkdown({ content, onSlide }: { content: string; onSlide?: (
       </ReactMarkdown>
     </div>
   );
-}
+});

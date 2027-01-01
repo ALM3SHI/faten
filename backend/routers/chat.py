@@ -9,11 +9,9 @@ import asyncio
 import json
 import time
 import logging
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from google.cloud.firestore_v1 import Increment
 from openai import AsyncOpenAI
 
 from common.log_text import one_line
@@ -25,7 +23,7 @@ from agent.loop import run_agent_loop
 from services.student import load_student_context
 from agent.intent import classify_intent
 from config import get_settings
-from services.quota import COST_CHAT, QUOTA_EXCEEDED_MESSAGE, QuotaExceeded, consume_ai_credits
+from services.quota import COST_CHAT, QUOTA_EXCEEDED_MESSAGE, QuotaExceeded, consume_ai_credits, refund_ai_credits, today_of_credits
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Chat"])
@@ -38,7 +36,7 @@ async def chat(
     user_id: str = Depends(get_current_user),
 ):
     try:
-        consume_ai_credits(user_id, COST_CHAT)
+        await asyncio.to_thread(consume_ai_credits, user_id, COST_CHAT)
     except QuotaExceeded:
         # Returned as a normal reply so the chat renders a warning bubble.
         return ChatResponse(
@@ -49,7 +47,20 @@ async def chat(
             conversationId=body.conversationId or f"conv_{int(time.time() * 1000)}",
             error_type="quota_exceeded",
         )
-    return await _chat_logic(body, user_id, http_request.app.state.openai_client)
+    return await _answered(body, user_id, http_request.app.state.openai_client)
+
+
+async def _answered(body: ChatRequest, user_id: str, client: AsyncOpenAI, *hooks) -> ChatResponse:
+    """The reply, and the credit back when there was none."""
+    day = today_of_credits()
+    try:
+        resp = await _chat_logic(body, user_id, client, *hooks)
+    except Exception:
+        await asyncio.to_thread(refund_ai_credits, user_id, COST_CHAT, day)
+        raise
+    if resp.error_type:
+        await asyncio.to_thread(refund_ai_credits, user_id, COST_CHAT, day)
+    return resp
 
 
 # ── Streaming variant (Server-Sent Events) ──────────────────────────
@@ -79,7 +90,7 @@ async def chat_stream(
     async def run() -> None:
         try:
             try:
-                consume_ai_credits(user_id, COST_CHAT)
+                await asyncio.to_thread(consume_ai_credits, user_id, COST_CHAT)
             except QuotaExceeded:
                 resp = ChatResponse(
                     success=True,
@@ -88,7 +99,7 @@ async def chat_stream(
                     error_type="quota_exceeded",
                 )
             else:
-                resp = await _chat_logic(body, user_id, http_request.app.state.openai_client, on_token, on_status, on_step)
+                resp = await _answered(body, user_id, http_request.app.state.openai_client, on_token, on_status, on_step)
             await queue.put({"type": "done", "response": resp.model_dump(mode="json")})
         except Exception as exc:  # never leave the client hanging
             logger.exception("[chat-stream] failed")
@@ -149,7 +160,6 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
         actions_log = []
         
         conv_id = request.conversationId or f"conv_{int(time.time() * 1000)}"
-        now_iso = datetime.now(timezone.utc).isoformat()
         
         # ── Handle Navigation Fast Path ──
         if intent_info["intent"] == "NAVIGATION":
@@ -165,19 +175,6 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
                 
                 source = intent_info.get("source", "unknown")
                 logger.info(f"[chat] Direct navigation response | source={source} | route={route} | cost=0")
-                
-                # Persist directly and return early
-                user_ref = db.collection("users").document(user_id)
-                if last_user_msg:
-                    user_ref.collection("chat_history").document(conv_id).collection("messages").add({
-                        "role": "user", "content": last_user_msg.content, "timestamp": now_iso
-                    })
-                user_ref.collection("chat_history").document(conv_id).collection("messages").add({
-                    "role": "assistant", "content": content, "actions": [], "timestamp": now_iso
-                })
-                user_ref.collection("chat_history").document(conv_id).set({
-                    "lastMessage": content[:120], "updatedAt": now_iso, "messageCount": Increment(2)
-                }, merge=True)
                 
                 return ChatResponse(
                     success=True, message=content, actions=[], client_actions=client_actions, conversationId=conv_id
@@ -234,7 +231,7 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
             # Long-term memory the student controls (see services/memory.py).
             try:
                 from services.memory import load_items, prompt_block
-                system_prompt += prompt_block(load_items(db, user_id))
+                system_prompt += prompt_block(await asyncio.to_thread(load_items, db, user_id))
             except Exception as mem_err:  # memory is optional — never fail the chat
                 logger.warning("[chat] memory load failed: %s", mem_err)
             logger.debug("[chat] system_prompt length = %d chars", len(system_prompt))
@@ -373,37 +370,9 @@ async def _chat_logic(request: ChatRequest, user_id: str, openai_client: AsyncOp
                     error_type=error_type,
                 )
 
-        # ── Persist chat history (standard path) ──
+        # The site saves the conversation (users/{uid}/chats). No second copy is kept
+        # here: one the student could neither see nor delete.
         conv_id = request.conversationId or f"conv_{int(time.time() * 1000)}"
-        user_ref = db.collection("users").document(user_id)
-        now_iso = datetime.now(timezone.utc).isoformat()
-
-        # Save user message (reusing the one we already extracted)
-        # We handle this lower down because we need `last_user_msg`
-        if last_user_msg:
-            user_ref.collection("chat_history").document(conv_id) \
-                .collection("messages").add({
-                    "role": "user",
-                    "content": last_user_msg.content,
-                    "timestamp": now_iso,
-                })
-
-        # Save assistant message
-        if content:
-            user_ref.collection("chat_history").document(conv_id) \
-                .collection("messages").add({
-                    "role": "assistant",
-                    "content": content,
-                    "actions": actions_log,
-                    "timestamp": now_iso,
-                })
-
-            # Update conversation metadata
-            user_ref.collection("chat_history").document(conv_id).set({
-                "lastMessage": content[:120],
-                "updatedAt": now_iso,
-                "messageCount": Increment(2),
-            }, merge=True)
 
         # ── Extract client-side actions emitted via emit_client_action ──
         # The frontend dispatcher (lib/chat-client-actions.ts) only needs the

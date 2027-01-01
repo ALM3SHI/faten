@@ -76,6 +76,10 @@ class _Doc:
     def get(self, transaction=None):
         return _Snap(self.path, self._store.get(self.path), self._store)
 
+    @property
+    def parent(self):
+        return _Col(self._store, self.path[:-1])
+
     def set(self, data, merge=False):
         if merge and self.path in self._store:
             self._store[self.path].update(data)
@@ -110,7 +114,7 @@ class _Col:
         snaps = [
             _Snap(p, d, self._store) for p, d in self._store.items()
             if len(p) == len(self.path) + 1 and p[:-1] == self.path
-            and all(d.get(f) == v for f, v in getattr(self, "_filters", []))
+            and all(d.get(f) == v if op == "==" else (d.get(f) is not None and d.get(f) >= v) for f, op, v in getattr(self, "_filters", []))
         ]
         if self._order:
             snaps.sort(key=lambda s: (s._data or {}).get(self._order) or 0, reverse=self._desc)
@@ -125,10 +129,16 @@ class _Col:
         ids = {p[n] for p in self._store if len(p) > n and p[:n] == self.path}
         return [_Doc(self._store, self.path + (i,)) for i in sorted(ids)]
 
-    def where(self, field, op, value):
-        assert op == "=="
+    @property
+    def parent(self):
+        return _Doc(self._store, self.path[:-1])
+
+    def where(self, field=None, op=None, value=None, *, filter=None):  # noqa: A002 — Firestore's own name
+        if filter is not None:
+            field, op, value = filter.field_path, filter.op_string, filter.value
+        assert op in ("==", ">=")
         col = _Col(self._store, self.path, self._order, self._desc, self._limit)
-        col._filters = [*getattr(self, "_filters", []), (field, value)]
+        col._filters = [*getattr(self, "_filters", []), (field, op, value)]
         return col
 
     def add(self, data):
@@ -157,6 +167,11 @@ class FakeFirestore:
 
     def transaction(self):
         return _Tx()
+
+    def collection_group(self, name):
+        group = _Col(self.store, (name,))
+        group.stream = group.get = lambda: [_Snap(p, d, self.store) for p, d in self.store.items() if len(p) % 2 == 0 and p[-2] == name]
+        return group
 
     def recursive_delete(self, ref):
         doomed = [p for p in self.store if p[: len(ref.path)] == ref.path]

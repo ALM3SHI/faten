@@ -24,6 +24,7 @@ import {
 } from "@/lib/advisor";
 import { toast } from "@/lib/toast";
 import { ProfileCard, ProgramInstructorMap } from "@/components/advisor/instructor-profiles";
+import { count } from "@/lib/format-date";
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : "تعذّر إكمال الطلب. حاول مرة أخرى.");
 const PRIMARY = "rounded-control bg-brand hover:bg-brand-hover text-on-brand gap-2";
@@ -129,7 +130,7 @@ export function MajorsCompare({ interests }: { interests: string[] }) {
                   <dt className="text-ink-muted">أداؤك في مجالاتها</dt>
                   <dd className="font-bold">{p.related_performance !== null ? `${p.related_performance.toFixed(2)} / 4` : "غير معروف"}</dd>
                   <dt className="text-ink-muted">أسرع إكمال</dt>
-                  <dd className="font-bold">{p.fastest_terms ? `${p.fastest_terms} فصول (${p.fastest_graduation})` : "—"}</dd>
+                  <dd className="font-bold">{p.fastest_terms ? `${count(p.fastest_terms, "فصل", "فصول", "فصلين")} (${p.fastest_graduation})` : "—"}</dd>
                 </dl>
                 <ul className="list-disc ps-5 leading-6">
                   {p.evidence.map((e) => (
@@ -177,7 +178,7 @@ export function InstructorsPanel({ suggested, programId }: { suggested: string[]
       alive = false;
     };
   }, [programId]);
-  const [form, setForm] = useState({ instructor: "", clarity: 0, organization: 0, fairness: 0, workload: 0, recommend: true });
+  const [form, setForm] = useState({ instructor: "", clarity: 0, organization: 0, fairness: 0, workload: 0, recommend: false });
   const normalized = parseCodes(code)[0] ?? "";
 
   const load = async (c = normalized) => {
@@ -211,7 +212,7 @@ export function InstructorsPanel({ suggested, programId }: { suggested: string[]
   return (
     <div className="space-y-4">
       <p className="text-small text-ink-muted leading-7">
-        نعرض أدلة تقييم المحاضرين فقط حين تكفي: تقييمات من طلاب المقرر كما في سجلّاتهم الأكاديمية، مع مراعاة قلة العدد وقِدَم التقييم وتباين الآراء. لا نرشّح أحداً بلا أدلة كافية.
+        هنا مصدرين: تقييمات منشورة للعامة جمعناها وحلّلناها، وتقييمات طلاب فطن اللي وثّقوا سجلهم. هي آراء طلاب مو حكم على المحاضر، وإذا كانت قليلة نعرض الأرقام بدون نصيحة.
       </p>
       {map && (
         <ProgramInstructorMap
@@ -257,7 +258,7 @@ export function InstructorsPanel({ suggested, programId }: { suggested: string[]
                 <li key={i.instructor} className="rounded-control border border-line p-3">
                   <p className="font-bold">{i.instructor}</p>
                   <p className="text-ink-muted">
-                    {i.reviews} تقييم · ثقة {i.confidence === "insufficient" ? "غير كافية" : CONFIDENCE_LABEL[i.confidence]}
+                    {count(i.reviews, "تقييم", "تقييمات", "تقييمين")} · ثقة {i.confidence === "insufficient" ? "غير كافية" : CONFIDENCE_LABEL[i.confidence]}
                     {i.quality_adjusted !== null && ` · تقييم معدَّل ${i.quality_adjusted}/5`}
                     {i.workload !== null && ` · العبء ${i.workload}/5`}
                   </p>
@@ -304,7 +305,7 @@ export function InstructorsPanel({ suggested, programId }: { suggested: string[]
               <Button type="submit" disabled={!ready} className={PRIMARY}>
                 أرسل التقييم
               </Button>
-              <p className="text-caption text-ink-muted">يُقبل فقط إذا كان المقرر في سجلك الأكاديمي، ولا يظهر اسمك لأحد.</p>
+              <p className="text-caption text-ink-muted">ينقبل إذا وثّقت سجلك في «تقييمات المواد» والمقرر فيه، وما يظهر اسمك لأحد.</p>
             </form>
           </details>
         </div>

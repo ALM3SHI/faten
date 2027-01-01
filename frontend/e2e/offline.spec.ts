@@ -43,3 +43,19 @@ test("core screens open offline after a signed-in visit", async ({ page, context
 
   await context.setOffline(false);
 });
+
+test("the promised screens open offline though only «اليوم» was ever opened", async ({ page, context }) => {
+  test.slow();
+  await page.goto("/dashboard/");
+  await page.waitForFunction(() => navigator.serviceWorker?.controller !== null, null, { timeout: 15_000 });
+  await expect
+    .poll(() => page.evaluate(async () => (await (await caches.open("faten-static")).keys()).length), { timeout: 30_000 })
+    .toBeGreaterThan(75); // every file the five screens load, also after they open
+  await context.setOffline(true);
+  for (const [path, name] of [["/time/", "وقتي"], ["/record/", "معدّلي"]]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible();
+    await expect(page.getByText("صار خطأ غير متوقع")).toHaveCount(0);
+  }
+  await context.setOffline(false);
+});

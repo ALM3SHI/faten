@@ -8,13 +8,13 @@
  * as «معدّلي» goes on from the end of the term. All the sums are in
  * lib/reach.ts; nothing here is saved.
  */
+import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ds/button";
 import { PAGE } from "@/components/ds/page";
 import { EmptyTranscriptState } from "@/components/gpa/empty-state";
 import { MockCourseRow, RegisteredCourseRow, SimulatorSection, type SimRow } from "@/components/gpa/simulator";
-import { GpaReach } from "@/components/look/gpa-reach";
 import { Navbar } from "@/components/navbar";
 import { SectionTabs } from "@/components/section-tabs";
 import { count } from "@/lib/format-date";
@@ -26,6 +26,9 @@ import { useStanding } from "@/lib/use-graduation";
 import { feel } from "@/store/fennecStore";
 import { useProfileStore } from "@/store/profileStore";
 import { useTranscriptStore } from "@/store/transcriptStore";
+
+// the picture is under the courses: it comes after them
+const GpaReach = dynamic(() => import("@/components/look/gpa-reach").then((m) => m.GpaReach), { ssr: false });
 
 interface MockCourse {
   id: string;

@@ -18,6 +18,7 @@ from agent.tools._common import (
     PROFILE_GOALS_FIELDS,
     apply_learning_preference,
     coerce_profile_field_value,
+    preferences_for_agent,
 )
 
 
@@ -79,7 +80,7 @@ async def _get_student_data(ctx: ToolContext, args: dict) -> dict:
     if section in ("all", "preferences"):
         snap = user_ref.get()
         doc = snap.to_dict() if snap.exists else {}
-        data["preferences"] = doc.get("study_preferences", {})
+        data["preferences"] = preferences_for_agent(doc)
 
     return {"success": True, "data": data}
 
@@ -174,20 +175,12 @@ async def _update_learning_preferences(ctx: ToolContext, args: dict) -> dict:
     if field not in valid_fields:
         return {"success": False, "message": f"حقل غير صالح: {field}"}
 
-    # Convert numeric values
-    if field in ("study_hours", "focus_length"):
-        try:
-            value = int(value)
-        except (ValueError, TypeError):
-            pass
-
     snap = user_ref.get()
     user_data = snap.to_dict() if snap.exists else {}
-    preferences = apply_learning_preference(
-        user_data.get("preferences") or {},
-        field,
-        value,
-    )
+    try:
+        preferences = apply_learning_preference(user_data.get("preferences") or {}, field, value)
+    except ValueError as err:
+        return {"success": False, "message": str(err)}
     user_ref.set(
         {
             "preferences": preferences,
@@ -214,50 +207,6 @@ async def _update_learning_preferences(ctx: ToolContext, args: dict) -> dict:
     return {"success": True, "message": msg}
 
 
-async def _send_notification(ctx: ToolContext, args: dict) -> dict:
-    """3. Send Notification"""
-    user_ref = ctx.user_ref
-    now_iso = ctx.now_iso
-    notif_type = args.get("type", "info")
-    default_title = "رسالة تحفيز" if notif_type == "motivational" else "تنبيه"
-    notif = {
-        "title":     args.get("title", default_title),
-        "message":   args["message"],
-        "type":      notif_type,
-        "read":      False,
-        "createdAt": now_iso,
-    }
-    user_ref.collection("notifications").add(notif)
-    return {"success": True, "message": "تم إرسال الإشعار"}
-
-
-async def _navigate_to_page(ctx: ToolContext, args: dict) -> dict:
-    """14. Navigate to Page (client-only — frontend handles the redirect)"""
-    pages = {
-        "dashboard": "dashboard.html",
-        "gpa":       "gpa.html",
-        "plan":      "plan.html",
-        "pomodoro":  "pomodoro.html",
-        "locations": "locations.html",
-        "profile":   "profile.html",
-        "chat":      "chat.html",
-    }
-    page = args.get("page", "dashboard")
-    url  = pages.get(page, "dashboard.html")
-    labels = {
-        "dashboard": "اللوحة", "gpa": "المعدل", "plan": "الخطة",
-        "pomodoro": "بومودورو", "locations": "القاعات",
-        "profile": "الملف الشخصي", "chat": "الدردشة",
-    }
-    return {
-        "success": True,
-        "client_only": True,
-        "url": url,
-        "page": page,
-        "message": f"جارٍ فتح صفحة {labels.get(page, page)}...",
-    }
-
-
 async def _change_theme(ctx: ToolContext, args: dict) -> dict:
     """15. Change Theme (client-only — frontend applies the theme)"""
     theme = args.get("theme", "auto")
@@ -275,7 +224,5 @@ HANDLERS = {
     "update_profile": _update_profile,
     "add_course": _add_course,
     "update_learning_preferences": _update_learning_preferences,
-    "send_notification": _send_notification,
-    "navigate_to_page": _navigate_to_page,
     "change_theme": _change_theme,
 }

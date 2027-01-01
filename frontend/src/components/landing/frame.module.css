@@ -27,6 +27,7 @@
   .home { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .lamp { will-change: transform; animation: burn 5.2s ease-in-out infinite; }
+  /* twice, then it burns still: seven that never rest keep a phone at work */
+  .lamp { animation: burn 5.2s ease-in-out 2; }
 }
 @keyframes burn { 0%, 100% { transform: scale(1); } 38% { transform: scale(1.08); } 52% { transform: scale(0.96); } 70% { transform: scale(1.05); } }

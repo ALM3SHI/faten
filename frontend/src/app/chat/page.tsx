@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { create } from "zustand";
 import { Navbar } from "@/components/navbar";
 import { useHydrated } from "@/lib/use-hydrated";
 import { History, Settings, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
@@ -19,13 +20,14 @@ const BotMarkdown = dynamic(() => import("@/components/bot-markdown").then((m) =
 import { SourceCards } from "@/components/chat/source-cards";
 import { askChat } from "@/lib/ask-chat";
 import { CARD_PATHS, cardsOf } from "@/lib/result-cards";
-import { followUps, isWork, stepsOf, type Step } from "@/lib/work";
-import { shownAt } from "@/lib/companion";
+import { followUps, isWork, jobOf, stepsOf, type Step } from "@/lib/work";
+import { shownAt } from "@/lib/shown-at";
 import { useCompanion } from "@/store/companionStore";
 import { usePlanStore } from "@/store/planStore";
 import { useBackendStatus } from "@/lib/backend-status";
 import { api, ApiError, NETWORK_ERROR_MESSAGE } from "@/lib/api";
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { formatTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { Button, IconButton, buttonClass } from "@/components/ds/button";
 import { AIService, Message as AIMessage } from "@/lib/ai";
@@ -49,6 +51,7 @@ import { useChatHistoryStore } from "@/store/chatHistoryStore";
 import { toast } from "@/lib/toast";
 import { handoffFor } from "@/lib/faten-handoff";
 import { FennecHome } from "@/components/fennec/home";
+import { useSoon } from "@/lib/use-soon";
 
 // the opening is only for a new chat, and a card comes with the first answer that did or found something
 const ConfirmDialog = dynamic(() => import("@/components/confirm-dialog").then((m) => m.ConfirmDialog), { ssr: false });
@@ -189,19 +192,25 @@ function NavigationCTA({ actions, latest }: { actions: SuggestedNavigation[]; /*
   );
 }
 
+/** What the first presses here open. */
+const SOON = [() => import("@/components/chat/work-card"), () => import("@/components/bot-markdown"), () => import("@/components/chat/result-card"), () => import("@/components/chat-history-drawer")];
+
 function ChatPageContent() {
+  useSoon(SOON);
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("query");
   const [hasInitialized, setHasInitialized] = useState(false);
 
-  const {
-    chatInputDraft: input,
-    setChatInputDraft: setInput,
-    chatMessages: messages,
-    setChatMessages: setMessages,
-  } = useWorkspaceStore();
+  // one piece at a time: the box's letters are not the page's business (Composer)
+  const setInput = useWorkspaceStore((s) => s.setChatInputDraft);
+  const messages = useWorkspaceStore((s) => s.chatMessages);
+  const setMessages = useWorkspaceStore((s) => s.setChatMessages);
 
   const [isLoading, setIsLoading] = useState(false);
+  /** Stops the answer on its way. */
+  const stopRef = useRef<AbortController | null>(null);
+  /** Goes up when another conversation is opened: an answer to the one before is saved there, and not shown here. */
+  const visitRef = useRef(0);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const historyMounted = useLatch(isHistoryOpen);
   useEffect(() => {
@@ -212,6 +221,7 @@ function ChatPageContent() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const clearAllThreads = useChatHistoryStore((s) => s.clearAll);
   const activeId = useChatHistoryStore((s) => s.activeId);
+  const threadCount = useChatHistoryStore((s) => s.threads.length);
   const deleteThread = useChatHistoryStore((s) => s.deleteThread);
 
   // Chat-history persistence (localStorage). The store materialises a
@@ -238,9 +248,38 @@ function ChatPageContent() {
     },
   );
 
+  // ── Live streaming state (text arrives token by token) ──
+  /** What the agent has done for this answer so far, as the server says it. */
+  const [steps, setSteps] = useState<Step[]>([]);
+  /** The same, for the moment the student stops him. */
+  const stepsRef = useRef<Step[]>([]);
+  const work = (next: (cur: Step[]) => Step[]) => setSteps((stepsRef.current = next(stepsRef.current)));
+  const streamBufRef = useRef("");
+  const flushRef = useRef<number | null>(null);
+  const scheduleStreamFlush = () => {
+    if (flushRef.current !== null) return;
+    // eight times a second reads as writing; every frame holds a phone for as long as he writes
+    flushRef.current = window.setTimeout(() => {
+      flushRef.current = null;
+      useLive.setState({ text: streamBufRef.current });
+    }, 120);
+  };
+  const resetStream = useCallback(() => {
+    if (flushRef.current !== null) window.clearTimeout(flushRef.current);
+    flushRef.current = null;
+    streamBufRef.current = "";
+    useLive.setState({ text: "" });
+    stepsRef.current = [];
+    setSteps([]);
+  }, []);
+
   const resetToNewConversation = useCallback(
     (options?: { clearInput?: boolean }) => {
       clearUpload();
+      visitRef.current++;
+      stopRef.current = null;
+      resetStream();
+      setIsLoading(false);
       startNewThread();
       setMessages([
         {
@@ -252,7 +291,7 @@ function ChatPageContent() {
       setConversationId(null);
       if (options?.clearInput) setInput("");
     },
-    [setMessages, setInput, startNewThread, clearUpload],
+    [setMessages, setInput, startNewThread, clearUpload, resetStream],
   );
 
   const handleDeleteThread = useCallback(
@@ -282,34 +321,9 @@ function ChatPageContent() {
     return () => clearTimeout(t);
   }, [isLoading]);
 
-  // ── Live streaming state (text arrives token by token) ──
-  const [streamText, setStreamText] = useState("");
-  /** What the agent has done for this answer so far, as the server says it. */
-  const [steps, setSteps] = useState<Step[]>([]);
-  const streamBufRef = useRef("");
-  const flushRef = useRef<number | null>(null);
-  const scheduleStreamFlush = () => {
-    if (flushRef.current !== null) return;
-    flushRef.current = requestAnimationFrame(() => {
-      flushRef.current = null;
-      setStreamText(streamBufRef.current);
-    });
-  };
-  const resetStream = () => {
-    if (flushRef.current !== null) cancelAnimationFrame(flushRef.current);
-    flushRef.current = null;
-    streamBufRef.current = "";
-    setStreamText("");
-    setSteps([]);
-  };
-
-  useEffect(() => {
-    if (streamText && scrollRef.current) follow(scrollRef.current, "auto");
-  }, [streamText]);
-
   // `base`: the conversation to continue from (a retry drops the failed turn first)
   const handleSend = async (overrideInput?: string, base: Message[] = messages) => {
-    const textToSend = typeof overrideInput === "string" ? overrideInput : input;
+    const textToSend = typeof overrideInput === "string" ? overrideInput : useWorkspaceStore.getState().chatInputDraft;
     if (!textToSend.trim() || isLoading) return;
 
     // «إيه» typed under «أثبّته؟» answers it, like the button.
@@ -329,6 +343,11 @@ function ChatPageContent() {
       setInput("");
     }
     setIsLoading(true);
+    const stop = (stopRef.current = new AbortController());
+    const visit = visitRef.current;
+    const here = () => visitRef.current === visit;
+    // kept from the moment it is asked: a page closed while he writes loses nothing
+    const thread = saveActiveThread([...base, userMessage], conversationId);
 
     try {
       const history: AIMessage[] = base.map(m => ({
@@ -339,24 +358,27 @@ function ChatPageContent() {
 
       const response = await AIService.chatStream(history, {
         conversationId,
+        signal: stop.signal,
         onToken: (t) => {
+          if (!here()) return;
           streamBufRef.current += t;
           scheduleStreamFlush();
         },
         onStatus: (tool, about) => {
+          if (!here()) return;
           // Text streamed before a tool call (or before a retry) is a
           // preamble — clear it and show what the agent is doing instead.
           streamBufRef.current = "";
-          setStreamText("");
-          if (isWork(tool)) setSteps((cur) => [...cur, { tool, about }]);
+          useLive.setState({ text: "" });
+          if (isWork(tool)) work((cur) => [...cur, { tool, about }]);
         },
-        onStep: (tool, ok) => setSteps((cur) => {
+        onStep: (tool, ok) => here() && work((cur) => {
           const i = cur.findIndex((s) => s.tool === tool && s.ok === undefined);
           return cur.map((s, j) => (j === i ? { ...s, ok } : s));
         }),
       });
-      resetStream();
-      if (response.conversationId) setConversationId(response.conversationId);
+      if (here()) resetStream();
+      if (here() && response.conversationId) setConversationId(response.conversationId);
 
       const botMessage: Message = {
         role: "bot",
@@ -372,11 +394,30 @@ function ChatPageContent() {
         errorType: response.error_type ?? null,
       };
       const finalMessages = [...base, userMessage, botMessage];
+      if (!here()) {
+        // unless it was deleted meanwhile
+        if (useChatHistoryStore.getState().threads.some((t) => t.id === thread)) saveActiveThread(finalMessages, response.conversationId ?? null, thread);
+        return;
+      }
       setMessages(finalMessages);
       // Persist this exchange to the history sidebar.
       saveActiveThread(finalMessages, response.conversationId ?? null);
       setIsLoading(false);
     } catch (error) {
+      if (!here()) return;
+      if (stop.signal.aborted) {
+        // what was written so far stays, as his answer
+        const soFar = streamBufRef.current.trim();
+        // what he had already changed stays changed: it is said
+        const changed = [...new Set(stepsRef.current.filter((s) => s.ok && jobOf(s.tool).changed).map((s) => jobOf(s.tool).done))];
+        const before = changed.length ? ` قبلها ${changed.join("، و")}.` : "";
+        resetStream();
+        const kept: Message[] = [...base, userMessage, { role: "bot", content: soFar ? `${soFar}\n\nوقّفته هنا.${before}` : `وقّفته.${before} اسألني متى ما تبي.`, timestamp: new Date() }];
+        setMessages(kept);
+        saveActiveThread(kept, conversationId);
+        setIsLoading(false);
+        return;
+      }
       resetStream();
       console.error("Chat error:", error);
       // Surface the real server-side message when we can — the previous
@@ -445,7 +486,6 @@ function ChatPageContent() {
 
         {/* CHAT CENTER */}
         <motion.div
-          layout
           initial={false}
           className="h-full flex flex-col relative transition-all duration-500 w-full max-w-5xl mx-auto"
           onDragOver={(e) => e.preventDefault()}
@@ -480,11 +520,20 @@ function ChatPageContent() {
                   className="gap-2 text-small text-danger-ink focus:bg-danger-soft focus:text-danger-ink"
                 >
                   <Trash2 className="size-4" aria-hidden />
-                  <span>مسح سجل المحادثة</span>
+                  <span>حذف كل المحادثات</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+
+          {/* Heard, not seen: the answer itself is not read out while it is being written. */}
+          <p role="status" className="sr-only">
+            {!isLoading && messages.length > 1 && messages[messages.length - 1].role === "bot" && messages[messages.length - 2]?.role === "user"
+              ? messages[messages.length - 1].errorType
+                ? "ما وصل الجواب."
+                : "وصل الجواب."
+              : ""}
+          </p>
 
           {/* Messages Container */}
           <div
@@ -587,10 +636,7 @@ function ChatPageContent() {
                       )}
                       <span className="nums px-1 text-caption text-ink-muted" suppressHydrationWarning>
                         {mounted
-                          ? msg.timestamp.toLocaleTimeString("ar-SA-u-nu-latn", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
+                          ? formatTime(msg.timestamp)
                           : ""}
                       </span>
                     </div>
@@ -605,14 +651,7 @@ function ChatPageContent() {
                   animate={{ opacity: 1, y: 0 }}
                   className="w-full"
                 >
-                  {streamText ? (
-                    <div className="space-y-2 text-start text-body text-ink">
-                      <WorkTrace steps={steps.filter((s) => s.ok !== false)} />
-                      <BotMarkdown content={streamText} />
-                    </div>
-                  ) : (
-                    <WorkCard steps={steps} waking={slowReply && steps.length === 0} />
-                  )}
+                  <LiveAnswer steps={steps} waking={slowReply && steps.length === 0} scroller={scrollRef} />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -650,10 +689,9 @@ function ChatPageContent() {
                 if (picked) void receiveFile(picked);
               }}
             />
-            <ChatInput
+            <Composer
+              onStop={() => stopRef.current?.abort()}
               onAttach={pickFile}
-              value={input}
-              onChange={setInput}
               onSend={() => handleSend()}
               isLoading={isLoading}
             />
@@ -666,14 +704,14 @@ function ChatPageContent() {
       <ConfirmDialog
         open={clearHistoryOpen}
         onOpenChange={setClearHistoryOpen}
-        title="مسح سجل المحادثة"
-        description="تبغى تمسح المحادثة كلها؟ ما ترجع بعدها."
-        confirmLabel="مسح الكل"
+        title="حذف كل المحادثات"
+        description={`بتنحذف محادثاتك كلها${threadCount ? ` (${threadCount})` : ""}، مو بس هذي. ما ترجع بعدها.`}
+        confirmLabel="احذفها كلها"
         destructive
         onConfirm={() => {
           clearAllThreads();
           resetToNewConversation({ clearInput: true });
-          toast.success("تم مسح سجل المحادثة");
+          toast.success("انحذفت كل المحادثات");
         }}
       />
 
@@ -685,6 +723,10 @@ function ChatPageContent() {
           const thread = loadThreadFromStore(id);
           if (!thread) return;
           clearUpload();
+          visitRef.current++;
+          stopRef.current = null;
+          resetStream();
+          setIsLoading(false);
           setMessages(thread.messages);
           setConversationId(thread.conversationId);
           setIsHistoryOpen(false);
@@ -699,6 +741,30 @@ function ChatPageContent() {
     </div>
     </LazyMotion>
   );
+}
+
+/** The answer as it is being written. Kept apart from the page: each new word draws this, and not the whole conversation. */
+const useLive = create(() => ({ text: "" }));
+
+function LiveAnswer({ steps, waking, scroller }: { steps: Step[]; waking: boolean; scroller: React.RefObject<HTMLDivElement | null> }) {
+  const text = useLive((s) => s.text);
+  useEffect(() => {
+    if (text && scroller.current) follow(scroller.current, "auto");
+  }, [text, scroller]);
+  if (!text) return <WorkCard steps={steps} waking={waking} />;
+  return (
+    <div className="space-y-2 text-start text-body text-ink">
+      <WorkTrace steps={steps.filter((s) => s.ok !== false)} />
+      <BotMarkdown content={text} />
+    </div>
+  );
+}
+
+/** The box, with its letters to itself: the conversation above is not drawn again for each one. */
+function Composer(props: Omit<React.ComponentProps<typeof ChatInput>, "value" | "onChange">) {
+  const value = useWorkspaceStore((s) => s.chatInputDraft);
+  const onChange = useWorkspaceStore((s) => s.setChatInputDraft);
+  return <ChatInput value={value} onChange={onChange} {...props} />;
 }
 
 /** What is worth asking next, from what the answer was made of. */

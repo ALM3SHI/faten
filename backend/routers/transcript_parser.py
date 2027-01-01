@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from common.log_text import one_line
 from auth.dependencies import get_current_user
-from services.quota import COST_TRANSCRIPT_ANALYSIS, require_ai_credits
+from services.quota import COST_TRANSCRIPT_ANALYSIS, paid, require_ai_credits
 from services.transcript import (
     TranscriptAIError,
     TranscriptAnalysisRequest,
@@ -47,7 +47,6 @@ async def analyze_transcript_endpoint(
 
     The shape on the wire mirrors what the UI puts under `parsedData.analysis`.
     """
-    require_ai_credits(user_id, COST_TRANSCRIPT_ANALYSIS)
     logger.info(
         "Transcript advisor request: user=%s completed=%d registered=%d",  # no grades in the log
         one_line(user_id),
@@ -56,7 +55,8 @@ async def analyze_transcript_endpoint(
     )
 
     try:
-        analysis = await analyze_transcript(payload)
+        async with paid(user_id, COST_TRANSCRIPT_ANALYSIS, take=require_ai_credits):
+            analysis = await analyze_transcript(payload)
     except TranscriptAIError as exc:
         logger.warning("Transcript advisor failed: %s", exc)
         raise HTTPException(status_code=502, detail=str(exc))

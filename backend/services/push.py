@@ -231,7 +231,12 @@ def send_to_user(db, uid: str, items: Iterable[dict], *, dedupe: bool = True) ->
 
 # ── Jobs (called by tasks/cron.py) ────────────────────────────────
 def users_with_devices(db) -> list[str]:
-    return [u.id for u in db.collection("users").get() if list(_user_ref(db, u.id).collection("devices").limit(1).get())]
+    """Only the devices are read, not every student to ask for theirs: this runs all day."""
+    try:
+        return sorted({d.reference.parent.parent.id for d in db.collection_group("devices").get()})
+    except Exception as err:  # without the index it may need, the old way: dearer, but the reminders go out
+        logger.warning("[push] devices could not be read together: %s", err)
+        return [u.id for u in db.collection("users").get() if list(_user_ref(db, u.id).collection("devices").limit(1).get())]
 
 
 def daily_items(db, uid: str, today: dt.date) -> list[dict]:
@@ -241,7 +246,8 @@ def daily_items(db, uid: str, today: dt.date) -> list[dict]:
     items: list[dict] = []
     if prefs["exams"]:
         items += exam_reminders(load_exams(_user_ref(db, uid)), today)
-    if prefs["attendance"]:
+    # with no lecture left to miss there is nothing to warn of
+    if prefs["attendance"] and st.lectures_ahead(today):
         courses = st.courses_from_schedule(_load_schedule(db, uid))
         if courses:
             rows = _status_rows(courses, _load_attendance(db, uid), st.current_term(today))

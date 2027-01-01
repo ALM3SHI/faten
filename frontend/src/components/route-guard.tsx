@@ -19,6 +19,7 @@ const NEEDS_RECORD = new Set(["/dashboard", "/time", "/course", "/schedule", "/a
 export function RouteGuard({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const missing = useWorkspaceMissing((s) => s.missing);
+  const closed = useWorkspaceMissing((s) => s.closed);
   const pathname = usePathname();
   const router = useRouter();
   const needsAuth = isProtectedPath(pathname);
@@ -37,6 +38,13 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
     }
   }, [needsAuth, onLogin, loading, user, router]);
 
+  if (needsAuth && closed) {
+    return (
+      <main className="container mx-auto max-w-3xl px-4 pt-32">
+        <ErrorState title="ما قدرنا نفتح حسابك" text="انقطع التحميل في النص. تأكد من اتصالك وجرّب مرة ثانية، وبياناتك محفوظة." onRetry={() => window.location.reload()} />
+      </main>
+    );
+  }
   if (needsAuth && (loading || !user)) {
     return (
       // A skeleton with the page's rough shape: the wait reads as "loading

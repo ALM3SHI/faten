@@ -11,6 +11,7 @@
  * works after "Add to Home Screen" (iOS 16.4+).
  */
 
+import { dayKey } from "@/lib/day";
 import { loadFirebase } from "@/lib/firebase/lazy";
 
 // Firebase Messaging loads only when push is checked or changed (profile page).
@@ -70,6 +71,19 @@ export async function enablePush(): Promise<PushState> {
     /* private mode — the device stays registered server-side */
   }
   return "on";
+}
+
+const RENEWED_KEY = "uqu_push_renewed";
+/** The browser may give the phone a new address, and the old one then reaches nobody: on opening, once a day, the server is told it again. */
+export async function renewPush(): Promise<void> {
+  try {
+    if (!storedDeviceId() || localStorage.getItem(RENEWED_KEY) === dayKey(new Date())) return;
+    if ((await pushState()) !== "on") return;
+    await enablePush();
+    localStorage.setItem(RENEWED_KEY, dayKey(new Date()));
+  } catch {
+    /* tried again the next time */
+  }
 }
 
 /** Stop notifications on this device (also used on logout). */

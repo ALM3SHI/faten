@@ -45,7 +45,7 @@ export function holdEdits() {
   return {
     /** Right before the account's copy is put in place. */
     now: () => {
-      mine = read();
+      mine ??= read(); // a second way that also answered is not the student's doing
     },
     /** After it, with sync on again: puts the student's changes back (which saves them). Returns what another device had changed. */
     settle(): string[] {

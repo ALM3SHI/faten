@@ -24,7 +24,7 @@ test("a review ticked on the exams page is done in the week, and saved with the 
   await expect(tick).toBeVisible();
   // it follows the exam: nothing of its own to edit or delete
   await expect(page.getByRole("button", { name: `تعديل ${REVIEW}` })).toHaveCount(0);
-  await expect(page.getByText(/أنجزت 0 من \d+ جلسات هذا الأسبوع/)).toBeVisible();
+  await expect(page.getByText(/أنجزت 0 من \d+ (جلسة|جلسات) هذا الأسبوع/)).toBeVisible();
 
   await page.goto("/exams/");
   await expect(page.getByText(/موزّعة حول جلسات أسبوعك/)).toBeVisible();
@@ -35,14 +35,14 @@ test("a review ticked on the exams page is done in the week, and saved with the 
 
   await page.goto("/time/");
   await expect(page.getByRole("button", { name: `إلغاء إنجاز ${REVIEW}` })).toBeVisible();
-  await expect(page.getByText(/أنجزت 1 من \d+ جلسات هذا الأسبوع/)).toBeVisible();
+  await expect(page.getByText(/أنجزت 1 من \d+ (جلسة|جلسات) هذا الأسبوع/)).toBeVisible();
 });
 
 test("the weekly plan and the reviews share the day", async ({ page }, info) => {
   await withExam(page, `plan-b-${info.project.name}`);
   await page.goto("/time/");
   await page.getByRole("button", { name: "ابنِ خطة الأسبوع" }).click();
-  await expect(page.getByText(/أنجزت 0 من \d+ جلسات هذا الأسبوع/)).toBeVisible();
+  await expect(page.getByText(/أنجزت 0 من \d+ (جلسة|جلسات) هذا الأسبوع/)).toBeVisible();
   await expect(page.getByRole("button", { name: `تم: ${REVIEW}` })).toBeVisible();
   // building the week keeps the review; the course's page and the day show it too
   await page.goto("/course/?code=CS3302");

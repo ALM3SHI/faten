@@ -12,6 +12,7 @@ import { useTranscriptStore } from "@/store/transcriptStore";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { usePlanStore } from "@/store/planStore";
 import { useChatHistoryStore, type ChatThread } from "@/store/chatHistoryStore";
+import { withUnsent } from "@/lib/unsent-chats";
 
 export interface WorkspacePayload {
   success: boolean;
@@ -299,7 +300,7 @@ export function applyWorkspaceToStores(
 
   if (rawThreads.length === 0) {
     useChatHistoryStore.setState({
-      threads: [],
+      threads: withUnsent([], useChatHistoryStore.getState().threads),
       activeId: null,
       hasHydrated: true,
     });
@@ -324,7 +325,7 @@ export function applyWorkspaceToStores(
   threads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   useChatHistoryStore.setState({
-    threads,
+    threads: withUnsent(threads, useChatHistoryStore.getState().threads),
     activeId: null,
     hasHydrated: true,
   });
@@ -334,10 +335,11 @@ export function applyWorkspaceToStores(
  * Hydrate stores from GET /api/workspace with sync paused.
  * Returns true on success, false when the caller should fall back to Firestore.
  */
-export async function hydrateWorkspaceFromApi(beforeApply?: () => void): Promise<boolean> {
+export async function hydrateWorkspaceFromApi(beforeApply?: () => void, /** The answer came too late: another way was faster, or another student is here. */ late: () => boolean = () => false): Promise<boolean> {
   setStoreSyncEnabled(false);
   try {
     const data = await fetchWorkspace();
+    if (late()) return false;
     beforeApply?.();
     applyWorkspaceToStores(data);
     return true;
@@ -345,8 +347,11 @@ export async function hydrateWorkspaceFromApi(beforeApply?: () => void): Promise
     console.warn("[workspace] API hydrate failed, will use Firestore fallback:", err);
     return false;
   } finally {
-    clearPendingPushTimers();
-    setStoreSyncEnabled(true);
+    // a late answer has nothing to tidy: saving is on, and what waits to be saved is the student's
+    if (!late()) {
+      clearPendingPushTimers();
+      setStoreSyncEnabled(true);
+    }
   }
 }
 
@@ -357,11 +362,14 @@ export async function hydrateWorkspaceFromApi(beforeApply?: () => void): Promise
  */
 export async function refreshWorkspaceAfterChat(
   actions: ChatToolLogEntry[] | undefined,
+  /** What this device changed meanwhile, to be put back (lib/held-edits.ts). */
+  held?: { now: () => void; settle: () => unknown },
 ): Promise<boolean> {
   if (!chatActionsNeedWorkspaceRefresh(actions)) return false;
   setStoreSyncEnabled(false);
   try {
     const data = await fetchWorkspace();
+    held?.now();
     applyWorkspaceToStores(data, { skipChats: true });
     return true;
   } catch (err) {
@@ -370,5 +378,6 @@ export async function refreshWorkspaceAfterChat(
   } finally {
     clearPendingPushTimers();
     setStoreSyncEnabled(true);
+    held?.settle();
   }
 }

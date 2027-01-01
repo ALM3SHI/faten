@@ -23,12 +23,12 @@ class PrefsBody(BaseModel):
 
 
 @router.post("/devices")
-async def add_device(body: DeviceBody, user_id: str = Depends(get_current_user)) -> dict:
+def add_device(body: DeviceBody, user_id: str = Depends(get_current_user)) -> dict:
     return {"success": True, "id": push.register_device(get_db(), user_id, body.token, body.platform)}
 
 
 @router.delete("/devices/{device_id}")
-async def delete_device(device_id: str, user_id: str = Depends(get_current_user)) -> dict:
+def delete_device(device_id: str, user_id: str = Depends(get_current_user)) -> dict:
     if not device_id.isalnum() or len(device_id) > 64:
         raise HTTPException(status_code=400, detail="معرّف الجهاز غير صحيح.")
     push.remove_device(get_db(), user_id, device_id)
@@ -36,17 +36,17 @@ async def delete_device(device_id: str, user_id: str = Depends(get_current_user)
 
 
 @router.get("/prefs")
-async def get_prefs(user_id: str = Depends(get_current_user)) -> dict:
+def get_prefs(user_id: str = Depends(get_current_user)) -> dict:
     return {"success": True, "prefs": push.load_prefs(get_db(), user_id)}
 
 
 @router.put("/prefs")
-async def put_prefs(body: PrefsBody, user_id: str = Depends(get_current_user)) -> dict:
+def put_prefs(body: PrefsBody, user_id: str = Depends(get_current_user)) -> dict:
     return {"success": True, "prefs": push.save_prefs(get_db(), user_id, body.model_dump())}
 
 
 @router.post("/test")
-async def send_test(user_id: str = Depends(get_current_user)) -> dict:
+def send_test(user_id: str = Depends(get_current_user)) -> dict:
     sent = push.send_to_user(
         get_db(),
         user_id,

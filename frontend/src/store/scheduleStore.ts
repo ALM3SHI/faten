@@ -43,13 +43,11 @@ interface ScheduleState {
 
   setSchedule: (slots: ScheduleSlot[]) => void;
   clearSchedule: () => void;
-  /** Slots for a specific weekday, sorted by start_time. */
-  slotsForDay: (day: string) => ScheduleSlot[];
 }
 
 export const useScheduleStore = create<ScheduleState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       ownerUid: null,
       schedule: [],
       lastUpdated: null,
@@ -66,12 +64,6 @@ export const useScheduleStore = create<ScheduleState>()(
           schedule: [],
           lastUpdated: null,
         }),
-
-      slotsForDay: (day) => {
-        const all = get().schedule.filter((s) => s.day === day);
-        // Sort by start_time so callers can iterate in chronological order.
-        return all.slice().sort((a, b) => a.start_time.localeCompare(b.start_time));
-      },
     }),
     {
       name: "uqu_schedule_v1",

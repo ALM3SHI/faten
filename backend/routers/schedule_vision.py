@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse
 
 from common.log_text import one_line
 from auth.dependencies import get_current_user
-from services.quota import COST_SCHEDULE_VISION, require_ai_credits
+from services.quota import COST_SCHEDULE_VISION, paid, require_ai_credits
 from services.schedule_vision import (
     MAX_PDF_BYTES,
     ScheduleVisionAIError,
@@ -81,8 +81,8 @@ async def analyze_schedule_vision_endpoint(
 
     try:
         validated_type(data)  # a wrong file costs the student nothing
-        require_ai_credits(user_id, COST_SCHEDULE_VISION)
-        result = await analyze_schedule_vision(data)
+        async with paid(user_id, COST_SCHEDULE_VISION, take=require_ai_credits):
+            result = await analyze_schedule_vision(data)
     except ScheduleVisionReadError as exc:
         logger.info("Schedule vision read rejected: %s", exc)
         raise HTTPException(status_code=400, detail=str(exc))

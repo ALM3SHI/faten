@@ -27,6 +27,9 @@ function heartOf(points: string): Point & { room: number } {
   const [x0, x1] = [Math.min(...at.map((p) => p.x)), Math.max(...at.map((p) => p.x))];
   const [y0, y1] = [Math.min(...at.map((p) => p.y)), Math.max(...at.map((p) => p.y))];
   let best = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, room: 0 };
+  // most rooms are plain boxes: their middle is it, and nothing need be searched
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.25;
+  if (at.length === 4 && at.every((p) => (near(p.x, x0) || near(p.x, x1)) && (near(p.y, y0) || near(p.y, y1)))) return { ...best, room: Math.min(x1 - x0, y1 - y0) / 2 };
   const N = 16;
   for (let i = 1; i < N; i++)
     for (let j = 1; j < N; j++) {

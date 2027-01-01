@@ -68,6 +68,7 @@ import { useProfileStore } from "@/store/profileStore";
 import { useScheduleStore } from "@/store/scheduleStore";
 import { termCourses } from "@/lib/courses";
 import { useTranscriptStore } from "@/store/transcriptStore";
+import { useSoon } from "@/lib/use-soon";
 
 const PEAK_LABEL: Record<string, string> = { morning: "الصباح", afternoon: "العصر والمساء", night: "الليل" };
 const TYPE_LABEL: Record<string, string> = { study: "مذاكرة", exam: "اختبار", quiz: "كويز", assignment: "واجب", project: "مشروع", other: "موعد" };
@@ -98,7 +99,11 @@ function WithDay() {
   return <PlanReady key={initialDay ?? "today"} initialDay={initialDay} />;
 }
 
+/** What the first presses here open. */
+const SOON = [() => import("@/components/plan/StudySessionDialog"), () => import("@/components/time/missed-dialog"), () => import("@/components/confirm-dialog"), () => import("@/components/profile/SmartPreferencesModal"), () => import("@/components/time/place-dialog")];
+
 function PlanReady({ initialDay }: { initialDay: number | null }) {
+  useSoon(SOON);
   const router = useRouter();
   const clock = useNow();
   const now = useMemo(() => clock ?? new Date(), [clock]);
@@ -247,7 +252,7 @@ function PlanReady({ initialDay }: { initialDay: number | null }) {
               {totals.sessions > 0 ? (
                 <>
                   <p className="nums">
-                    أنجزت <b className="text-ink">{totals.done}</b> من <b className="text-ink">{totals.sessions}</b> جلسات هذا الأسبوع، {totals.doneMin > 0 && `${lengthInWords(totals.doneMin)} من `}{lengthInWords(totals.min)}
+                    أنجزت <b className="text-ink">{totals.done}</b> من <b className="text-ink">{totals.sessions}</b> {count(totals.sessions, "جلسة", "جلسات").replace(/^\d+ /, "")} هذا الأسبوع، {totals.doneMin > 0 && `${lengthInWords(totals.doneMin)} من `}{lengthInWords(totals.min)}
                   </p>
                   <span className="mt-2 block h-2 w-64 max-w-full overflow-hidden rounded-full bg-surface-sunken" aria-hidden>
                     <span className="block h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${(totals.done / totals.sessions) * 100}%` }} />

@@ -458,10 +458,6 @@ def _subtract_blocked(
     return [(s, e) for s, e in free if e - s > 0]
 
 
-def _task_end_minutes(start: int, duration: int) -> int:
-    return start + duration
-
-
 def _conflicts_lecture(
     study: tuple[int, int],
     lectures: list[tuple[int, int]],
@@ -649,10 +645,6 @@ def _schedulable_days(req: GeneratePlanRequest) -> list[str]:
     if req.preferences.dayOff != "none" and day_off_ar in days:
         days = [d for d in days if d != day_off_ar]
     return days
-
-
-def _course_lookup(req: GeneratePlanRequest) -> dict[str, PlanCourseInput]:
-    return {c.code: c for c in req.courses}
 
 
 def _priority_rank(p: str) -> int:

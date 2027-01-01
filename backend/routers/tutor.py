@@ -19,6 +19,7 @@ The normal chat (/api/chat) is untouched and shares no state with this mode.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import logging
 
@@ -107,9 +108,9 @@ async def _apply(db, uid: str, lecture: dict, progress: dict, action: str, paylo
             await engine.run_action(ctx, action, payload)
         except engine.TutorError as exc:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
-        ctx.flush()
+        await asyncio.to_thread(ctx.flush)
         try:
-            store.commit(db, uid, lecture["id"], ctx.progress, expected, ctx.messages)
+            await asyncio.to_thread(store.commit, db, uid, lecture["id"], ctx.progress, expected, ctx.messages)
         except store.Conflict as exc:
             raise HTTPException(status_code=409, detail="تقدّمت الجلسة من نافذة أو جهاز آخر — حدّثنا الصفحة لتكمل من آخر نقطة.") from exc
     except BaseException:
@@ -117,8 +118,8 @@ async def _apply(db, uid: str, lecture: dict, progress: dict, action: str, paylo
             back = ledger.refund_all()
             logger.info("[tutor] step '%s' failed for user=%s — refunded %d credit(s)", one_line(action), one_line(uid), back)
         raise
-    store.touch_lecture(db, uid, lecture["id"], {"updatedAt": ctx.iso})
-    analytics.apply_events(db, lecture.get("fileHash", ""), lecture.get("title", ""), ctx.events)
+    await asyncio.to_thread(store.touch_lecture, db, uid, lecture["id"], {"updatedAt": ctx.iso})
+    await asyncio.to_thread(analytics.apply_events, db, lecture.get("fileHash", ""), lecture.get("title", ""), ctx.events)
     return ctx, ctx.messages
 
 
@@ -140,7 +141,7 @@ async def upload_lecture(
     if len(data) > MAX_PDF_BYTES:
         raise HTTPException(status_code=400, detail=f"حجم الملف أكبر من {MAX_PDF_BYTES // (1024 * 1024)} ميجابايت.")
     db = dbmod.get_db()
-    digest = file_hash(data)
+    digest = await asyncio.to_thread(file_hash, data)
     lid = lecture_id_for(digest)
     now = _now().isoformat()
     course_code = course_key(course)
@@ -191,13 +192,13 @@ async def upload_lecture(
         progress = engine.new_progress(lecture, _now())
         await _apply(db, user_id, lecture, progress, "begin", {}, 0)
         progress = store.load_progress(db, user_id, lid) or progress
-    out = _session(db, user_id, lecture, progress)
+    out = await asyncio.to_thread(_session, db, user_id, lecture, progress)
     out["reused"] = reused
     return out
 
 
 @router.get("/lectures")
-async def my_lectures(user_id: str = Depends(get_current_user)):
+def my_lectures(user_id: str = Depends(get_current_user)):
     db = dbmod.get_db()
     today = (_now() + dt.timedelta(hours=3)).date().isoformat()
     out = []
@@ -232,7 +233,7 @@ async def my_lectures(user_id: str = Depends(get_current_user)):
 
 
 @router.get("/lectures/{lid}/job")
-async def get_job(lid: str, user_id: str = Depends(get_current_user)):
+def get_job(lid: str, user_id: str = Depends(get_current_user)):
     """Progress of a lecture being prepared. `ready` once the lecture exists;
     `stalled` means the work was lost (server restart): send the file again."""
     db = dbmod.get_db()
@@ -250,20 +251,20 @@ async def get_job(lid: str, user_id: str = Depends(get_current_user)):
 @router.get("/lectures/{lid}")
 async def get_session(lid: str, user_id: str = Depends(get_current_user)):
     db = dbmod.get_db()
-    lecture = _fresh_estimates(db, user_id, _load(db, user_id, lid))
-    progress = store.load_progress(db, user_id, lecture["id"])
+    lecture = await asyncio.to_thread(lambda: _fresh_estimates(db, user_id, _load(db, user_id, lid)))
+    progress = await asyncio.to_thread(store.load_progress, db, user_id, lecture["id"])
     if progress is None:
         progress = engine.new_progress(lecture, _now())
         await _apply(db, user_id, lecture, progress, "begin", {}, 0)
         progress = store.load_progress(db, user_id, lecture["id"]) or progress
-    return _session(db, user_id, lecture, progress)
+    return await asyncio.to_thread(_session, db, user_id, lecture, progress)
 
 
 @router.post("/lectures/{lid}/step")
 async def step(lid: str, body: StepRequest, user_id: str = Depends(get_current_user)):
     db = dbmod.get_db()
-    lecture = _load(db, user_id, lid)
-    progress = store.load_progress(db, user_id, lecture["id"]) or engine.new_progress(lecture, _now())
+    lecture = await asyncio.to_thread(_load, db, user_id, lid)
+    progress = await asyncio.to_thread(store.load_progress, db, user_id, lecture["id"]) or engine.new_progress(lecture, _now())
     current = int(progress.get("version") or 0)
     if body.version != current:
         raise HTTPException(status_code=409, detail="تقدّمت الجلسة من نافذة أو جهاز آخر — حدّثنا الصفحة لتكمل من آخر نقطة.")
@@ -291,7 +292,7 @@ async def get_tools(lid: str, topic: str, segment: int, user_id: str = Depends(g
 
 
 @router.get("/lectures/{lid}/mistakes")
-async def get_mistakes(lid: str, user_id: str = Depends(get_current_user)):
+def get_mistakes(lid: str, user_id: str = Depends(get_current_user)):
     """The student's mistakes notebook for this lecture: every question missed
     on the first try, open ones first, with the right answer. No credits."""
     db = dbmod.get_db()
@@ -303,7 +304,7 @@ async def get_mistakes(lid: str, user_id: str = Depends(get_current_user)):
 
 
 @router.put("/lectures/{lid}/focus")
-async def save_focus(lid: str, body: FocusState, user_id: str = Depends(get_current_user)):
+def save_focus(lid: str, body: FocusState, user_id: str = Depends(get_current_user)):
     db = dbmod.get_db()
     lecture = _load(db, user_id, lid)
     data = body.model_dump()
@@ -319,7 +320,7 @@ async def save_focus(lid: str, body: FocusState, user_id: str = Depends(get_curr
 
 
 @router.put("/lectures/{lid}/course")
-async def set_course(lid: str, body: CourseLink, user_id: str = Depends(get_current_user)):
+def set_course(lid: str, body: CourseLink, user_id: str = Depends(get_current_user)):
     """Link a lecture to a course, move it, or unlink it (empty code). Leaves
     `updatedAt` alone: tidying up is not studying."""
     db = dbmod.get_db()
@@ -340,7 +341,7 @@ async def reset(lid: str, user_id: str = Depends(get_current_user)):
 
 
 @router.delete("/lectures/{lid}")
-async def delete(lid: str, user_id: str = Depends(get_current_user)):
+def delete(lid: str, user_id: str = Depends(get_current_user)):
     db = dbmod.get_db()
     if store.get_job(db, user_id, _id_ok(lid)):  # a preparation the student dismisses
         store.delete_job(db, user_id, lid)

@@ -19,7 +19,7 @@ test("a conversation is saved to the history, can be searched, reopened and dele
 
   await page.getByRole("button", { name: "سجل الدردشات" }).click();
   const history = page.getByRole("dialog", { name: "سجل الدردشات" });
-  await expect(history.getByText("1 محادثة محفوظة")).toBeVisible();
+  await expect(history.getByText("عندك محادثة وحدة")).toBeVisible();
   // synced to the account, not just this device
   await expect
     .poll(async () => JSON.stringify(await (await request.get("http://localhost:8787/__requests")).json()))

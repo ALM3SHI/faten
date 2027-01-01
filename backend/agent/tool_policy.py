@@ -11,7 +11,7 @@ asking for changes or advice.
 
 from __future__ import annotations
 
-from agent.tools_schema import TOOLS_SCHEMA
+from agent.tools_schema import TOOLS_SCHEMA, get_dynamic_calendar_tool
 
 # Safe to expose on every message: they only read, or make a small change
 # the student explicitly asked for and can undo from the UI.
@@ -40,7 +40,6 @@ SAFE_TOOLS = frozenset({
     "emit_client_action",
     "remember_fact",
     "forget_fact",
-    "navigate_to_page",
     "change_theme",
 })
 
@@ -61,9 +60,9 @@ def _name(tool: dict) -> str:
 
 
 def tools_for_intent(intent: str) -> list[dict]:
-    if intent in ACTION_INTENTS:
-        return list(TOOLS_SCHEMA)
-    return [t for t in TOOLS_SCHEMA if _name(t) in SAFE_TOOLS]
+    tools = TOOLS_SCHEMA if intent in ACTION_INTENTS else [t for t in TOOLS_SCHEMA if _name(t) in SAFE_TOOLS]
+    # the calendar tool says what day it is: today, not the day the server started
+    return [get_dynamic_calendar_tool() if _name(t) == "get_calendar_info" else t for t in tools]
 
 
 def tool_names(tools: list[dict]) -> list[str]:

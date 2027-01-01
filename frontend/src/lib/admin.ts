@@ -58,13 +58,21 @@ export interface AdminOverview {
 
 export const fetchAdminOverview = (): Promise<AdminOverview> => api.get("/api/admin/overview");
 
-/** True only for accounts listed in the server's ADMIN_EMAILS (any error → false). */
-export async function isAdmin(): Promise<boolean> {
-  try {
-    return (await api.get("/api/admin/me"))?.admin === true;
-  } catch {
-    return false;
+let asked: { uid: string; answer: Promise<boolean> } | null = null;
+
+/** True only for accounts listed in the server's ADMIN_EMAILS (any error → false). Asked once in a visit: every page's menu wants to know. */
+export function isAdmin(uid: string): Promise<boolean> {
+  if (asked?.uid !== uid) {
+    const answer = api.get("/api/admin/me").then(
+      (r) => r?.admin === true,
+      () => {
+        asked = null; // not known: the next page asks again
+        return false;
+      },
+    );
+    asked = { uid, answer };
   }
+  return asked.answer;
 }
 
 export const moderateReview = (code: string, id: string, action: "restore" | "hide") =>

@@ -22,9 +22,6 @@ from pathlib import Path
 
 from services.advisor.catalog import Catalog, Curriculum, Issue, normalize_code
 
-SURFACED_CODES = ("college_list_applied",)
-
-
 def _note(cur: Curriculum, severity: str, code: str, message: str, subject: str | None = None) -> None:
     cur.issues.append(Issue(severity=severity, code=code, message=message, subject=subject))  # type: ignore[arg-type]
 

@@ -8,10 +8,13 @@
 import { Actor } from "@/components/fennec/actor";
 import { coatOf, type Coat } from "@/components/fennec/draw";
 import { ACTS, surge, through, type Face, type GaitName, type PoseName, type ActName } from "@/lib/fennec-pose";
+import { CALM, LIVELY, pace } from "@/lib/pace";
 import { INSET, route, under, type Box, type Side, type Step } from "@/lib/terrain";
 
 const GRAVITY = 2600;
 const HEADER = 64;
+/** While he is nowhere to be seen, how often he looks whether that has changed. */
+const AWAY = 400;
 /** The canvas, in his units: room to turn over in the air. */
 const BOX = { w: 210, h: 210, x: 105, y: 160 };
 
@@ -84,6 +87,9 @@ export class Walker {
   /** Since when he has been out of sight on his way, seconds. */
   private unseen = 0;
   private next = 6;
+  private loop: ReturnType<typeof pace>;
+  /** The last wait was a long one. */
+  private rested = false;
   private look: { x: number; y: number; until: number } | null = null;
   private moods: { face: Face; until: number } | null = null;
   private pose: PoseName | null = null;
@@ -125,6 +131,7 @@ export class Walker {
     on("scroll", () => {
       this.quiet = 0;
       this.scrolled = performance.now();
+      if (this.state !== "away") this.loop.wake();
     });
     on("resize", () => this.fit());
     on("focusin", (e) => {
@@ -141,20 +148,36 @@ export class Walker {
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     });
-    const tick = (now: number) => {
-      this.frame = requestAnimationFrame(tick);
+    // a hand's device draws him thirty times a second; more is seen only on a large screen
+    const swift = window.matchMedia("(pointer: coarse)").matches ? LIVELY : 14;
+    this.loop = pace((now) => {
+      const since = now - (this.last || now);
+      const scrolling = now - this.scrolled < 250;
       const still = this.state === "away" || (this.state === "ground" && !this.walk && !this.wait);
-      // sitting still needs few frames, but on a page that moves he moves with every one
-      if (document.hidden || (still && now - this.last < 30 && now - this.scrolled > 250)) return;
-      const dt = Math.min(0.045, (now - (this.last || now)) / 1000);
+      const every = scrolling ? 0 : still ? LIVELY : swift;
+      if (this.last && since < every - 4) return 0;
       this.last = now;
-      this.step(dt, now / 1000);
-    };
-    this.frame = requestAnimationFrame(tick);
+      // awake again after a rest, the time that passed is real; in a slow frame it is not
+      this.step(Math.min(this.rested ? 0.2 : 0.045, since / 1000), now / 1000);
+      const out = this.state === "away" || (still && !this.onScreen);
+      this.rested = !scrolling && (out || (still && this.actor.calm && !this.act));
+      return out && !scrolling ? AWAY : this.rested ? CALM : every <= 20 ? 0 : every;
+    });
+  }
+
+  /** Something is asked of him: at once, not at the end of a rest. */
+  private stir() {
+    if (this.rested) this.last = performance.now() - 16;
+    this.rested = false;
+    this.loop.wake();
   }
 
   stop() {
-    cancelAnimationFrame(this.frame);
+    if (this.grip) {
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+    }
+    this.loop.stop();
     this.off.forEach((f) => f());
   }
 
@@ -306,6 +329,7 @@ export class Walker {
   /** Come in: down from over the window onto something, or simply be there when nothing may move. */
   /** `anywhere`: he was asked to show something on a page with no place of his own. */
   enter(done?: () => void, anywhere = false) {
+    this.stir();
     if (this.state !== "away") return done?.();
     const at = this.rest(this.boxes(), anywhere);
     if (!at) {
@@ -694,6 +718,7 @@ export class Walker {
 
   /** Done showing: back to his own business, and to his own place. */
   relax() {
+    this.stir();
     if (this.homeOnly && this.state === "ground" && this.on && !(this.on.el as HTMLElement).dataset?.fennecHome) {
       const boxes = this.boxes();
       const at = this.home(boxes);
@@ -707,12 +732,14 @@ export class Walker {
   }
 
   feel(face: Face, seconds = 1.8) {
+    this.stir();
     this.moods = { face, until: performance.now() / 1000 + seconds };
     this.quiet = 0;
     if (face === "proud") this.hop();
   }
 
   hop() {
+    this.stir();
     if (this.state !== "ground" || this.walk || !this.motion || !this.on || this.on.side) return;
     this.state = "air";
     this.actor.posture = "leap";
@@ -721,6 +748,7 @@ export class Walker {
   }
 
   say(pose: PoseName | null) {
+    this.stir();
     this.pose = pose;
   }
 
@@ -771,6 +799,7 @@ export class Walker {
   }
 
   private grab(e: PointerEvent) {
+    this.stir();
     if (e.button !== 0) return;
     e.preventDefault();
     this.grip = { dx: e.clientX - this.x, dy: e.clientY - this.y, id: e.pointerId, moved: false, sx: e.clientX, sy: e.clientY };

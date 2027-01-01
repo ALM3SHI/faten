@@ -484,7 +484,13 @@ html[data-focus] {
   font-family: var(--font-plex-arabic), var(--font-cairo), sans-serif;
 }
 /* On <body>, where next/font puts the families' own variables. */
-body { --font-voice: var(--font-alexandria), var(--font-cairo), sans-serif; }
+body {
+  --font-cairo: var(--font-cairo-ar), var(--font-cairo-la);
+  --font-plex-arabic: var(--font-plex-ar), var(--font-plex-la);
+  --font-alexandria: var(--font-alexandria-ar), var(--font-alexandria-la);
+  --font-marhey: var(--font-marhey-ar), var(--font-marhey-la);
+  --font-voice: var(--font-alexandria), var(--font-cairo), sans-serif;
+}
 [data-look="desert"] body { --font-voice: var(--font-marhey), var(--font-cairo), sans-serif; }
 /* a row's own small title (h3) is read, like the row */
 :is(h1, h2) { font-family: var(--font-voice); }
@@ -688,3 +694,10 @@ body:has(.ds-page) { background: var(--ds-canvas); }
 .page-sign-painted { display: none; }
 [data-look="desert"] .page-sign { display: none; }
 [data-look="desert"] .page-sign-painted { display: block; }
+
+/* A link was pressed and its page is on the way (components/route-progress.tsx). */
+.route-progress { position: fixed; inset: 0 0 auto; z-index: 70; height: 3px; background: var(--ds-brand); transform-origin: 100% 0; animation: going 9s 0.08s cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+@keyframes going { from { transform: scaleX(0); } 12% { transform: scaleX(0.45); } to { transform: scaleX(0.96); } }
+a[data-going] { opacity: 0.72; }
+[data-bottom-nav] a[data-going] { opacity: 1; color: var(--ds-brand); }
+@media (prefers-reduced-motion: reduce) { .route-progress { animation: none; transform: scaleX(0.6); } }

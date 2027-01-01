@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +33,8 @@ export function ConfirmDialog({
   destructive = false,
   onConfirm,
 }: ConfirmDialogProps) {
+  // Enter pressed out of habit must not delete anything
+  const cancel = useRef<HTMLButtonElement>(null);
   const handleConfirm = () => {
     onConfirm();
     onOpenChange(false);
@@ -43,6 +46,7 @@ export function ConfirmDialog({
         className="gap-5 p-6 sm:max-w-md shadow-card"
         dir="rtl"
         showCloseButton={false}
+        initialFocus={destructive ? cancel : undefined}
       >
         <DialogHeader className="gap-3 text-right sm:text-right">
           <DialogTitle
@@ -72,6 +76,7 @@ export function ConfirmDialog({
             {confirmLabel}
           </Button>
           <Button
+            ref={cancel}
             type="button"
             variant="outline"
             className="h-10 min-w-[5rem] px-5 rounded-control text-small font-medium bg-surface border-line text-ink hover:bg-surface-sunken hover:text-ink"

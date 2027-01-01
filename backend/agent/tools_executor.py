@@ -8,6 +8,7 @@ memory); this module only routes a call to its handler.
 All GPA values operate on the official UQU 4.00 scale.
 """
 
+import asyncio
 from datetime import datetime, timezone
 
 from agent.tools import advisor, gpa, memory, regulations, schedule, student
@@ -21,6 +22,10 @@ TOOL_HANDLERS = {
     **memory.HANDLERS,
     **advisor.HANDLERS,
 }
+
+
+#: Tools that share an async client or a lock with the rest of the server.
+ON_THE_LOOP = frozenset({"get_university_news"})
 
 
 async def execute_tool(
@@ -50,4 +55,8 @@ async def execute_tool(
     handler = TOOL_HANDLERS.get(tool_name)
     if handler is None:
         return {"success": False, "message": f"أداة غير معروفة: {tool_name}"}
-    return await handler(ctx, args)
+    if tool_name in ON_THE_LOOP:
+        return await handler(ctx, args)
+    # A tool is Firestore calls that block. On the event loop one student's tool
+    # would hold every other student's request, so it gets a thread of its own.
+    return await asyncio.to_thread(lambda: asyncio.run(handler(ctx, args)))

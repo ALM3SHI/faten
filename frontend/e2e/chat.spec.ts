@@ -1,5 +1,22 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers";
+
+/** An account that gives back the conversations it was sent, as the real one does; the mock server forgets them. */
+async function rememberChats(page: Page) {
+  const saved = new Map<string, unknown>();
+  await page.route("**/api/workspace/chats/*", (route) => {
+    const thread = route.request().postDataJSON() as { id?: string } | null;
+    if (thread) saved.set(decodeURIComponent(route.request().url().split("/").pop()!), thread);
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.route(/\/api\/workspace$/, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const json = await response.json();
+    json.chats = { threads: [...saved].map(([id, t]) => ({ ...(t as object), id })) };
+    return route.fulfill({ response, json });
+  });
+}
 
 test("chat streams an answer from the agent", async ({ page }) => {
   await signIn(page);
@@ -67,4 +84,87 @@ test("a planning question gets a way into «المرشد»", async ({ page }) =>
   await expect(handoff).toBeVisible();
   await handoff.click();
   await expect(page).toHaveURL(/\/advisor\/?$/);
+});
+
+test("an answer on its way can be stopped, and the chat goes on", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/chat/stream", () => {}); // the server is at it, and says nothing
+  await page.goto("/chat/");
+  const box = page.getByRole("textbox", { name: "اسأل فطن" });
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await page.getByRole("button", { name: "وقّف الرد" }).click();
+  await expect(page.getByText("وقّفته. اسألني متى ما تبي.")).toBeVisible();
+  await page.unroute("**/api/chat/stream");
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await expect(page.getByText(/27 ديسمبر 2026/).first()).toBeVisible();
+});
+
+test("an answer that comes after another conversation was opened is not shown in it", async ({ page }) => {
+  await signIn(page);
+  let go: () => void = () => {};
+  const wait = new Promise<void>((r) => (go = r));
+  await page.route("**/api/chat/stream", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await page.goto("/chat/");
+  const box = page.getByRole("textbox", { name: "اسأل فطن" });
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await page.getByRole("button", { name: /محادثة جديدة|دردشة جديدة/ }).click();
+  go();
+  await expect(page.getByRole("group", { name: "ابدأ من هنا" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(page.getByText(/27 ديسمبر 2026/)).toHaveCount(0);
+  // it is in the history, where it was asked
+  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await expect(page.getByRole("dialog", { name: "سجل الدردشات" }).getByRole("button", { name: /^متى الاختبارات النهائية؟/ })).toBeVisible();
+});
+
+test("a question after a reload starts its own conversation; deleting all asks, and Enter does not", async ({ page }) => {
+  await signIn(page);
+  await rememberChats(page);
+  await page.goto("/chat/");
+  const box = page.getByRole("textbox", { name: "اسأل فطن" });
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await expect(page.getByText(/27 ديسمبر 2026/).first()).toBeVisible();
+  await page.reload();
+  await box.fill("كم باقي لي غياب؟");
+  await box.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "وصل الجواب" })).toBeAttached();
+
+  const list = page.getByRole("dialog", { name: "سجل الدردشات" });
+  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await expect(list.getByRole("button", { name: /^متى الاختبارات النهائية؟/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^كم باقي لي غياب؟/ })).toBeVisible();
+  // the keyboard stays in the list, and goes back to where it was
+  await page.keyboard.press("Shift+Tab");
+  expect(await list.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "سجل الدردشات" })).toBeFocused();
+
+  await page.getByRole("button", { name: "الإعدادات" }).click();
+  await page.getByRole("menuitem", { name: "حذف كل المحادثات" }).click();
+  await expect(page.getByRole("dialog", { name: "حذف كل المحادثات" }).getByRole("button", { name: "إلغاء" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await expect(list.getByRole("button", { name: /^كم باقي لي غياب؟/ })).toBeVisible();
+});
+
+test("a page closed while فطن is still answering keeps the question", async ({ page }) => {
+  await signIn(page);
+  await rememberChats(page);
+  await page.route("**/api/chat/stream", () => {});
+  await page.goto("/chat/");
+  const box = page.getByRole("textbox", { name: "اسأل فطن" });
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await expect(page.getByRole("button", { name: "وقّف الرد" })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await expect(page.getByRole("dialog", { name: "سجل الدردشات" }).getByRole("button", { name: /^متى الاختبارات النهائية؟/ })).toBeVisible();
 });

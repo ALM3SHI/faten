@@ -138,7 +138,7 @@ async def _run(db, uid: str, lid: str, data: bytes, file_name: str, ledger: Cred
         if ledger:
             ledger.refund_all()
         checkpoint.clear()  # the file itself is the problem: nothing worth keeping
-        store.save_job(db, uid, lid, {"status": "failed", "error": INGEST_MESSAGES.get(str(exc), INGEST_MESSAGES["unreadable"]), "updatedAt": _now().isoformat()})
+        store.save_job(db, uid, lid, {"status": "failed", "error": INGEST_MESSAGES.get(str(exc), INGEST_MESSAGES["unreadable"]), "charged": False, "updatedAt": _now().isoformat()})
     except Exception as exc:  # model down, network… — say so, refund, let the student retry
         if ledger:
             ledger.refund_all()

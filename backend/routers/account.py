@@ -19,22 +19,22 @@ class DeleteAccountBody(BaseModel):
 
 
 @router.delete("/api/account")
-async def delete_my_account(body: DeleteAccountBody, user_id: str = Depends(get_current_user)):
+def delete_my_account(body: DeleteAccountBody, user_id: str = Depends(get_current_user)):
     return delete_account(user_id)
 
 
 @router.get("/api/memory")
-async def get_memory(user_id: str = Depends(get_current_user)):
+def get_memory(user_id: str = Depends(get_current_user)):
     return {"items": mem.load_items(get_db(), user_id)}
 
 
 @router.delete("/api/memory/{item_id}")
-async def delete_memory_item(item_id: str, user_id: str = Depends(get_current_user)):
+def delete_memory_item(item_id: str, user_id: str = Depends(get_current_user)):
     return mem.forget(get_db(), user_id, item_id=item_id)
 
 
 @router.delete("/api/memory")
-async def clear_memory(user_id: str = Depends(get_current_user)):
+def clear_memory(user_id: str = Depends(get_current_user)):
     return mem.forget(get_db(), user_id)
 
 
@@ -48,7 +48,7 @@ class FeedbackBody(BaseModel):
 
 
 @router.post("/api/feedback")
-async def rate_reply(body: FeedbackBody, user_id: str = Depends(get_current_user)):
+def rate_reply(body: FeedbackBody, user_id: str = Depends(get_current_user)):
     try:
         return save_feedback(get_db(), user_id, body.model_dump())
     except ValueError as exc:

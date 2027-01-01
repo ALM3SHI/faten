@@ -85,7 +85,6 @@ export default function SchedulePage() {
   const schedule = useScheduleStore((s) => s.schedule);
   const lastUpdated = useScheduleStore((s) => s.lastUpdated);
   const setSchedule = useScheduleStore((s) => s.setSchedule);
-  const clearSchedule = useScheduleStore((s) => s.clearSchedule);
   const hasRecord = useTranscriptStore((s) => s.completedCourses.length + s.currentCourses.length > 0);
   const courses = useCurrentCourses();
   const saved = schedule.length > 0;
@@ -240,7 +239,7 @@ export default function SchedulePage() {
             destructive
             onConfirm={() => {
               setConfirmDelete(false);
-              clearSchedule();
+              setSchedule([]); // an empty one is saved to the account; a cleared store is not
               setStep({ kind: "idle" });
             }}
           />

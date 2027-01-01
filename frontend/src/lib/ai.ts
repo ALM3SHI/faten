@@ -11,6 +11,7 @@ import {
   type ClientAction,
   type ClientContextSnapshot,
 } from './chat-client-actions';
+import { holdEdits } from './held-edits';
 import { refreshWorkspaceAfterChat } from './workspace';
 import { executeCalendarTool, formatCalendarResults } from './calendar-tool';
 import { applyAgentResults } from './agent-results';
@@ -118,6 +119,7 @@ export async function executeClientTool(
         document.documentElement.classList.remove("dark");
         try { localStorage.setItem(STORAGE_KEYS.THEME, "light"); } catch {}
       }
+      window.dispatchEvent(new Event("uqu-theme-change")); // the toggle shows what is
       return backendData;
     }
 
@@ -157,6 +159,8 @@ function safeBuildContext(): ClientContextSnapshot | undefined {
  */
 /** Side effects of a chat reply: client tools, store mutations, refreshes. */
 async function postProcessChatResponse(data: ChatResponse): Promise<void> {
+  // what this reply changes here must outlive the account's copy fetched after it
+  const held = holdEdits();
   // Legacy server-tool channel (navigate_to_page, change_theme, ...).
   if (data.actions) {
     for (const action of data.actions) {
@@ -175,7 +179,7 @@ async function postProcessChatResponse(data: ChatResponse): Promise<void> {
   // Server tools (update_profile, add_course, plan mutations, …) write
   // Firestore but do not patch Zustand — re-hydrate from GET /api/workspace.
   if (data.success && !data.error_type) {
-    await refreshWorkspaceAfterChat(data.actions);
+    await refreshWorkspaceAfterChat(data.actions, held);
   }
 }
 
@@ -184,6 +188,24 @@ export interface ChatStreamHandlers {
   onStatus?: (tool: string, about?: string) => void;
   /** A tool has finished, and whether it worked. */
   onStep?: (tool: string, ok: boolean) => void;
+}
+
+/** A server at work says something more often than this. Longer, and the connection is gone though nothing said so. */
+const SILENCE_MS = 75_000;
+/** `dead` fails when nothing has come for that long, or the student stops it; `heard` starts the wait again. */
+function listenFor(signal?: AbortSignal) {
+  let timer = 0;
+  let fail: (err: Error) => void = () => {};
+  const dead = new Promise<never>((_, reject) => (fail = reject));
+  dead.catch(() => {}); // it may fail after everyone has stopped listening
+  const heard = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => fail(new Error('انقطع الرد في النص. حاول مرة ثانية.')), SILENCE_MS);
+  };
+  const stop = () => fail(new DOMException('stopped', 'AbortError'));
+  signal?.addEventListener('abort', stop, { once: true });
+  heard();
+  return { dead, heard, end: () => { window.clearTimeout(timer); signal?.removeEventListener('abort', stop); } };
 }
 
 export const AIService = {
@@ -226,7 +248,7 @@ export const AIService = {
    */
   async chatStream(
     messages: Message[],
-    opts: { conversationId?: string | null; clientContext?: ClientContextSnapshot } & ChatStreamHandlers,
+    opts: { conversationId?: string | null; clientContext?: ClientContextSnapshot; /** The student's «وقّف». */ signal?: AbortSignal } & ChatStreamHandlers,
   ): Promise<ChatResponse> {
     const trimmedMessages = messages.filter((m) => m.role !== 'system').slice(-10);
     const clientContext = opts.clientContext ?? safeBuildContext();
@@ -241,8 +263,11 @@ export const AIService = {
           conversationId: opts.conversationId ?? null,
           client_context: clientContext,
         }),
+        signal: opts.signal,
       });
-    } catch {
+    } catch (err) {
+      // only when the question never arrived: one the server is already on is not asked twice
+      if (opts.signal?.aborted || !(err instanceof ApiError) || err.status !== 0) throw err;
       return fallback();
     }
     if (res.status === 404 || res.status === 405 || !res.body) return fallback();
@@ -255,20 +280,27 @@ export const AIService = {
     const decoder = new TextDecoder();
     let buffer = '';
     let final: ChatResponse | null = null;
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (value) buffer += decoder.decode(value, { stream: true });
-      if (done) buffer += decoder.decode() + '\n\n';
-      const { events, rest } = parseSse(buffer);
-      buffer = rest;
-      for (const ev of events) {
-        if (ev.type === 'token' && ev.text) opts.onToken?.(ev.text);
-        else if (ev.type === 'status' && ev.tool) opts.onStatus?.(ev.tool, ev.about);
-        else if (ev.type === 'step' && ev.tool) opts.onStep?.(ev.tool, ev.ok !== false);
-        else if (ev.type === 'done') final = ev.response as ChatResponse;
-        else if (ev.type === 'error') throw new Error(ev.message || 'حدث خطأ أثناء الرد');
+    const line = listenFor(opts.signal);
+    try {
+      for (;;) {
+        const { value, done } = await Promise.race([reader.read(), line.dead]);
+        line.heard();
+        if (value) buffer += decoder.decode(value, { stream: true });
+        if (done) buffer += decoder.decode() + '\n\n';
+        const { events, rest } = parseSse(buffer);
+        buffer = rest;
+        for (const ev of events) {
+          if (ev.type === 'token' && ev.text) opts.onToken?.(ev.text);
+          else if (ev.type === 'status' && ev.tool) opts.onStatus?.(ev.tool, ev.about);
+          else if (ev.type === 'step' && ev.tool) opts.onStep?.(ev.tool, ev.ok !== false);
+          else if (ev.type === 'done') final = ev.response as ChatResponse;
+          else if (ev.type === 'error') throw new Error(ev.message || 'حدث خطأ أثناء الرد');
+        }
+        if (done) break;
       }
-      if (done) break;
+    } finally {
+      line.end();
+      void reader.cancel().catch(() => {}); // nothing left to read, or no longer wanted
     }
     if (!final) throw new Error('انقطع الاتصال قبل اكتمال الرد. حاول مرة أخرى.');
     await postProcessChatResponse(final);
@@ -303,16 +335,4 @@ export const AIService = {
       throw err;
     }
   },
-
-  /**
-   * Simple markdown-lite renderer for AI responses
-   */
-  renderMarkdown(text: string): string {
-    return text
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.+?)\*/g, '<em>$1</em>')
-      .replace(/`(.+?)`/g, '<code>$1</code>')
-      .replace(/\n/g, '<br>');
-  }
 };

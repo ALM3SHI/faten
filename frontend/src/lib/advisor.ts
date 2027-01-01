@@ -412,7 +412,7 @@ export const advisorApi = {
 export const STRATEGY_LABEL: Record<Strategy, string> = {
   fastest: "الأسرع تخرجاً",
   balanced: "المتوازن",
-  recovery: "التعافي",
+  recovery: "الأخف",
 };
 
 export const STRATEGY_HINT: Record<Strategy, string> = {
@@ -496,7 +496,7 @@ export function parseCodes(text: string): string[] {
 export function delayLabel(cost: number | null): string | null {
   if (cost === null) return null;
   if (cost <= 0) return "يمكن تأجيله دون تأخير التخرج";
-  return cost === 1 ? "تأجيله يؤخر التخرج فصلاً" : `تأجيله يؤخر التخرج ${cost} فصول`;
+  return cost === 1 ? "تأجيله يؤخر التخرج فصلاً" : `تأجيله يؤخر التخرج ${count(cost, "فصل", "فصول", "فصلين")}`;
 }
 
 /** Putting it off a term changes nothing the engine can see. */

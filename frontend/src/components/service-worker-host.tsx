@@ -58,6 +58,7 @@ export function ServiceWorkerHost() {
           .filter((u) => u.startsWith(`${location.origin}/_next/static/`));
         reg.active?.postMessage({ type: "keep", urls: loaded });
         reg.active?.postMessage({ type: "warm" }); // the worker knows which screens
+        if (localStorage.getItem("uqu_push_device")) void import("@/lib/push").then((m) => m.renewPush());
       });
     });
     return () => {

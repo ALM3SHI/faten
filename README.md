@@ -254,7 +254,6 @@ The navigation system is a faithful React port of the legacy UQU floor-plan PWA.
 | `frontend/src/lib/navEngine.ts` | A* engine (client-side) |
 | `frontend/src/components/map/IndoorMap.tsx` | Pan/zoom map renderer |
 | `frontend/src/app/locations/page.tsx` | Search sidebar, routing UI |
-| `assets/map-data.json` | Source-of-truth mirror for map edits |
 
 ### Usage tips
 
@@ -348,7 +347,6 @@ The backend agent (`backend/agent/`) runs a **tool-augmented loop**:
 |------|---------|
 | `get_calendar_info` | Query UQU 1447/1448 academic calendar (date-aware context) |
 | `analyze_transcript` | Deep transcript insights |
-| `navigate_to_page` | Deep-link student to `/gpa`, `/locations`, etc. |
 | `emit_client_action` | Real-time Zustand mutations (tasks, GPA target, pomodoro) |
 | `get_course_info` | Course metadata lookup |
 
@@ -418,8 +416,8 @@ cd backend && uvicorn main:app --host 0.0.0.0 --port 8000
 
 When editing rooms or entrances:
 
-1. Update `assets/map-data.json` (source of truth)
-2. Sync relevant changes to `frontend/src/data/map-data.json`
+1. Edit `frontend/src/data/map-data.json` (the only copy)
+2. Run `npx vitest run rooms` in `frontend/`: it checks the names and the ways
 3. Ensure each selectable room has valid `doors[]` coordinates for routing
 4. Reload `/locations` — no backend restart needed for client-side nav
 

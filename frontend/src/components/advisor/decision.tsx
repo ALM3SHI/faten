@@ -14,6 +14,7 @@ import { Button } from "@/components/ds/button";
 import { ElectiveOptionsList } from "@/components/advisor/evidence";
 import { STRATEGY_HINT, STRATEGY_LABEL, delayLabel, isFlexible, oneReason, tagLabel, type AdvisorRun, type CourseAdvice, type Strategy } from "@/lib/advisor";
 import { count } from "@/lib/format-date";
+import { radioKeys } from "@/lib/radio-keys";
 import { cn } from "@/lib/utils";
 
 const CARD = "rounded-card border border-line bg-surface shadow-card";
@@ -25,10 +26,12 @@ export function Decision({ run, onCheck }: { run: AdvisorRun; onCheck: () => voi
     return <p className={cn(CARD, "p-5 text-small leading-7 text-ink-muted")}>ما فيه مقرر نقترحه الآن. السبب في «الأدلة واللي ما نعرفه» تحت: متطلب ما اكتمل، أو بيانات ناقصة.</p>;
   }
   const loose = nt.courses.filter(isFlexible).length;
+  // in the preparatory year the university chooses: this is what to expect, not what to do
+  const expected = Boolean(run.prep_year?.in_prep);
   return (
     <section aria-labelledby="decision-title" className={cn(CARD, "overflow-hidden")}>
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 px-5 pt-5 sm:px-6 sm:pt-6">
-        <h2 id="decision-title" className="text-title font-bold">سجّل في {nt.label}</h2>
+        <h2 id="decision-title" className="text-title font-bold">{expected ? "المتوقع في" : "سجّل في"} {nt.label}</h2>
         <p className="text-small text-ink-muted">
           <b className="nums text-heading text-ink">{nt.credits}</b> ساعة في {count(nt.courses.length, "مقرر", "مقررات", "مقررين")}
         </p>
@@ -137,15 +140,15 @@ export function Road({ run }: { run: AdvisorRun }) {
       <header className="space-y-1">
         <h2 id="road-title" className="text-title font-bold">طريقك للتخرج</h2>
         <p className="text-small text-ink-muted">
-          خلّصت {lead.done_hours} من {lead.required_hours} ساعة. قارن المسارات، واضغط واحد تشوف فصوله.
+          خلّصت {lead.done_hours} من {lead.required_hours} ساعة{lead.unlisted_hours > 0 && `، غير ${hours(lead.unlisted_hours)} اختيارية ما نشرت الجامعة قائمتها`}. قارن المسارات، واضغط واحد تشوف فصوله.
         </p>
       </header>
-      <div className="grid gap-2" role="radiogroup" aria-label="مسارات التخرج">
+      <div className="grid gap-2" role="radiogroup" aria-label="مسارات التخرج" onKeyDown={radioKeys}>
         {ORDER.map((k) => {
           const sc = run.scenarios[k];
           const active = k === open;
           return (
-            <Button key={k} variant="bare" type="button" role="radio" aria-checked={active} onClick={() => setOpen(k)} className={cn("focus-ring grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 rounded-card border px-4 py-3 text-start transition-colors sm:grid-cols-[11rem_1fr_9rem]", active ? "border-brand bg-info-soft" : "border-line hover:bg-surface-sunken")}>
+            <Button key={k} variant="bare" type="button" role="radio" aria-checked={active} tabIndex={active ? 0 : -1} onClick={() => setOpen(k)} className={cn("focus-ring grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 rounded-card border px-4 py-3 text-start transition-colors sm:grid-cols-[11rem_1fr_9rem]", active ? "border-brand bg-info-soft" : "border-line hover:bg-surface-sunken")}>
               <span className="font-bold">
                 {STRATEGY_LABEL[k]}
                 {k === run.recommended_strategy && <span className="ms-2 rounded-full bg-brand px-2 py-0.5 text-caption text-on-brand">المقترح لك</span>}
