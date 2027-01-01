@@ -1,5 +1,22 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers";
+
+/** An account that gives back the conversations it was sent, as the real one does; the mock server forgets them. */
+async function rememberChats(page: Page) {
+  const saved = new Map<string, unknown>();
+  await page.route("**/api/workspace/chats/*", (route) => {
+    const thread = route.request().postDataJSON() as { id?: string } | null;
+    if (thread) saved.set(decodeURIComponent(route.request().url().split("/").pop()!), thread);
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.route(/\/api\/workspace$/, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const json = await response.json();
+    json.chats = { threads: [...saved].map(([id, t]) => ({ ...(t as object), id })) };
+    return route.fulfill({ response, json });
+  });
+}
 
 test("chat streams an answer from the agent", async ({ page }) => {
   await signIn(page);
@@ -109,8 +126,7 @@ test("an answer that comes after another conversation was opened is not shown in
 
 test("a question after a reload starts its own conversation; deleting all asks, and Enter does not", async ({ page }) => {
   await signIn(page);
-  // the account does not get it: the page is closed too soon
-  await page.route("**/api/workspace/chats/*", (route) => (route.request().method() === "GET" ? route.continue() : new Promise(() => {})));
+  await rememberChats(page);
   await page.goto("/chat/");
   const box = page.getByRole("textbox", { name: "اسأل فطن" });
   await box.fill("متى الاختبارات النهائية؟");
@@ -141,7 +157,7 @@ test("a question after a reload starts its own conversation; deleting all asks, 
 
 test("a page closed while فطن is still answering keeps the question", async ({ page }) => {
   await signIn(page);
-  await page.route("**/api/workspace/chats/*", () => {}); // nor did the account get it
+  await rememberChats(page);
   await page.route("**/api/chat/stream", () => {});
   await page.goto("/chat/");
   const box = page.getByRole("textbox", { name: "اسأل فطن" });
