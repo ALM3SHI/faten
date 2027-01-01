@@ -133,7 +133,9 @@ export function ChatHistoryDrawer({
                   <p className="text-caption font-medium text-ink-muted">
                     {threads.length === 0
                       ? "ما عندك محادثات محفوظة للحين"
-                      : `عندك ${count(threads.length, "محادثة", "محادثات", "محادثتين")}`}
+                      : threads.length === 1
+                        ? "عندك محادثة وحدة"
+                        : `عندك ${count(threads.length, "محادثة", "محادثات", "محادثتين")}`}
                   </p>
                 </div>
               </div>

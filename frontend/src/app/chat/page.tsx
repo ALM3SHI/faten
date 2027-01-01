@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { create } from "zustand";
 import { Navbar } from "@/components/navbar";
 import { useHydrated } from "@/lib/use-hydrated";
 import { History, Settings, Trash2, ArrowLeft, ThumbsUp, ThumbsDown } from "lucide-react";
@@ -248,7 +249,6 @@ function ChatPageContent() {
   );
 
   // ── Live streaming state (text arrives token by token) ──
-  const [streamText, setStreamText] = useState("");
   /** What the agent has done for this answer so far, as the server says it. */
   const [steps, setSteps] = useState<Step[]>([]);
   /** The same, for the moment the student stops him. */
@@ -261,14 +261,14 @@ function ChatPageContent() {
     // eight times a second reads as writing; every frame holds a phone for as long as he writes
     flushRef.current = window.setTimeout(() => {
       flushRef.current = null;
-      setStreamText(streamBufRef.current);
+      useLive.setState({ text: streamBufRef.current });
     }, 120);
   };
   const resetStream = useCallback(() => {
     if (flushRef.current !== null) window.clearTimeout(flushRef.current);
     flushRef.current = null;
     streamBufRef.current = "";
-    setStreamText("");
+    useLive.setState({ text: "" });
     stepsRef.current = [];
     setSteps([]);
   }, []);
@@ -321,10 +321,6 @@ function ChatPageContent() {
     return () => clearTimeout(t);
   }, [isLoading]);
 
-  useEffect(() => {
-    if (streamText && scrollRef.current) follow(scrollRef.current, "auto");
-  }, [streamText]);
-
   // `base`: the conversation to continue from (a retry drops the failed turn first)
   const handleSend = async (overrideInput?: string, base: Message[] = messages) => {
     const textToSend = typeof overrideInput === "string" ? overrideInput : useWorkspaceStore.getState().chatInputDraft;
@@ -372,7 +368,7 @@ function ChatPageContent() {
           // Text streamed before a tool call (or before a retry) is a
           // preamble — clear it and show what the agent is doing instead.
           streamBufRef.current = "";
-          setStreamText("");
+          useLive.setState({ text: "" });
           if (isWork(tool)) work((cur) => [...cur, { tool, about }]);
         },
         onStep: (tool, ok) => here() && work((cur) => {
@@ -531,7 +527,9 @@ function ChatPageContent() {
           {/* Heard, not seen: the answer itself is not read out while it is being written. */}
           <p role="status" className="sr-only">
             {!isLoading && messages.length > 1 && messages[messages.length - 1].role === "bot" && messages[messages.length - 2]?.role === "user"
-              ? `${messages[messages.length - 1].errorType ? "ما وصل الجواب" : "وصل الجواب"}: ${messages[messages.length - 1].content.replace(/[*_`#>|]+/g, "").slice(0, 160)}`
+              ? messages[messages.length - 1].errorType
+                ? "ما وصل الجواب."
+                : "وصل الجواب."
               : ""}
           </p>
 
@@ -651,14 +649,7 @@ function ChatPageContent() {
                   animate={{ opacity: 1, y: 0 }}
                   className="w-full"
                 >
-                  {streamText ? (
-                    <div className="space-y-2 text-start text-body text-ink">
-                      <WorkTrace steps={steps.filter((s) => s.ok !== false)} />
-                      <BotMarkdown content={streamText} />
-                    </div>
-                  ) : (
-                    <WorkCard steps={steps} waking={slowReply && steps.length === 0} />
-                  )}
+                  <LiveAnswer steps={steps} waking={slowReply && steps.length === 0} scroller={scrollRef} />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -747,6 +738,23 @@ function ChatPageContent() {
       )}
     </div>
     </LazyMotion>
+  );
+}
+
+/** The answer as it is being written. Kept apart from the page: each new word draws this, and not the whole conversation. */
+const useLive = create(() => ({ text: "" }));
+
+function LiveAnswer({ steps, waking, scroller }: { steps: Step[]; waking: boolean; scroller: React.RefObject<HTMLDivElement | null> }) {
+  const text = useLive((s) => s.text);
+  useEffect(() => {
+    if (text && scroller.current) follow(scroller.current, "auto");
+  }, [text, scroller]);
+  if (!text) return <WorkCard steps={steps} waking={waking} />;
+  return (
+    <div className="space-y-2 text-start text-body text-ink">
+      <WorkTrace steps={steps.filter((s) => s.ok !== false)} />
+      <BotMarkdown content={text} />
+    </div>
   );
 }
 
