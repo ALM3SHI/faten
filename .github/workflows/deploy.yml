@@ -74,7 +74,7 @@ jobs:
       # earlier one still asks for that one's parts: the last few stay available.
       - name: Get the parts of earlier releases
         if: steps.cfg.outputs.ready == 'true'
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: earlier
           key: site-parts-${{ github.event.workflow_run.head_sha }}-${{ github.run_id }}
@@ -99,7 +99,7 @@ jobs:
           rm -f "$RUNNER_TEMP/sa.json"
       - name: Save the parts for the next release
         if: steps.cfg.outputs.ready == 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: earlier
           key: site-parts-${{ github.event.workflow_run.head_sha }}-${{ github.run_id }}
