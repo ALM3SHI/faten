@@ -346,7 +346,8 @@ function ChatPageContent() {
     const stop = (stopRef.current = new AbortController());
     const visit = visitRef.current;
     const here = () => visitRef.current === visit;
-    const thread = useChatHistoryStore.getState().activeId;
+    // kept from the moment it is asked: a page closed while he writes loses nothing
+    const thread = saveActiveThread([...base, userMessage], conversationId);
 
     try {
       const history: AIMessage[] = base.map(m => ({
@@ -394,7 +395,8 @@ function ChatPageContent() {
       };
       const finalMessages = [...base, userMessage, botMessage];
       if (!here()) {
-        saveActiveThread(finalMessages, response.conversationId ?? null, thread);
+        // unless it was deleted meanwhile
+        if (useChatHistoryStore.getState().threads.some((t) => t.id === thread)) saveActiveThread(finalMessages, response.conversationId ?? null, thread);
         return;
       }
       setMessages(finalMessages);

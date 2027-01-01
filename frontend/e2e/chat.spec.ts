@@ -138,3 +138,17 @@ test("a question after a reload starts its own conversation; deleting all asks, 
   await page.getByRole("button", { name: "سجل الدردشات" }).click();
   await expect(list.getByRole("button", { name: /^كم باقي لي غياب؟/ })).toBeVisible();
 });
+
+test("a page closed while فطن is still answering keeps the question", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/workspace/chats/*", () => {}); // nor did the account get it
+  await page.route("**/api/chat/stream", () => {});
+  await page.goto("/chat/");
+  const box = page.getByRole("textbox", { name: "اسأل فطن" });
+  await box.fill("متى الاختبارات النهائية؟");
+  await box.press("Enter");
+  await expect(page.getByRole("button", { name: "وقّف الرد" })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "سجل الدردشات" }).click();
+  await expect(page.getByRole("dialog", { name: "سجل الدردشات" }).getByRole("button", { name: /^متى الاختبارات النهائية؟/ })).toBeVisible();
+});
